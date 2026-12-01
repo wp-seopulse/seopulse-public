@@ -58,14 +58,14 @@ final class DateProvider implements VariableProviderInterface
     public function getDefinitions(): array
     {
         return [
-            new VariableDefinition('current_year', 'Current year', '2026', 'date'),
-            new VariableDefinition('current_month', 'Current month name', 'March', 'date'),
-            new VariableDefinition('current_month_num', 'Current month number', '03', 'date'),
-            new VariableDefinition('current_day', 'Current day of month', '2', 'date'),
-            new VariableDefinition('current_date', 'Full formatted date', 'March 2, 2026', 'date'),
-            new VariableDefinition('current_time', 'Current time', '3:45 pm', 'date'),
-            new VariableDefinition('timestamp', 'Unix timestamp', '1772611200', 'date'),
-            new VariableDefinition('day_of_week', 'Day of the week name', 'Monday', 'date'),
+            new VariableDefinition('current_year', __('Current year', 'seopulse'), '2026', 'date'),
+            new VariableDefinition('current_month', __('Current month name', 'seopulse'), 'March', 'date'),
+            new VariableDefinition('current_month_num', __('Current month number', 'seopulse'), '03', 'date'),
+            new VariableDefinition('current_day', __('Current day of month', 'seopulse'), '2', 'date'),
+            new VariableDefinition('current_date', __('Full formatted date', 'seopulse'), 'March 2, 2026', 'date'),
+            new VariableDefinition('current_time', __('Current time', 'seopulse'), '3:45 pm', 'date'),
+            new VariableDefinition('timestamp', __('Unix timestamp', 'seopulse'), '1772611200', 'date'),
+            new VariableDefinition('day_of_week', __('Day of the week name', 'seopulse'), 'Monday', 'date'),
         ];
     }
 }

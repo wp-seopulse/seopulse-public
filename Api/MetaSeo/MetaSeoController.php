@@ -172,13 +172,14 @@ class MetaSeoController extends RestController
 
         // Text fields
         $text_fields = [
-            'title', 'keywords', 'author', 'robots', 'theme_color',
+            'title', 'author', 'robots', 'theme_color',
             'geo_region', 'geo_placename', 'geo_position',
             'og_title', 'og_type', 'og_site_name', 'og_locale',
             'twitter_card', 'twitter_title', 'twitter_site', 'twitter_creator',
             'separator', 'schema_type', 'schema_name',
             'breadcrumb_separator', 'image_alt_format', 'image_title_format',
             'image_diagnostic_size_threshold', 'headless_webhook_secret',
+            'llms_txt_summary',
         ];
 
         foreach ($text_fields as $field) {
@@ -188,7 +189,7 @@ class MetaSeoController extends RestController
         }
 
         // Textarea fields
-        $textarea_fields = ['description', 'og_description', 'twitter_description', 'schema_description'];
+        $textarea_fields = ['description', 'og_description', 'twitter_description', 'schema_description', 'llms_txt_details'];
         foreach ($textarea_fields as $field) {
             if (isset($data[ $field ])) {
                 $sanitized[ $field ] = sanitize_textarea_field((string) $data[ $field ]);
@@ -212,7 +213,7 @@ class MetaSeoController extends RestController
             'schema_article_enabled', 'schema_faq_enabled', 'schema_website_enabled',
             'schema_product_enabled', 'schema_event_enabled',
             'enable_schema', 'enable_image_seo', 'image_auto_rename',
-            'enable_image_diagnostic',
+            'enable_image_diagnostic', 'llms_txt_enabled',
             'headless_endpoint_enabled', 'headless_field_enabled', 'headless_not_found_head', 'headless_abilities_enabled',
         ];
 
@@ -225,6 +226,21 @@ class MetaSeoController extends RestController
         // Breadcrumbs post types (array)
         if (isset($data['breadcrumbs_post_types']) && is_array($data['breadcrumbs_post_types'])) {
             $sanitized['breadcrumbs_post_types'] = array_map('sanitize_key', $data['breadcrumbs_post_types']);
+        }
+
+        // llms.txt post types (array of slugs)
+        if (isset($data['llms_txt_post_types']) && is_array($data['llms_txt_post_types'])) {
+            $sanitized['llms_txt_post_types'] = array_values(array_unique(array_filter(
+                array_map('sanitize_key', $data['llms_txt_post_types']),
+            )));
+        }
+
+        // llms.txt max links per post type (1-500, 0/empty = default 50). Stored as string like other numeric settings.
+        if (isset($data['llms_txt_limit'])) {
+            $limit = absint($data['llms_txt_limit']);
+            $limit = $limit === 0 ? 50 : min($limit, 500);
+
+            $sanitized['llms_txt_limit'] = (string) $limit;
         }
 
         // Merge with existing to avoid losing fields not sent by the SPA
@@ -477,7 +493,6 @@ class MetaSeoController extends RestController
         $text_fields = [
             'title',
             'robots',
-            'keywords',
             'author',
             'theme_color',
             'og_title',

@@ -46,7 +46,7 @@ class AbilitiesRegistrar implements ExecuteHooks
      */
     public function register_category(): void
     {
-        if (!$this->available()) {
+        if (!function_exists('wp_register_ability_category') || !HeadSettings::abilities_enabled()) {
             return;
         }
 
@@ -177,6 +177,10 @@ class AbilitiesRegistrar implements ExecuteHooks
      */
     private function register(string $name, string $label, string $description, array $input_schema, callable $execute, callable $permission, array $annotations): void
     {
+        if (!function_exists('wp_register_ability')) {
+            return;
+        }
+
         wp_register_ability(
             $name,
             [

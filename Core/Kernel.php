@@ -361,6 +361,7 @@ abstract class Kernel
                 'Admin\\Settings\\RedirectionsSettings'    => null,
                 'Admin\\Settings\\SitemapSettings'         => null,
                 'Admin\\Settings\\AnalyticsSettings'       => null,
+                'Admin\\Settings\\LocalSeoSettings'         => null,
                 'Admin\\Images\\ImageAltWizard'            => null,
                 'Admin\\Images\\ImageDiagnosticPage'       => null,
                 'Admin\\Monitor404Page'                    => null,

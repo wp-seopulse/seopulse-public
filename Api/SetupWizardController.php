@@ -282,7 +282,10 @@ class SetupWizardController extends RestController
         );
         unset($data['recommendationMeta']);
 
-        $sanitized = LocalSeoValidator::sanitize_settings($data);
+        // Merge with the stored settings: the wizard only sends a subset of the fields,
+        // and replacing the option would erase hours, social profiles, ratings, etc.
+        $existing  = (array) get_option(Options::LOCAL_SEO, []);
+        $sanitized = LocalSeoValidator::sanitize_settings(array_merge($existing, $data));
 
         update_option(Options::LOCAL_SEO, $sanitized);
         update_option(Options::WIZARD_LOCAL_SEO_RECOMMENDATIONS, $recommendation_meta);
@@ -452,7 +455,6 @@ class SetupWizardController extends RestController
 
         $text_fields = [
             'title',
-            'keywords',
             'author',
             'robots',
             'theme_color',

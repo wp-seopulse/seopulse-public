@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Language alternates (hreflang) for headless payloads.
  *
@@ -17,7 +18,6 @@ if (!defined('ABSPATH')) {
 use SEOPulse\Modules\I18n\Multilingual;
 use WP_Post;
 use WP_Term;
-
 /**
  * Lists the translations of the current page for Polylang and WPML.
  *
@@ -32,8 +32,7 @@ class AlternatesProvider
      * @var UrlResolver
      */
     private UrlResolver $resolver;
-
-    /**
+/**
      * Constructor.
      *
      * @param UrlResolver|null $resolver Resolver override.
@@ -51,16 +50,13 @@ class AlternatesProvider
     public function for_current_query(): array
     {
         $entries = !is_paged() && Multilingual::is_active() ? $this->entries_for_queried_object() : [];
-
         $alternates = self::format($entries, Multilingual::default_language());
-
-        /**
+/**
          * Filters the language alternates of a headless payload.
          *
          * @param array<int, array{hreflang: string, url: string}> $alternates Alternates.
          */
         $filtered = apply_filters('seopulse_head_alternates', $alternates);
-
         return is_array($filtered) ? array_values($filtered) : [];
     }
 
@@ -103,17 +99,12 @@ class AlternatesProvider
      */
     public static function format(array $entries, string $default): array
     {
-        $entries = array_filter(
-            $entries,
-            static fn ($entry): bool => is_array($entry) && !empty($entry['url']),
-        );
-
+        $entries = array_filter($entries, static fn ($entry): bool => is_array($entry) && !empty($entry['url']),);
         if (count($entries) < 2) {
             return [];
         }
 
         $alternates = [];
-
         foreach ($entries as $slug => $entry) {
             $tag          = (string) ($entry['hreflang'] ?? '');
             $alternates[] = [
@@ -136,7 +127,6 @@ class AlternatesProvider
     private function entries_for_queried_object(): array
     {
         $object = get_queried_object();
-
         if ($object instanceof WP_Post) {
             return $this->post_entries($object);
         }
@@ -150,7 +140,6 @@ class AlternatesProvider
         }
 
         $entries = [];
-
         foreach (Multilingual::languages() as $slug => $language) {
             $entries[ $slug ] = ['hreflang' => $language['hreflang'], 'url' => Multilingual::home_url($slug)];
         }
@@ -168,16 +157,13 @@ class AlternatesProvider
     {
         $languages = Multilingual::languages();
         $entries   = [];
-
         foreach (Multilingual::post_translations($post->ID) as $slug => $translation_id) {
             $translation = get_post($translation_id);
-
             if (!isset($languages[ $slug ]) || !$translation instanceof WP_Post || !$this->resolver->is_post_exposable($translation)) {
                 continue;
             }
 
             $url = get_permalink($translation);
-
             if (is_string($url) && '' !== $url) {
                 $entries[ $slug ] = ['hreflang' => $languages[ $slug ]['hreflang'], 'url' => $url];
             }
@@ -196,10 +182,8 @@ class AlternatesProvider
     {
         $languages = Multilingual::languages();
         $entries   = [];
-
         foreach (Multilingual::term_translations($term->term_id, $term->taxonomy) as $slug => $translation_id) {
             $link = isset($languages[ $slug ]) ? get_term_link($translation_id, $term->taxonomy) : null;
-
             if (is_string($link) && '' !== $link) {
                 $entries[ $slug ] = [
                     'hreflang' => $languages[ $slug ]['hreflang'],

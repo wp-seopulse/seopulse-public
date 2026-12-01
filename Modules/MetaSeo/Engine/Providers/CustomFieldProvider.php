@@ -62,7 +62,7 @@ final class CustomFieldProvider implements VariableProviderInterface
         return [
             new VariableDefinition(
                 'meta_key',
-                'Any WordPress post meta by key. Use {{custom_field:your_meta_key}}.',
+                __('Any WordPress post meta by key. Use %%custom_field:your_meta_key%%.', 'seopulse'),
                 'Custom meta value',
                 'custom_field',
                 dynamic: true,

@@ -11,6 +11,10 @@ declare(strict_types=1);
 
 namespace SEOPulse\Modules\LocalSeo;
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
 /**
  * LocalSeoDefaults class
  */
@@ -45,8 +49,6 @@ class LocalSeoDefaults
                 'types' => [
                     'LocalBusiness' => __('Local Business (generic)', 'seopulse'),
                     'Organization'  => __('Organization', 'seopulse'),
-                    'Person'        => __('Person', 'seopulse'),
-                    'Place'         => __('Place', 'seopulse'),
                 ],
             ],
             'food_drink'                    => [

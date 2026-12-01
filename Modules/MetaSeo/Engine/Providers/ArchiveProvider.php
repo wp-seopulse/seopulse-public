@@ -58,14 +58,14 @@ final class ArchiveProvider implements VariableProviderInterface
     public function getDefinitions(): array
     {
         return [
-            new VariableDefinition('title', 'Archive page title', 'Latest Posts', 'archive'),
-            new VariableDefinition('description', 'Archive description', 'Browse all articles', 'archive'),
-            new VariableDefinition('type', 'Archive type (date, post_type, etc.)', 'date', 'archive'),
-            new VariableDefinition('date', 'Archive date string', 'March 2026', 'archive'),
-            new VariableDefinition('year', 'Archive year', '2026', 'archive'),
-            new VariableDefinition('month', 'Archive month name', 'March', 'archive'),
-            new VariableDefinition('day', 'Archive day', '15', 'archive'),
-            new VariableDefinition('count', 'Number of results in archive', '42', 'archive'),
+            new VariableDefinition('title', __('Archive page title', 'seopulse'), 'Latest Posts', 'archive'),
+            new VariableDefinition('description', __('Archive description', 'seopulse'), 'Browse all articles', 'archive'),
+            new VariableDefinition('type', __('Archive type (date, post_type, etc.)', 'seopulse'), 'date', 'archive'),
+            new VariableDefinition('date', __('Archive date string', 'seopulse'), 'March 2026', 'archive'),
+            new VariableDefinition('year', __('Archive year', 'seopulse'), '2026', 'archive'),
+            new VariableDefinition('month', __('Archive month name', 'seopulse'), 'March', 'archive'),
+            new VariableDefinition('day', __('Archive day', 'seopulse'), '15', 'archive'),
+            new VariableDefinition('count', __('Number of results in archive', 'seopulse'), '42', 'archive'),
         ];
     }
 

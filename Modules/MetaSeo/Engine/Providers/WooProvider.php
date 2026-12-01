@@ -79,22 +79,22 @@ final class WooProvider implements VariableProviderInterface
     public function getDefinitions(): array
     {
         return [
-            new VariableDefinition('price', 'Product price', '29.99', 'woocommerce'),
-            new VariableDefinition('sale_price', 'Product sale price', '19.99', 'woocommerce'),
-            new VariableDefinition('regular_price', 'Product regular price', '29.99', 'woocommerce'),
-            new VariableDefinition('currency', 'Currency symbol', '€', 'woocommerce'),
-            new VariableDefinition('sku', 'Product SKU', 'WC-PRD-001', 'woocommerce'),
-            new VariableDefinition('stock_status', 'Stock status', 'instock', 'woocommerce'),
-            new VariableDefinition('stock_qty', 'Stock quantity', '42', 'woocommerce'),
-            new VariableDefinition('rating', 'Average rating', '4.5', 'woocommerce'),
-            new VariableDefinition('review_count', 'Number of reviews', '18', 'woocommerce'),
-            new VariableDefinition('brand', 'Product brand', 'Acme', 'woocommerce'),
-            new VariableDefinition('weight', 'Product weight', '0.5', 'woocommerce'),
-            new VariableDefinition('dimensions', 'Product dimensions', '10 × 5 × 3 cm', 'woocommerce'),
-            new VariableDefinition('category', 'Primary product category', 'Clothing', 'woocommerce'),
-            new VariableDefinition('short_desc', 'Product short description', 'A great product…', 'woocommerce'),
-            new VariableDefinition('shop_name', 'Shop name', 'My Store', 'woocommerce'),
-            new VariableDefinition('shop_url', 'Shop page URL', 'https://example.com/shop/', 'woocommerce'),
+            new VariableDefinition('price', __('Product price', 'seopulse'), '29.99', 'woocommerce'),
+            new VariableDefinition('sale_price', __('Product sale price', 'seopulse'), '19.99', 'woocommerce'),
+            new VariableDefinition('regular_price', __('Product regular price', 'seopulse'), '29.99', 'woocommerce'),
+            new VariableDefinition('currency', __('Currency symbol', 'seopulse'), '€', 'woocommerce'),
+            new VariableDefinition('sku', __('Product SKU', 'seopulse'), 'WC-PRD-001', 'woocommerce'),
+            new VariableDefinition('stock_status', __('Stock status', 'seopulse'), 'instock', 'woocommerce'),
+            new VariableDefinition('stock_qty', __('Stock quantity', 'seopulse'), '42', 'woocommerce'),
+            new VariableDefinition('rating', __('Average rating', 'seopulse'), '4.5', 'woocommerce'),
+            new VariableDefinition('review_count', __('Number of reviews', 'seopulse'), '18', 'woocommerce'),
+            new VariableDefinition('brand', __('Product brand', 'seopulse'), 'Acme', 'woocommerce'),
+            new VariableDefinition('weight', __('Product weight', 'seopulse'), '0.5', 'woocommerce'),
+            new VariableDefinition('dimensions', __('Product dimensions', 'seopulse'), '10 × 5 × 3 cm', 'woocommerce'),
+            new VariableDefinition('category', __('Primary product category', 'seopulse'), 'Clothing', 'woocommerce'),
+            new VariableDefinition('short_desc', __('Product short description', 'seopulse'), 'A great product…', 'woocommerce'),
+            new VariableDefinition('shop_name', __('Shop name', 'seopulse'), 'My Store', 'woocommerce'),
+            new VariableDefinition('shop_url', __('Shop page URL', 'seopulse'), 'https://example.com/shop/', 'woocommerce'),
         ];
     }
 

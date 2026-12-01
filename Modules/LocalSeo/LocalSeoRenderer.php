@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Renderer for JSON-LD Schema.org
+ * Builds the JSON-LD node of the Local SEO module
  *
  * @package SEOPulse\Modules\LocalSeo
  * @since 1.0.0
@@ -11,29 +11,34 @@ declare(strict_types=1);
 
 namespace SEOPulse\Modules\LocalSeo;
 
+use SEOPulse\Core\Constants\Options;
+use SEOPulse\Core\Module\ModuleManager;
+use SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaInjector;
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
 /**
  * LocalSeoRenderer class
+ *
+ * The node is not printed here: LocalSeoModule hands it to the single @graph that
+ * SchemaInjector prints in wp_head (see the `seopulse_schema_head_nodes` filter).
  */
 class LocalSeoRenderer
 {
     /**
      * Whether the Local SEO JSON-LD is (or will be) printed on the frontend.
      *
-     * Other providers use it to avoid emitting a second Organization node.
+     * Other providers use it to avoid emitting a second Organization node. It mirrors
+     * what is really printed: no name, or a business type without address, means no node
+     * (SchemaValidator would reject it), and therefore no claim on the #organization @id.
      *
      * @return bool
      */
     public static function is_output_active(): bool
     {
-        if (!\SEOPulse\Core\Module\ModuleManager::instance()->isModuleEnabled('local_seo')
-            || \SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaInjector::has_existing_schema()
-        ) {
-            return false;
-        }
-
-        $settings = get_option('seopulse_local_seo_settings', []);
-
-        return !empty($settings) && isset($settings['@context']);
+        return self::stored_settings() !== null;
     }
 
     /**
@@ -43,37 +48,104 @@ class LocalSeoRenderer
      */
     public static function get_node(): ?array
     {
-        if (!self::is_output_active()) {
-            return null;
-        }
+        $settings = self::stored_settings();
 
-        $settings = get_option('seopulse_local_seo_settings', []);
-
-        if (!isset($settings['@id'])) {
-            $settings['@id'] = home_url('/') . '#organization';
-        }
-
-        return $settings;
+        return $settings === null ? null : self::build_node($settings);
     }
 
     /**
-     * Injects JSON-LD LocalBusiness into the <head>.
+     * Turns (sanitized) settings into the final node.
      *
-     * The Local SEO module is the sole authority for LocalBusiness schema injection.
+     * Also used by the admin preview, so what is previewed is exactly what is printed.
+     *
+     * @param array<string, mixed> $settings Sanitized settings.
+     * @return array<string, mixed>
+     */
+    public static function build_node(array $settings): array
+    {
+        $site = home_url('/');
+        $node = $settings;
+
+        $node['@context'] = 'https://schema.org';
+
+        if (empty($node['@id'])) {
+            $node['@id'] = $site . '#organization';
+        }
+
+        if (empty($node['url'])) {
+            $node['url'] = $site;
+        }
+
+        if (!empty($node['logo']) && is_string($node['logo'])) {
+            $node['logo'] = [
+                '@type'      => 'ImageObject',
+                '@id'        => $site . '#logo',
+                'url'        => $node['logo'],
+                'contentUrl' => $node['logo'],
+            ];
+        }
+
+        if (!empty($node['founder']) && is_string($node['founder'])) {
+            $node['founder'] = [
+                '@type' => 'Person',
+                'name'  => $node['founder'],
+            ];
+        }
+
+        /**
+         * Filters the Local SEO JSON-LD node.
+         *
+         * @since 1.9.0
+         * @param array<string, mixed> $node Node.
+         */
+        $filtered = apply_filters('seopulse_local_seo_node', $node);
+
+        return is_array($filtered) ? $filtered : $node;
+    }
+
+    /**
+     * Prints the node as a standalone script.
+     *
+     * @deprecated 1.9.0 The node is printed by the shared @graph (SchemaInjector::print_head_graph()).
      *
      * @return void
      */
     public function inject_jsonld(): void
     {
-        $settings = self::get_node();
+        $node = self::get_node();
 
-        if ($settings === null) {
+        if ($node === null) {
             return;
         }
 
-        echo "\n<!-- SEOPulse Local SEO JSON-LD -->\n";
-        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode applies JSON_HEX_TAG|JSON_HEX_AMP; esc_html would break JSON-LD.
-        echo '<script type="application/ld+json">' . wp_json_encode($settings) . '</script>';
-        echo "\n<!-- /SEOPulse Local SEO JSON-LD -->\n";
+        SchemaInjector::render_jsonld_public($node);
+    }
+
+    /**
+     * Stored settings when they should produce a node, null otherwise.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function stored_settings(): ?array
+    {
+        if (!ModuleManager::instance()->isModuleEnabled('local_seo') || SchemaInjector::has_existing_schema()) {
+            return null;
+        }
+
+        $settings = get_option(Options::LOCAL_SEO, []);
+
+        if (!is_array($settings) || empty($settings['@context']) || empty($settings['name'])) {
+            return null;
+        }
+
+        $types       = (array) ($settings['@type'] ?? []);
+        $is_business = !empty(array_intersect($types, LocalSeoValidator::local_business_types()));
+
+        // Google requires an address for local businesses.
+        if ($is_business && empty($settings['address'])) {
+            return null;
+        }
+
+        return $settings;
     }
 }

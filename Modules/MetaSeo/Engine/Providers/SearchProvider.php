@@ -44,9 +44,9 @@ final class SearchProvider implements VariableProviderInterface
     public function getDefinitions(): array
     {
         return [
-            new VariableDefinition('query', 'Search query string', 'wordpress seo', 'search'),
-            new VariableDefinition('count', 'Number of search results', '42', 'search'),
-            new VariableDefinition('label', 'Formatted label: "X results for Y"', '42 results for "wordpress seo"', 'search'),
+            new VariableDefinition('query', __('Search query string', 'seopulse'), 'wordpress seo', 'search'),
+            new VariableDefinition('count', __('Number of search results', 'seopulse'), '42', 'search'),
+            new VariableDefinition('label', __('Formatted label: "X results for Y"', 'seopulse'), '42 results for "wordpress seo"', 'search'),
         ];
     }
 

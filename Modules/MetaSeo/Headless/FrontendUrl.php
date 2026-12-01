@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Frontend origin used to rewrite page URLs of headless payloads.
  *
@@ -15,7 +16,6 @@ if (!defined('ABSPATH')) {
 }
 
 use SEOPulse\Core\Constants\Options;
-
 /**
  * Resolves the public frontend URL (for example "https://www.example.com") and
  * rewrites page URLs of a payload from the CMS origin to the frontend origin.
@@ -34,15 +34,13 @@ final class FrontendUrl
         $url      = is_array($settings) && is_string($settings['headless_frontend_url'] ?? null)
             ? $settings['headless_frontend_url']
             : '';
-
-        /**
+/**
          * Filters the public frontend URL of a headless site.
          *
          * @since 1.8.0
          * @param string $url Frontend base URL, empty to disable the rewrite.
          */
         $url = apply_filters('seopulse_head_frontend_url', $url);
-
         if (!is_string($url) || '' === trim($url)) {
             return '';
         }
@@ -58,7 +56,6 @@ final class FrontendUrl
     public function host(): ?string
     {
         $host = wp_parse_url($this->base(), PHP_URL_HOST);
-
         return is_string($host) && '' !== $host ? strtolower($host) : null;
     }
 
@@ -72,7 +69,6 @@ final class FrontendUrl
     {
         $front = $this->base();
         $home  = untrailingslashit(home_url());
-
         if ('' === $front || $front === $home) {
             return $payload;
         }
@@ -83,7 +79,6 @@ final class FrontendUrl
             untrailingslashit(includes_url()),
             untrailingslashit((string) ($uploads['baseurl'] ?? '')),
         ]);
-
         return $this->map($payload, $home, $front, $keep);
     }
 
@@ -125,7 +120,6 @@ final class FrontendUrl
         }
 
         $rest = substr($value, strlen($home));
-
         if ('' !== $rest && !in_array($rest[0], ['/', '#', '?'], true)) {
             return $value;
         }

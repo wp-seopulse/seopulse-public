@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace SEOPulse;
 
 if (!defined('ABSPATH')) {
-    return;
+    exit;
 }
 
 use SEOPulse\Core\Kernel;

@@ -5,7 +5,7 @@ Donate link: https://www.seopulse.citrus-design.fr
 Tags: seo, xml sitemap, schema, local seo, redirections
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 1.9.1
+Stable tag: 1.9.2
 Requires PHP: 8.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -263,9 +263,9 @@ When the IndexNow feature is enabled by the administrator, this plugin submits U
 
 The Local SEO module uses the Nominatim geocoding API to convert a business address into GPS coordinates.
 
-* **What it does:** Converts an address to GPS coordinates (geocoding) directly from the Local SEO admin settings.
+* **What it does:** Converts an address to GPS coordinates (geocoding) from the Local SEO admin settings. The request is made by your site's server, and results are cached for 24 hours.
 * **When data is sent:** When an administrator clicks the "Get Coordinates" button after filling in their business address.
-* **What data is sent:** The address search query. The administrator's IP address is visible to the API server.
+* **What data is sent:** The address search query, the site's server IP address and a User-Agent containing the plugin version and the site URL.
 * **Service provider:** OpenStreetMap Foundation
 * [Nominatim Usage Policy](https://operations.osmfoundation.org/policies/nominatim/)
 * [OpenStreetMap Privacy Policy](https://wiki.osmfoundation.org/wiki/Privacy_Policy)
@@ -394,16 +394,55 @@ Yes. All features are accessible via REST endpoints under `/wp-json/seopulse/v1/
 
 == Changelog ==
 
+= 1.9.2 =
+
+* NEW: llms.txt — virtual `/llms.txt` file (llmstxt.org format) generated from the site content: site name, summary, optional details and links to the selected post types; `noindex`, password-protected and non-public content is never listed; cached and refreshed when content changes; new "llms.txt" tab in the Meta SEO settings (enable, summary, details, post types, links per post type) and filters `seopulse_llms_txt_content` and `seopulse_llms_txt_include_post`
+* NEW: Local SEO — "Preview & Test" tab: the JSON-LD preview is now built by the server from the unsaved settings (same sanitizer and generator as the front end, so it cannot drift from what is printed) and lists completeness warnings; the URL test really fetches the page and reports the JSON-LD blocks found, their types, invalid JSON, duplicated `@id` and whether a local business type is present
+* NEW: Local SEO — confirmation modal (Stay on this page / Leave without saving / Save and leave) when leaving the settings screen with unsaved changes; the settings screen also shows what was actually stored after saving and no longer allows saving when the stored settings could not be loaded
+* NEW: Local SEO — filters `seopulse_local_seo_node` (final JSON-LD node) and `seopulse_schema_head_nodes` (nodes of the `<head>` JSON-LD `@graph`), and action `seopulse_local_seo_updated` (fired after the settings are saved)
+* NEW: Image SEO — the alt and title formats and the auto rename of the "Image SEO" settings are now applied: empty alt / title attributes of images are filled from the formats (existing values are never overwritten), and file names are cleaned on upload when "Auto Rename" is enabled
+* NEW: Template variables — `image.*` variables (`%%image.name%%`, `%%image.filename%%`, `%%image.title%%`, `%%image.caption%%`, `%%image.description%%`, `%%image.alt%%`, `%%image.parent_title%%`); the Image SEO placeholders now use existing variables (`%%image.name%%`, `%%site.name%%`)
+* NEW: Unsaved changes modal (Stay / Leave without saving / Save and leave) on the Analytics, Meta SEO, Sitemap, Logs retention and 404 Monitor settings screens
+* FIX: 404 Monitor, Redirections — REST errors now show the server message instead of a generic one, the REST URL no longer depends on a trailing slash, and the 404 Monitor log actions report failures
+* FIX: Setup wizard, Meta SEO, 404 Monitor — texts missing from the PHP translation tables (empty labels or descriptions) are now displayed or removed
+* FIX: Template variables — the descriptions shown in the variable picker are now translatable
+* FIX: Wrong link to the image diagnostics panel
+* IMPROVE: Translations — all React screens now use `@wordpress/i18n` (`__`, `_n`, `sprintf`) instead of PHP-provided string tables, so strings are picked up by `make-pot` and the JS translation files; regenerate the .pot/.po and JSON files
+* IMPROVE: `globalNotify` moved to a shared module (`assets/src/shared/notify`)
+* FIX: Breadcrumbs — post types could not be deselected one by one once all were selected; selecting every post type is now stored as "all post types" (so post types registered later are included) and the last selected one can no longer be deselected.
+* FIX: Breadcrumbs — the post types selection now also applies to the `[seopulse_breadcrumbs]` shortcode, the `seopulse_breadcrumbs()` template tag and the BreadcrumbList JSON-LD, not only to the automatic insertion.
+* FIX: Breadcrumbs — the separator set in the settings is now used on the front end (`»` by default instead of a hard-coded `›`); the `seopulse_breadcrumb_separator` filter receives this value.
+* FIX: Local SEO — the JSON-LD is no longer printed when it would be invalid: a business name is required, and an address for local business types (an empty form used to print a bare `@context`/`@type` node)
+* FIX: Local SEO — saved settings could lose their opening hours, area served, number of employees or founder when sanitized a second time (Settings API, setup wizard, Abilities API); the sanitizer now accepts both the form and the stored JSON-LD shapes
+* FIX: Local SEO — the setup wizard no longer overwrites the existing Local SEO settings (opening hours, social profiles, ratings…): it merges its fields with them
+* FIX: Local SEO — a latitude or longitude of 0 was dropped; coordinates now accept a decimal comma and are range-checked
+* FIX: Local SEO — the URL test reported "JSON-LD detected" for any URL of the site without loading it, could be fooled by a look-alike host, and fetched external URLs without SSRF protection; pages are now fetched with `wp_safe_remote_get()`
+* FIX: Local SEO — the `org.address`, `org.city` and `org.country` template variables were empty or raised a `TypeError`, and `org.email` fell back to the administrator e-mail address (which would be published in the page source)
+* FIX: Local SEO — Organization JSON-LD: URLs containing `&` were HTML-encoded (`&#038;`); the WebSite and Organization providers read legacy keys that no longer exist (address and social profiles were never output) and now share a single Organization builder
+* FIX: Local SEO — the Article publisher logo fallback read the wrong option name, so the Local SEO logo was never used
+* FIX: Local SEO — the settings page assets no longer depend on the translated parent menu title
+* IMPROVE: Breadcrumbs — clearer help text for the post types selection.
+* IMPROVE: Update missing translations
+* IMPROVE: JSON-LD — WebSite, Organization and the Local SEO node are now printed in a single `@graph` in `<head>` (one script, `@id` references resolve inside the same graph, duplicated `@id` removed, invalid nodes skipped); detection of Yoast SEO, Rank Math and All in One SEO now relies on their version constants; JSON is encoded with explicit `JSON_HEX_TAG`/`JSON_HEX_AMP` flags
+* IMPROVE: JSON-LD validator — `@type` arrays (e.g. `["MedicalBusiness", "Physician"]`) are accepted, every local business subtype (Restaurant, Dentist…) requires a name and an address, and a product price of 0 is valid
+* IMPROVE: Local SEO — the generated node now outputs the logo as an `ImageObject`, the founder as a `Person`, and defaults `url` and `@id`; opening hours (HH:mm, days in week order), country (ISO 3166-1 alpha-2) and aggregate rating consistency are validated
+* IMPROVE: Local SEO — address geocoding now goes through the server (cached for 24 hours, proper User-Agent) instead of calling Nominatim from the browser, and fills the country with its ISO code
+* IMPROVE: Local SEO — Opening Hours: "Monday to Friday" shortcut and warnings for time slots that would be ignored; Ratings & Pricing: numeric fields and a notice that Google ignores self-declared ratings
+* IMPROVE: Local SEO — the module score now rewards the name, address, phone, GPS coordinates and opening hours, and reports when another SEO plugin prevents the JSON-LD from being printed
+* REMOVE: Meta keywords — obsolete and ignored by search engines, the field, the templates and the `<meta name="keywords">` output are removed.
+* REMOVE: Local SEO — `Person` and `Place` are no longer offered as business types (they are not businesses); a saved value falls back to `LocalBusiness`
+* REMOVE: Local SEO — the `seopulse_check_jsonld` AJAX action (the screen uses the REST route `/local-seo/test-jsonld`); `LocalSeoRenderer::inject_jsonld()` is deprecated in favour of the shared `@graph`
+
 = 1.9.1 =
 
 * FIX: Improved Google Consent Mode VS integration with Google Analytics 4.
-* Fix: Ensured GA4 is no longer initialized directly before user consent is granted.
-* Fix: Aligned GA4 tracking with SEOPulse consent categories, particularly the Statistics category.
-* Fix: Prevented GA4 from firing when analytics_storage remains denied.
-* Fix: Improved consistency between SEOPulse consent settings, Google Tag Manager and GA4.
-* Fix: Preserved Consent Mode default values and ensured they are applied before tracking initialization.
-* Improvement: Clarified consent handling for analytics, marketing and personalization cookies.
-* Compatibility: Verified compatibility with Google Tag Manager and Google Analytics 4.
+* FIX: Ensured GA4 is no longer initialized directly before user consent is granted.
+* FIX: Aligned GA4 tracking with SEOPulse consent categories, particularly the Statistics category.
+* FIX: Prevented GA4 from firing when analytics_storage remains denied.
+* FIX: Improved consistency between SEOPulse consent settings, Google Tag Manager and GA4.
+* FIX: Preserved Consent Mode default values and ensured they are applied before tracking initialization.
+* IMPROVE: Clarified consent handling for analytics, marketing and personalization cookies.
+* COMPATIBILITY: Verified compatibility with Google Tag Manager and Google Analytics 4.
 
 = 1.9.0 =
 

@@ -43,15 +43,17 @@ final class OrgProvider implements VariableProviderInterface
     public function resolve(string $variable, ContextBag $context): ?string
     {
         $settings = $this->getSettings();
+        $address  = isset($settings['address']) && is_array($settings['address']) ? $settings['address'] : [];
 
         return match ($variable) {
-            'name'    => $settings['company_name'] ?? $settings['name'] ?? get_bloginfo('name'),
-            'logo'    => $settings['logo'] ?? '',
-            'address' => $settings['address'] ?? $settings['street_address'] ?? '',
-            'city'    => $settings['city'] ?? '',
-            'country' => $settings['country'] ?? '',
-            'phone'   => $settings['phone'] ?? $settings['telephone'] ?? '',
-            'email'   => $settings['email'] ?? get_bloginfo('admin_email'),
+            'name'    => $this->str($settings['name'] ?? get_bloginfo('name')),
+            'logo'    => $this->str($settings['logo'] ?? ''),
+            'address' => $this->str($address['streetAddress'] ?? ''),
+            'city'    => $this->str($address['addressLocality'] ?? ''),
+            'country' => $this->str($address['addressCountry'] ?? ''),
+            'phone'   => $this->str($settings['telephone'] ?? ''),
+            // Never fall back to the admin e-mail: it would be published in the page source.
+            'email'   => $this->str($settings['email'] ?? ''),
             default   => null,
         };
     }
@@ -59,25 +61,37 @@ final class OrgProvider implements VariableProviderInterface
     public function getDefinitions(): array
     {
         return [
-            new VariableDefinition('name', 'Organisation name', 'Acme Corp', 'organisation'),
-            new VariableDefinition('logo', 'Organisation logo URL', 'https://example.com/logo.png', 'organisation'),
-            new VariableDefinition('address', 'Street address', '123 Main St', 'organisation'),
-            new VariableDefinition('city', 'City', 'Paris', 'organisation'),
-            new VariableDefinition('country', 'Country', 'France', 'organisation'),
-            new VariableDefinition('phone', 'Phone number', '+33 1 23 45 67 89', 'organisation'),
-            new VariableDefinition('email', 'Contact email', 'contact@example.com', 'organisation'),
+            new VariableDefinition('name', __('Organisation name', 'seopulse'), 'Acme Corp', 'organisation'),
+            new VariableDefinition('logo', __('Organisation logo URL', 'seopulse'), 'https://example.com/logo.png', 'organisation'),
+            new VariableDefinition('address', __('Street address', 'seopulse'), '123 Main St', 'organisation'),
+            new VariableDefinition('city', __('City', 'seopulse'), 'Paris', 'organisation'),
+            new VariableDefinition('country', __('Country', 'seopulse'), 'France', 'organisation'),
+            new VariableDefinition('phone', __('Phone number', 'seopulse'), '+33 1 23 45 67 89', 'organisation'),
+            new VariableDefinition('email', __('Contact email', 'seopulse'), 'contact@example.com', 'organisation'),
         ];
     }
 
     /**
      * Read organisation settings from the Local SEO option.
      *
-     * @return array<string, string>
+     * @return array<string, mixed>
      */
     private function getSettings(): array
     {
         $geo = get_option(Options::LOCAL_SEO, []);
 
         return is_array($geo) ? $geo : [];
+    }
+
+    /**
+     * Safely casts a settings value to string (stored values may be arrays).
+     *
+     * @param mixed $value Value.
+     *
+     * @return string
+     */
+    private function str(mixed $value): string
+    {
+        return is_scalar($value) ? (string) $value : '';
     }
 }

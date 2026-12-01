@@ -46,11 +46,11 @@ final class PageProvider implements VariableProviderInterface
     public function getDefinitions(): array
     {
         return [
-            new VariableDefinition('number', 'Current page number', '2', 'pagination'),
-            new VariableDefinition('total', 'Total number of pages', '5', 'pagination'),
-            new VariableDefinition('label', 'Formatted label: "Page X of Y"', 'Page 2 of 5', 'pagination'),
-            new VariableDefinition('next_url', 'URL of the next page', 'https://example.com/page/3/', 'pagination'),
-            new VariableDefinition('prev_url', 'URL of the previous page', 'https://example.com/page/1/', 'pagination'),
+            new VariableDefinition('number', __('Current page number', 'seopulse'), '2', 'pagination'),
+            new VariableDefinition('total', __('Total number of pages', 'seopulse'), '5', 'pagination'),
+            new VariableDefinition('label', __('Formatted label: "Page X of Y"', 'seopulse'), 'Page 2 of 5', 'pagination'),
+            new VariableDefinition('next_url', __('URL of the next page', 'seopulse'), 'https://example.com/page/3/', 'pagination'),
+            new VariableDefinition('prev_url', __('URL of the previous page', 'seopulse'), 'https://example.com/page/1/', 'pagination'),
         ];
     }
 

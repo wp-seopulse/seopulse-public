@@ -44,9 +44,9 @@ final class ErrorProvider implements VariableProviderInterface
     public function getDefinitions(): array
     {
         return [
-            new VariableDefinition('code', 'HTTP error code', '404', 'error'),
-            new VariableDefinition('url', 'Requested URL that triggered the error', '/missing-page/', 'error'),
-            new VariableDefinition('label', 'Localised error label', 'Page not found', 'error'),
+            new VariableDefinition('code', __('HTTP error code', 'seopulse'), '404', 'error'),
+            new VariableDefinition('url', __('Requested URL that triggered the error', 'seopulse'), '/missing-page/', 'error'),
+            new VariableDefinition('label', __('Localised error label', 'seopulse'), 'Page not found', 'error'),
         ];
     }
 

@@ -23,8 +23,9 @@ use SEOPulse\Core\Constants\Options;
 /**
  * OrgSchemaProvider — generates standalone Organization JSON-LD schema
  *
- * Used by WebSiteProvider for the @graph on the homepage, and can also
- * be injected standalone on inner pages via SchemaFactory.
+ * Single source of the Organization node: WebSiteProvider uses build() for the
+ * homepage @graph, and the provider can also be injected standalone on inner
+ * pages via SchemaFactory.
  */
 final class OrgSchemaProvider implements SchemaProvider
 {
@@ -75,12 +76,18 @@ final class OrgSchemaProvider implements SchemaProvider
      */
     public function should_inject(): bool
     {
+        // Same admin toggle as the WebSite schema (default: enabled)
+        $global = get_option(Options::META_SEO_GLOBAL, []);
+        if (is_array($global) && isset($global['schema_website_enabled']) && !$global['schema_website_enabled']) {
+            return false;
+        }
+
         // Organization is already embedded in WebSiteProvider on the homepage
         if (is_front_page()) {
             return false;
         }
 
-        // Local SEO already prints the Organization/LocalBusiness node in wp_head
+        // Local SEO already prints the Organization/LocalBusiness node in the head @graph
         if (\SEOPulse\Modules\LocalSeo\LocalSeoRenderer::is_output_active()) {
             return false;
         }
@@ -97,9 +104,9 @@ final class OrgSchemaProvider implements SchemaProvider
     public function build(): array
     {
         $settings = $this->get_org_settings();
-        $name     = $this->str($settings['company_name'] ?? $settings['name'] ?? get_bloginfo('name'));
+        $name     = $this->str($settings['name'] ?? get_bloginfo('name'));
 
-        if (empty($name)) {
+        if ($name === '') {
             return [];
         }
 
@@ -113,24 +120,43 @@ final class OrgSchemaProvider implements SchemaProvider
             'url'      => $site_url,
         ];
 
-        // Logo
+        // Logo (esc_url_raw: esc_url() would turn "&" into "&#038;" inside JSON)
         $logo = $this->str($settings['logo'] ?? $this->get_site_logo());
-        if (!empty($logo)) {
+        if ($logo !== '') {
             $org['logo'] = [
                 '@type' => 'ImageObject',
-                'url'   => esc_url($logo),
+                'url'   => esc_url_raw($logo),
             ];
         }
 
         // Contact info
         $email = $this->str($settings['email'] ?? '');
-        if (!empty($email)) {
+        if ($email !== '') {
             $org['email'] = sanitize_email($email);
         }
 
-        $phone = $this->str($settings['phone'] ?? $settings['telephone'] ?? '');
-        if (!empty($phone)) {
+        $phone = $this->str($settings['telephone'] ?? '');
+        if ($phone !== '') {
             $org['telephone'] = $phone;
+        }
+
+        // Identity details already sanitized by LocalSeoValidator
+        foreach (['description', 'alternateName'] as $key) {
+            $value = $this->str($settings[ $key ] ?? '');
+            if ($value !== '') {
+                $org[ $key ] = $value;
+            }
+        }
+
+        if (!empty($settings['address']) && is_array($settings['address'])) {
+            $org['address'] = $settings['address'];
+        }
+
+        if (!empty($settings['sameAs']) && is_array($settings['sameAs'])) {
+            $same_as = array_values(array_filter($settings['sameAs'], 'is_string'));
+            if (!empty($same_as)) {
+                $org['sameAs'] = $same_as;
+            }
         }
 
         return $org;
@@ -143,15 +169,13 @@ final class OrgSchemaProvider implements SchemaProvider
      */
     public function validate(): bool
     {
-        $name = ($this->get_org_settings())['company_name']
-            ?? ($this->get_org_settings())['name']
-            ?? get_bloginfo('name');
-
-        if (empty($name)) {
+        if (empty($this->build())) {
             $this->error = 'Organization requires name';
 
             return false;
         }
+
+        $this->error = null;
 
         return true;
     }
@@ -198,6 +222,9 @@ final class OrgSchemaProvider implements SchemaProvider
 
     /**
      * Safely cast a value to string (handles arrays from settings).
+     *
+     * @param mixed $value Value.
+     * @return string
      */
     private function str(mixed $value): string
     {

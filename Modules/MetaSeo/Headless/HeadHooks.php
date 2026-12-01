@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Hooks for the headless head payload: REST field and cache invalidation.
  *
@@ -19,7 +20,6 @@ use SEOPulse\Core\Constants\PostMeta;
 use SEOPulse\Core\Contracts\ExecuteHooks;
 use SEOPulse\Modules\MetaSeo\Engine\MetaEngine;
 use WP_Post;
-
 /**
  * Registers the "seopulse_head_json" field on public post types and keeps the
  * payload cache consistent with content and settings changes.
@@ -30,13 +30,11 @@ class HeadHooks implements ExecuteHooks
      * REST field name.
      */
     public const FIELD = 'seopulse_head_json';
-
-    /**
+/**
      * Cron action that warms the cache of a published post.
      */
     public const WARM_ACTION = 'seopulse_head_warm';
-
-    /**
+/**
      * Post meta keys that change the payload without going through save_post.
      *
      * @var string[]
@@ -48,13 +46,11 @@ class HeadHooks implements ExecuteHooks
         '_thumbnail_id',
         '_wp_attachment_image_alt',
     ];
-
-    /**
+/**
      * Term meta key holding term-level SEO overrides.
      */
     private const TERM_META_SEO = '_seopulse_term_meta_seo';
-
-    /**
+/**
      * Exact option names that change the payload.
      *
      * @var string[]
@@ -81,22 +77,19 @@ class HeadHooks implements ExecuteHooks
         'site_icon',
         'WPLANG',
     ];
-
-    /**
+/**
      * Payload generator, created on first use.
      *
      * @var HeadPayloadGenerator|null
      */
     private ?HeadPayloadGenerator $generator = null;
-
-    /**
+/**
      * Payloads built by the REST field during this request.
      *
      * @var int
      */
     private int $cold_built = 0;
-
-    /**
+/**
      * Registers WordPress hooks.
      *
      * @return void
@@ -106,11 +99,9 @@ class HeadHooks implements ExecuteHooks
         add_action('rest_api_init', [$this, 'register_field']);
         add_action(self::WARM_ACTION, [$this, 'warm']);
         add_action('shutdown', [new HeadWebhook(), 'flush']);
-
         add_action('save_post', [$this, 'on_save_post'], 20, 2);
         add_action('transition_post_status', [$this, 'on_transition_post_status'], 20, 3);
         add_action('deleted_post', [$this, 'on_deleted_post'], 20, 2);
-
         foreach (['added_post_meta', 'updated_post_meta', 'deleted_post_meta'] as $hook) {
             add_action($hook, [$this, 'on_post_meta'], 20, 3);
         }
@@ -139,22 +130,15 @@ class HeadHooks implements ExecuteHooks
             return;
         }
 
-        $post_types = get_post_types(
-            [
+        $post_types = get_post_types([
                 'public'       => true,
                 'show_in_rest' => true,
-            ],
-            'names',
-        );
-
+            ], 'names',);
         if (empty($post_types)) {
             return;
         }
 
-        register_rest_field(
-            array_values($post_types),
-            self::FIELD,
-            [
+        register_rest_field(array_values($post_types), self::FIELD, [
                 'get_callback' => [$this, 'get_field'],
                 'schema'       => [
                     'description' => __('SEO head data (title, robots, canonical, Open Graph, Twitter, JSON-LD) for headless rendering. Null when the content is not public.', 'seopulse'),
@@ -162,8 +146,7 @@ class HeadHooks implements ExecuteHooks
                     'context'     => ['view', 'edit'],
                     'readonly'    => true,
                 ],
-            ],
-        );
+            ],);
     }
 
     /**
@@ -175,7 +158,6 @@ class HeadHooks implements ExecuteHooks
     public function get_field(array $item): ?array
     {
         $post = isset($item['id']) ? get_post((int) $item['id']) : null;
-
         if (!$post instanceof WP_Post) {
             return null;
         }
@@ -185,7 +167,6 @@ class HeadHooks implements ExecuteHooks
         }
 
         $cached = $this->generator->cached_post($post);
-
         if (null !== $cached) {
             return $cached;
         }
@@ -200,7 +181,6 @@ class HeadHooks implements ExecuteHooks
          * @param int $limit Maximum number of payloads built per request.
          */
         $limit = (int) apply_filters('seopulse_head_field_cold_limit', 20);
-
         if ($limit > 0 && $this->cold_built >= $limit && $this->generator->is_exposable($post)) {
             if (!wp_next_scheduled(self::WARM_ACTION, [$post->ID])) {
                 wp_schedule_single_event(time() + 5, self::WARM_ACTION, [$post->ID]);
@@ -210,7 +190,6 @@ class HeadHooks implements ExecuteHooks
         }
 
         ++$this->cold_built;
-
         return $this->generator->for_post($post);
     }
 
@@ -276,13 +255,12 @@ class HeadHooks implements ExecuteHooks
         }
 
         $post = get_post((int) $object_id);
-
         if (!$post instanceof WP_Post) {
             return;
         }
 
         if ('attachment' === $post->post_type) {
-            // An image can feed any content.
+// An image can feed any content.
             $this->invalidate();
         } elseif (is_post_publicly_viewable($post)) {
             (new HeadCache())->touch_post($post->ID);
@@ -320,7 +298,6 @@ class HeadHooks implements ExecuteHooks
         $is_watched = in_array($option, self::WATCHED_OPTIONS, true)
             || str_starts_with($option, Options::META_TEMPLATES . '_')
             || str_starts_with($option, 'theme_mods_');
-
         if ($is_watched) {
             $this->invalidate();
         }
@@ -338,19 +315,17 @@ class HeadHooks implements ExecuteHooks
     {
         if (is_post_type_hierarchical($post->post_type)) {
             $this->invalidate();
-
             return;
         }
 
         $cache = new HeadCache();
         $cache->touch_post($post->ID);
         $cache->flush_content();
-
         (new MetaEngine())->invalidatePost($post->ID);
-
         (new HeadWebhook())->queue('content', $this->permalink($post));
 
-        if (is_post_status_viewable(get_post_status($post))
+        if (
+            is_post_status_viewable(get_post_status($post))
             && !wp_next_scheduled(self::WARM_ACTION, [$post->ID])
         ) {
             wp_schedule_single_event(time() + 10, self::WARM_ACTION, [$post->ID]);
@@ -366,16 +341,13 @@ class HeadHooks implements ExecuteHooks
     public function warm($post_id): void
     {
         $post = get_post((int) $post_id);
-
         if (!$post instanceof WP_Post || !is_post_publicly_viewable($post)) {
             return;
         }
 
         $generator = $this->generator ??= new HeadPayloadGenerator();
         $url       = $this->permalink($post);
-
         $generator->for_post($post);
-
         if ('' !== $url) {
             $generator->for_url($url);
         }
@@ -390,7 +362,6 @@ class HeadHooks implements ExecuteHooks
     private function permalink(WP_Post $post): string
     {
         $url = get_permalink($post);
-
         return is_string($url) ? $url : '';
     }
 
@@ -405,7 +376,6 @@ class HeadHooks implements ExecuteHooks
     public function invalidate(): void
     {
         (new HeadWebhook())->queue('global');
-
         if ((new HeadCache())->flush()) {
             (new MetaEngine())->flushCache();
         }

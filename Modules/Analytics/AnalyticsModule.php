@@ -29,7 +29,7 @@ use SEOPulse\Core\Contracts\ModuleInterface;
  * and the consent banner on the frontend.
  * Blocks tracking scripts until explicit consent is given when consent mode is enabled.
  */
-#[AsModule(key:'analytics', label:'Analytics & Cookies', description:'GDPR-compliant cookie consent banner and tracking script management.', icon:'dashicons-shield', namespace:'SEOPulse\\Modules\\Analytics\\', )]
+#[AsModule(key:'analytics', label:'Analytics & Cookies', description:'GDPR-compliant cookie consent banner and tracking script management.', icon:'dashicons-shield', namespace:'SEOPulse\\Modules\\Analytics\\',)]
 class AnalyticsModule implements ExecuteHooksFrontend, ModuleInterface
 {
     /**

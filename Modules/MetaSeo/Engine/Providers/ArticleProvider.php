@@ -15,6 +15,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Core\Constants\Options;
 use SEOPulse\Modules\I18n\LanguageDetector;
 
 /**
@@ -69,7 +70,7 @@ final class ArticleProvider implements SchemaProvider
             return [];
         }
 
-        $headline       = get_the_title($post);
+        $headline       = html_entity_decode(get_the_title($post), ENT_QUOTES, 'UTF-8');
         $description    = $this->get_description($post);
         $image          = $this->get_featured_image($post);
         $author         = $this->get_author_schema($post);
@@ -98,7 +99,8 @@ final class ArticleProvider implements SchemaProvider
         // Add language
         $language = LanguageDetector::locale();
         if (!empty($language)) {
-            $schema['inLanguage'] = $language;
+            // BCP 47 tag (fr-FR), not the WordPress locale (fr_FR).
+            $schema['inLanguage'] = str_replace('_', '-', $language);
         }
 
         // Add publisher (organization from local SEO settings)
@@ -165,13 +167,13 @@ final class ArticleProvider implements SchemaProvider
     private function get_description(\WP_Post $post): string
     {
         if (!empty($post->post_excerpt)) {
-            return wp_strip_all_tags($post->post_excerpt);
+            return html_entity_decode(wp_strip_all_tags($post->post_excerpt), ENT_QUOTES, 'UTF-8');
         }
 
         // Auto-generate from content
         $content = wp_strip_all_tags($post->post_content);
 
-        return wp_trim_words($content, 30, '…');
+        return html_entity_decode(wp_trim_words($content, 30, '…'), ENT_QUOTES, 'UTF-8');
     }
 
     /**
@@ -188,22 +190,23 @@ final class ArticleProvider implements SchemaProvider
             return '';
         }
 
-        $image_url = get_the_post_thumbnail_url($post, 'large');
-        if (!$image_url) {
+        // URL and dimensions must describe the same image size.
+        $src = wp_get_attachment_image_src($thumb_id, 'large');
+        if (!is_array($src) || empty($src[0])) {
             return '';
         }
 
-        // Get image dimensions
-        $metadata = wp_get_attachment_metadata($thumb_id);
-        $width    = $metadata['width'] ?? 1200;
-        $height   = $metadata['height'] ?? 630;
-
-        return [
-            '@type'  => 'ImageObject',
-            'url'    => $image_url,
-            'width'  => $width,
-            'height' => $height,
+        $image = [
+            '@type' => 'ImageObject',
+            'url'   => $src[0],
         ];
+
+        if (!empty($src[1]) && !empty($src[2])) {
+            $image['width']  = (int) $src[1];
+            $image['height'] = (int) $src[2];
+        }
+
+        return $image;
     }
 
     /**
@@ -232,7 +235,8 @@ final class ArticleProvider implements SchemaProvider
      */
     private function get_date_published(\WP_Post $post): string
     {
-        return wp_date('c', strtotime($post->post_date));
+        // post_date is site-local time: let WordPress apply the site timezone itself.
+        return (string) get_post_time('c', false, $post);
     }
 
     /**
@@ -243,7 +247,7 @@ final class ArticleProvider implements SchemaProvider
      */
     private function get_date_modified(\WP_Post $post): string
     {
-        return wp_date('c', strtotime($post->post_modified));
+        return (string) get_post_modified_time('c', false, $post);
     }
 
     /**
@@ -289,7 +293,7 @@ final class ArticleProvider implements SchemaProvider
     {
         // Try custom logo
         if (has_custom_logo()) {
-            $logo_id  = get_theme_mod('custom_logo');
+            $logo_id  = (int) get_theme_mod('custom_logo');
             $logo_url = wp_get_attachment_image_url($logo_id, 'full');
             if ($logo_url) {
                 return $logo_url;
@@ -297,8 +301,8 @@ final class ArticleProvider implements SchemaProvider
         }
 
         // Try local SEO settings
-        $local_seo = get_option('seopulse_local_seo', []);
-        if (!empty($local_seo['logo'])) {
+        $local_seo = get_option(Options::LOCAL_SEO, []);
+        if (is_array($local_seo) && !empty($local_seo['logo']) && is_string($local_seo['logo'])) {
             return $local_seo['logo'];
         }
 

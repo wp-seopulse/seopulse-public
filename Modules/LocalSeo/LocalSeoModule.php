@@ -17,7 +17,9 @@ if (!defined('ABSPATH')) {
 
 use SEOPulse\Core\Abstracts\Module;
 use SEOPulse\Core\Attributes\AsModule;
+use SEOPulse\Core\Constants\Options;
 use SEOPulse\Core\Contracts\ModuleInterface;
+use SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaInjector;
 use WP_Post;
 
 /**
@@ -38,13 +40,6 @@ use WP_Post;
 class LocalSeoModule extends Module implements ModuleInterface
 {
     /**
-     * Renderer instance
-     *
-     * @var LocalSeoRenderer
-     */
-    private LocalSeoRenderer $renderer;
-
-    /**
      * Constructor
      */
     public function __construct()
@@ -56,46 +51,59 @@ class LocalSeoModule extends Module implements ModuleInterface
         require_once __DIR__ . '/LocalSeoRenderer.php';
         require_once __DIR__ . '/LocalSeoDefaults.php';
         require_once __DIR__ . '/LocalSeoValidator.php';
-
-        $this->renderer = new LocalSeoRenderer();
     }
 
     /**
      * Registers the module's WordPress hooks
      *
+     * The node joins the single @graph printed in wp_head (skipped when another SEO
+     * plugin prints schema: SchemaInjector::register_head_graph() handles that).
+     *
      * @return void
      */
     public function hooks(): void
     {
-        // Frontend: JSON-LD injection (skipped when another SEO plugin prints schema)
-        if (!\SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaInjector::has_existing_schema()) {
-            add_action('wp_head', [$this->renderer, 'inject_jsonld'], 10);
+        SchemaInjector::register_head_graph();
+
+        // Priority 5: on a duplicated @id, the Local SEO node is the one that is kept.
+        add_filter('seopulse_schema_head_nodes', [$this, 'add_head_node'], 5);
+    }
+
+    /**
+     * Adds the Local SEO node to the head @graph.
+     *
+     * @param array<int, array<string, mixed>> $nodes Nodes collected so far.
+     * @return array<int, array<string, mixed>>
+     */
+    public function add_head_node(array $nodes): array
+    {
+        $node = LocalSeoRenderer::get_node();
+
+        if ($node !== null) {
+            $nodes[] = $node;
         }
 
-        // Admin only
-        if (is_admin()) {
-            // AJAX for JSON-LD verification
-            add_action('wp_ajax_seopulse_check_jsonld', [$this, 'ajax_check_jsonld']);
-        }
+        return $nodes;
     }
 
     /**
      * Analyzes a post (required by Module interface)
+     *
+     * The Local SEO configuration is site-wide: the result does not depend on the post.
      *
      * @param WP_Post $post Post to analyze
      * @return array Analysis result
      */
     public function analyze(WP_Post $post): array
     {
+        $settings = get_option(Options::LOCAL_SEO, []);
+        $settings = is_array($settings) ? $settings : [];
+
         $score           = 0;
         $issues          = [];
         $recommendations = [];
 
-        $settings = get_option('seopulse_local_seo_settings', []);
-
-        // Check if JSON-LD is configured
-        if (empty($settings) || !isset($settings['@context'])) {
-            $score             = 0;
+        if (empty($settings['name'])) {
             $issues[]          = [
                 'type'     => 'local_seo_missing',
                 'severity' => 'medium',
@@ -108,47 +116,50 @@ class LocalSeoModule extends Module implements ModuleInterface
                 'action'   => __('Go to SEOPulse > Local SEO to set up local business information.', 'seopulse'),
             ];
         } else {
-            // Check essential fields
-            $required_fields = ['@type', 'name'];
-            $missing_fields  = [];
+            // Business name: 40 points, then 30 for the address and 10 each for phone, GPS and hours.
+            $score       = 40;
+            $types       = (array) ($settings['@type'] ?? []);
+            $is_business = !empty(array_intersect($types, LocalSeoValidator::local_business_types()));
 
-            foreach ($required_fields as $field) {
-                if (empty($settings[ $field ])) {
-                    $missing_fields[] = $field;
+            if (!empty($settings['address'])) {
+                $score += 30;
+            } elseif ($is_business) {
+                $issues[] = [
+                    'type'     => 'local_seo_address_missing',
+                    'severity' => 'high',
+                    'message'  => __('Local businesses need an address: the Local SEO JSON-LD is not printed without it.', 'seopulse'),
+                ];
+            }
+
+            $optional = [
+                'telephone'                 => 10,
+                'geo'                       => 10,
+                'openingHoursSpecification' => 10,
+            ];
+
+            $missing_optional = 0;
+            foreach ($optional as $field => $points) {
+                if (!empty($settings[ $field ])) {
+                    $score += $points;
+                } else {
+                    ++$missing_optional;
                 }
             }
 
-            if (empty($missing_fields)) {
-                $score = 100;
+            if ($missing_optional > 0 || ($is_business && empty($settings['address']))) {
+                $recommendations[] = [
+                    'type'     => 'local_seo_enhance',
+                    'priority' => 'low',
+                    'message'  => __('Add more details to your local business schema.', 'seopulse'),
+                    'action'   => __('Include address, phone, GPS coordinates and opening hours.', 'seopulse'),
+                ];
+            }
 
-                // Bonus for optional fields
-                $optional_fields  = ['address', 'geo', 'telephone', 'openingHoursSpecification'];
-                $present_optional = 0;
-
-                foreach ($optional_fields as $field) {
-                    if (!empty($settings[ $field ])) {
-                        ++$present_optional;
-                    }
-                }
-
-                if ($present_optional < 2) {
-                    $recommendations[] = [
-                        'type'     => 'local_seo_enhance',
-                        'priority' => 'low',
-                        'message'  => __('Add more details to your local business schema.', 'seopulse'),
-                        'action'   => __('Include address, phone, GPS coordinates and opening hours.', 'seopulse'),
-                    ];
-                }
-            } else {
-                $score    = 50;
+            if (!LocalSeoRenderer::is_output_active() && SchemaInjector::has_existing_schema()) {
                 $issues[] = [
-                    'type'     => 'local_seo_incomplete',
-                    'severity' => 'medium',
-                    'message'  => sprintf(
-                        /* translators: %s: comma-separated list of missing field names */
-                        __('Missing required fields: %s', 'seopulse'),
-                        implode(', ', $missing_fields),
-                    ),
+                    'type'     => 'local_seo_output_blocked',
+                    'severity' => 'low',
+                    'message'  => __('Another SEO plugin prints schema: the SEOPulse Local SEO JSON-LD is not output.', 'seopulse'),
                 ];
             }
         }
@@ -158,71 +169,11 @@ class LocalSeoModule extends Module implements ModuleInterface
             'issues'          => $issues,
             'recommendations' => $recommendations,
             'data'            => [
-                'settings_configured' => !empty($settings),
-                'jsonld_valid'        => isset($settings['@context']),
+                'settings_configured' => !empty($settings['name']),
+                'jsonld_valid'        => LocalSeoRenderer::is_output_active(),
                 'business_type'       => $settings['@type'] ?? null,
             ],
         ];
-    }
-
-    /**
-     * AJAX: Check for JSON-LD presence
-     *
-     * @return void
-     */
-    public function ajax_check_jsonld(): void
-    {
-        check_ajax_referer('seopulse_local_seo', 'nonce');
-
-        if (!current_user_can('manage_options')) {
-            wp_send_json_error(['message' => __('Permission denied.', 'seopulse')]);
-        }
-
-        $url = isset($_POST['url']) ? esc_url_raw(wp_unslash($_POST['url'])) : '';
-
-        if (empty($url)) {
-            wp_send_json_error(['message' => __('URL is required.', 'seopulse')]);
-        }
-
-        // Local test
-        if (strpos($url, home_url()) === 0) {
-            $settings   = get_option('seopulse_local_seo_settings', []);
-            $has_jsonld = !empty($settings) && isset($settings['@context']);
-
-            wp_send_json_success(
-                [
-                    'has_jsonld' => $has_jsonld,
-                    'message'    => $has_jsonld
-                        ? __('JSON-LD detected on this page.', 'seopulse')
-                        : __('No JSON-LD detected.', 'seopulse'),
-                ],
-            );
-        }
-
-        // External test
-        $response = wp_remote_get(
-            $url,
-            [
-                'timeout'    => 10,
-                'user-agent' => 'SEOPulse/1.0',
-            ],
-        );
-
-        if (is_wp_error($response)) {
-            wp_send_json_error(['message' => __('Failed to check URL.', 'seopulse')]);
-        }
-
-        $body       = wp_remote_retrieve_body($response);
-        $has_jsonld = strpos($body, 'application/ld+json') !== false;
-
-        wp_send_json_success(
-            [
-                'has_jsonld' => $has_jsonld,
-                'message'    => $has_jsonld
-                    ? __('JSON-LD detected on this page.', 'seopulse')
-                    : __('No JSON-LD detected.', 'seopulse'),
-            ],
-        );
     }
 
     /**

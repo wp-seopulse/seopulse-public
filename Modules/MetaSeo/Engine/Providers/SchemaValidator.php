@@ -48,7 +48,7 @@ class SchemaValidator
         // Handle @graph structures (e.g., WebSite + Organization combo)
         if (!empty($schema['@graph']) && is_array($schema['@graph'])) {
             foreach ($schema['@graph'] as $item) {
-                if (!empty($item['@type']) && !$this->validate_type_specific($item)) {
+                if (is_array($item) && !empty($item['@type']) && !$this->validate_type_specific($item)) {
                     return false;
                 }
             }
@@ -69,9 +69,9 @@ class SchemaValidator
             return false;
         }
 
-        // @type should be a string
-        if (!is_string($schema['@type'])) {
-            $this->error = '@type must be string';
+        // @type is a string, or a non-empty list of strings (e.g. ["MedicalBusiness", "Physician"])
+        if (!$this->is_valid_type($schema['@type'])) {
+            $this->error = '@type must be a string or a non-empty array of strings';
 
             return false;
         }
@@ -89,7 +89,14 @@ class SchemaValidator
      */
     private function validate_type_specific(array $schema): bool
     {
-        $type = (string) $schema['@type'];
+        $types = array_map('strval', (array) $schema['@type']);
+
+        // Every business subtype (Restaurant, Dentist…) needs a name and an address, not only "LocalBusiness"
+        if (!empty(array_intersect($types, \SEOPulse\Modules\LocalSeo\LocalSeoValidator::local_business_types()))) {
+            return $this->validate_local_business($schema);
+        }
+
+        $type = $types[0] ?? '';
 
         return match ($type) {
             'BlogPosting', 'Article', 'NewsArticle' => $this->validate_article($schema),
@@ -98,7 +105,6 @@ class SchemaValidator
             'WebPage'                => $this->validate_webpage($schema),
             'WebSite'                => $this->validate_website($schema),
             'Organization'           => $this->validate_organization($schema),
-            'LocalBusiness'          => $this->validate_local_business($schema),
             'FAQPage'                => $this->validate_faq_page($schema),
             'Product'                => $this->validate_product($schema),
             'Event'                  => $this->validate_event($schema),
@@ -380,12 +386,42 @@ class SchemaValidator
             return false;
         }
 
-        // Validate offers price and currency
+        // Validate offers price and currency (single Offer or list of Offers; a price of 0 is valid)
         $offers = $schema['offers'];
-        if (empty($offers['price']) || empty($offers['priceCurrency'])) {
+        if (is_array($offers) && isset($offers[0]) && is_array($offers[0])) {
+            $offers = $offers[0];
+        }
+
+        if (!is_array($offers) || !isset($offers['price']) || $offers['price'] === '' || empty($offers['priceCurrency'])) {
             $this->error = 'Product offers must include price and priceCurrency';
 
             return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Whether a @type value is a non-empty string or a non-empty list of non-empty strings.
+     *
+     * @param mixed $type @type value.
+     *
+     * @return bool
+     */
+    private function is_valid_type(mixed $type): bool
+    {
+        if (is_string($type)) {
+            return $type !== '';
+        }
+
+        if (!is_array($type) || $type === []) {
+            return false;
+        }
+
+        foreach ($type as $item) {
+            if (!is_string($item) || $item === '') {
+                return false;
+            }
         }
 
         return true;

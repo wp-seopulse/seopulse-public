@@ -119,28 +119,6 @@ class LogViewerPage implements ExecuteHooksAdmin
                 'initialCounts'  => $counts,
                 'fileSize'       => $fileSize,
                 'levelFilter'    => $level_filter,
-                'i18n'           => [
-                    'all'            => __('All', 'seopulse'),
-                    'errors'         => __('Errors', 'seopulse'),
-                    'warnings'       => __('Warnings', 'seopulse'),
-                    'info'           => __('Info', 'seopulse'),
-                    'debug'          => __('Debug', 'seopulse'),
-                    'search'         => __('Search logs…', 'seopulse'),
-                    'noEntries'      => __('No log entries found.', 'seopulse'),
-                    'copied'         => __('Copied!', 'seopulse'),
-                    /* translators: %d: number of selected log entries */
-                    'deleteConfirm'  => __('Delete %d selected entries?', 'seopulse'),
-                    /* translators: %d: number of deleted log entries */
-                    'deleteSuccess'  => __('%d entries deleted.', 'seopulse'),
-                    'refreshOn'      => __('Auto-refresh ON', 'seopulse'),
-                    'refreshOff'     => __('Auto-refresh OFF', 'seopulse'),
-                    'settingsSaved'  => __('Settings saved.', 'seopulse'),
-                    'exportFiltered' => __('Exporting filtered logs…', 'seopulse'),
-                    'page'           => __('Page', 'seopulse'),
-                    'of'             => __('of', 'seopulse'),
-                    /* translators: %1$d: first entry number, %2$d: last entry number, %3$d: total entries */
-                    'showing'        => __('Showing %1$d–%2$d of %3$d entries', 'seopulse'),
-                ],
             ],
         );
 

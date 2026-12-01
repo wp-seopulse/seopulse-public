@@ -86,6 +86,12 @@ class MetaSeoModule extends Module implements ModuleInterface
         // Image ALT auto-fill on upload
         (new ImageAltFiller())->register_hooks();
 
+        // Image SEO formats (alt / title) and auto rename
+        (new ImageSeoRenderer())->hooks();
+
+        // Virtual /llms.txt file (llmstxt.org)
+        (new LlmsTxtRenderer())->hooks();
+
         // Register focus keyword meta for REST API (Gutenberg sidebar)
         add_action('init', [$this, 'register_focus_keyword_meta']);
 
@@ -114,8 +120,9 @@ class MetaSeoModule extends Module implements ModuleInterface
         $this->register_schema_providers();
         Engine\Providers\SchemaInjector::register_frontend_hooks();
 
-        // Register site-wide providers (WebSite, Org, SearchAction) → wp_head
-        Engine\Providers\SchemaInjector::register_head_hooks([$this, 'inject_website_schema']);
+        // Site-wide nodes (WebSite, Organization, SearchAction) join the single @graph printed in wp_head
+        add_filter('seopulse_schema_head_nodes', [$this, 'add_website_nodes'], 10);
+        Engine\Providers\SchemaInjector::register_head_graph();
 
         // Register REST endpoint
         add_action(
@@ -128,27 +135,31 @@ class MetaSeoModule extends Module implements ModuleInterface
     }
 
     /**
-     * Inject WebSite + Organization + SearchAction in wp_head
+     * Adds the WebSite (+ Organization + SearchAction) nodes to the head @graph.
      *
-     * Called only on the homepage.
+     * Only contributes on the homepage (see WebSiteProvider::should_inject()).
      *
-     * @return void
+     * @param array<int, array<string, mixed>> $nodes Nodes collected so far.
+     *
+     * @return array<int, array<string, mixed>>
      */
-    public function inject_website_schema(): void
+    public function add_website_nodes(array $nodes): array
     {
         $provider = Engine\Providers\SchemaFactory::get('website');
 
         if (!$provider || !$provider->should_inject() || !$provider->validate()) {
-            return;
+            return $nodes;
         }
 
         $schema = $provider->build();
 
         if (empty($schema)) {
-            return;
+            return $nodes;
         }
 
-        Engine\Providers\SchemaInjector::render_jsonld_public($schema);
+        $website_nodes = isset($schema['@graph']) && is_array($schema['@graph']) ? $schema['@graph'] : [$schema];
+
+        return array_merge($nodes, $website_nodes);
     }
 
     /**
@@ -413,8 +424,8 @@ class MetaSeoModule extends Module implements ModuleInterface
     public function invalidate_engine_cache_option(string $option): void
     {
         $watchedOptions = [
-            'seopulse_meta_seo_global',
-            'seopulse_meta_templates',
+            Options::META_SEO_GLOBAL,
+            Options::META_TEMPLATES,
             Options::LOCAL_SEO,
         ];
 
@@ -620,7 +631,6 @@ class MetaSeoModule extends Module implements ModuleInterface
 
         $text_fields = [
             'title',
-            'keywords',
             'robots',
             'og_title',
             'og_type',

@@ -182,13 +182,6 @@ class SitemapSettings implements ExecuteHooksAdmin
                 'settings'  => (object) $options,
                 'stats'     => (object) $stats,
                 'postTypes' => $post_types,
-                'i18n'      => [
-                    'pageTitle'           => __('Sitemaps & Robots', 'seopulse'),
-                    'saved'               => __('Settings saved.', 'seopulse'),
-                    'error'               => __('An error occurred. Please try again.', 'seopulse'),
-                    'confirmClearCache'   => __('Are you sure you want to clear the sitemap cache?', 'seopulse'),
-                    'cacheClearedSuccess' => __('Cache cleared successfully.', 'seopulse'),
-                ],
             ],
         );
 

@@ -65,14 +65,14 @@ final class AuthorProvider implements VariableProviderInterface
     public function getDefinitions(): array
     {
         return [
-            new VariableDefinition('name', 'Author display name', 'John Doe', 'author'),
-            new VariableDefinition('first_name', 'Author first name', 'John', 'author'),
-            new VariableDefinition('last_name', 'Author last name', 'Doe', 'author'),
-            new VariableDefinition('bio', 'Author biography', 'WordPress developer and SEO expert', 'author'),
-            new VariableDefinition('avatar', 'Author avatar URL', 'https://example.com/avatar.jpg', 'author'),
-            new VariableDefinition('url', 'Author archive page URL', 'https://example.com/author/john/', 'author'),
-            new VariableDefinition('post_count', 'Number of author publications', '42', 'author'),
-            new VariableDefinition('email', 'Author email address', 'john@example.com', 'author'),
+            new VariableDefinition('name', __('Author display name', 'seopulse'), 'John Doe', 'author'),
+            new VariableDefinition('first_name', __('Author first name', 'seopulse'), 'John', 'author'),
+            new VariableDefinition('last_name', __('Author last name', 'seopulse'), 'Doe', 'author'),
+            new VariableDefinition('bio', __('Author biography', 'seopulse'), 'WordPress developer and SEO expert', 'author'),
+            new VariableDefinition('avatar', __('Author avatar URL', 'seopulse'), 'https://example.com/avatar.jpg', 'author'),
+            new VariableDefinition('url', __('Author archive page URL', 'seopulse'), 'https://example.com/author/john/', 'author'),
+            new VariableDefinition('post_count', __('Number of author publications', 'seopulse'), '42', 'author'),
+            new VariableDefinition('email', __('Author email address', 'seopulse'), 'john@example.com', 'author'),
         ];
     }
 }

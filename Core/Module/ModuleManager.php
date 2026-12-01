@@ -184,8 +184,10 @@ final class ModuleManager
             }
         } catch (\Throwable $e) {
             // Log error but don't break the plugin
-            if (function_exists('seopulse_get_service')) {
-                $logger = seopulse_get_service('Logger');
+            // The helper lives in the SEOPulse namespace (see helpers.php): an unqualified name
+            // from SEOPulse\Core\Module would never resolve, and errors would never be logged.
+            if (function_exists('\\SEOPulse\\seopulse_get_service')) {
+                $logger = \SEOPulse\seopulse_get_service('Logger');
                 if ($logger) {
                     $logger->error(
                         'Module boot failed',

@@ -71,17 +71,17 @@ final class TermProvider implements VariableProviderInterface
     public function getDefinitions(): array
     {
         return [
-            new VariableDefinition('name', 'Term name', 'Technology', 'taxonomy'),
-            new VariableDefinition('slug', 'Term slug', 'technology', 'taxonomy'),
-            new VariableDefinition('description', 'Term description', 'All about technology', 'taxonomy'),
-            new VariableDefinition('count', 'Number of posts in this term', '42', 'taxonomy'),
-            new VariableDefinition('post_count', 'Number of posts (alias for count)', '42', 'taxonomy'),
-            new VariableDefinition('parent', 'Parent term name', 'Science', 'taxonomy'),
-            new VariableDefinition('taxonomy', 'Taxonomy label', 'Categories', 'taxonomy'),
-            new VariableDefinition('hierarchy', 'Full breadcrumb path', 'Science > Technology', 'taxonomy'),
-            new VariableDefinition('url', 'Term archive URL', 'https://example.com/category/technology/', 'taxonomy'),
-            new VariableDefinition('child_count', 'Number of child terms', '5', 'taxonomy'),
-            new VariableDefinition('depth', 'Hierarchy depth level (0 = top-level)', '1', 'taxonomy'),
+            new VariableDefinition('name', __('Term name', 'seopulse'), 'Technology', 'taxonomy'),
+            new VariableDefinition('slug', __('Term slug', 'seopulse'), 'technology', 'taxonomy'),
+            new VariableDefinition('description', __('Term description', 'seopulse'), 'All about technology', 'taxonomy'),
+            new VariableDefinition('count', __('Number of posts in this term', 'seopulse'), '42', 'taxonomy'),
+            new VariableDefinition('post_count', __('Number of posts (alias for count)', 'seopulse'), '42', 'taxonomy'),
+            new VariableDefinition('parent', __('Parent term name', 'seopulse'), 'Science', 'taxonomy'),
+            new VariableDefinition('taxonomy', __('Taxonomy label', 'seopulse'), 'Categories', 'taxonomy'),
+            new VariableDefinition('hierarchy', __('Full breadcrumb path', 'seopulse'), 'Science > Technology', 'taxonomy'),
+            new VariableDefinition('url', __('Term archive URL', 'seopulse'), 'https://example.com/category/technology/', 'taxonomy'),
+            new VariableDefinition('child_count', __('Number of child terms', 'seopulse'), '5', 'taxonomy'),
+            new VariableDefinition('depth', __('Hierarchy depth level (0 = top-level)', 'seopulse'), '1', 'taxonomy'),
         ];
     }
 

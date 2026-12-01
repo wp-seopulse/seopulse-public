@@ -3,50 +3,6 @@
 /**
  * Kubio adapter for the Page Builders Integration module.
  *
- * Unlike Elementor and Live Composer, Kubio's real editing session lives
- * in a dedicated wp-admin screen (admin.php?page=kubio) rather than the
- * front end or the standard post.php screen — confirmed via Kubio's own
- * kubio_is_kubio_editor_page() (checks $pagenow === 'admin.php' and
- * $_REQUEST['page'] === 'kubio', itself filterable via
- * 'kubio/is_kubio_editor_page'), which this integration reuses directly
- * rather than re-sniffing $pagenow/$_REQUEST itself.
- *
- * That admin screen loads the real front-end permalink of the edited
- * post inside an iframe (confirmed via Kubio's own
- * kubio_edit_site_get_edited_entity(), which returns
- * get_permalink($loaded_id) for the $_GET['postId'] it reads — the same
- * query arg this integration reads below to resolve which post is
- * open), but the actual editing state lives in the *outer* admin page:
- * Kubio's own editor bundle deliberately boots the real WordPress
- * `core/editor` data store via setupEditorState(). Confirmed live on an
- * install that wp.data.select('core/editor') correctly exposes
- * getEditedPostAttribute('title'), getEditedPostContent(),
- * hasChangedContent() and getCurrentPostId() while a post is open here.
- * See ../hooks/useLiveKubioFields.ts — this SEOPulse integration only
- * uses the title, by deliberate choice, to stay consistent with the
- * Elementor/Live Composer/Divi adapters rather than building a
- * Kubio-specific fast path on top of the richer state available.
- *
- * Per-post detection uses Kubio's own `saved_in_kubio` postmeta
- * (confirmed in both Kubio's PHP — filters.php — and its own editor JS
- * bundle) — the same flag Kubio itself checks to know whether a given
- * post was actually built with its editor, rather than just containing
- * a Kubio block or two.
- *
- * Kubio's own editor shell does not register a
- * PluginSidebar/PluginDocumentSettingPanel slot (it's built directly on
- * @wordpress/block-editor primitives), so — like Live Composer — our
- * React panel is mounted into its own root div rather than through a
- * builder-native container.
- *
- * CONFIRMED on a live install: admin.php?page=kubio does not run the
- * normal wp-admin `<head>` pipeline, so styles enqueued via
- * wp_enqueue_style() from enqueue_panel_assets() (admin_enqueue_scripts)
- * never actually print. `admin_footer` does still fire reliably though
- * (that's how the JS bundle, enqueued with in_footer: true, gets
- * printed) — so stylesheets are linked directly in render_panel_root()
- * via print_panel_styles() instead of relying on wp_enqueue_style().
- *
  * @package SEOPulse\Modules\PageBuilders\Kubio
  * @since 1.9.0
  */
@@ -55,12 +11,12 @@ declare(strict_types=1);
 
 namespace SEOPulse\Modules\PageBuilders\Kubio;
 
+use SEOPulse\Modules\PageBuilders\BuilderDetector;
+use SEOPulse\Modules\PageBuilders\PageBuildersModule;
+
 if (!defined('ABSPATH')) {
     exit;
 }
-
-use SEOPulse\Modules\PageBuilders\BuilderDetector;
-use SEOPulse\Modules\PageBuilders\PageBuildersModule;
 
 /**
  * KubioIntegration class

@@ -84,6 +84,41 @@ class BreadcrumbRenderer implements ExecuteHooks
     }
 
     /**
+     * Whether breadcrumbs are allowed for the given post type.
+     *
+     * An empty selection means "all post types".
+     *
+     * @param string|false|null $post_type Post type slug. Defaults to the current post type.
+     */
+    private static function is_post_type_allowed($post_type = null): bool
+    {
+        $allowed = self::get_auto_insert_post_types();
+
+        if ($allowed === []) {
+            return true;
+        }
+
+        $post_type = $post_type ?? get_post_type();
+
+        if (!is_string($post_type) || $post_type === '') {
+            return true;
+        }
+
+        return in_array($post_type, $allowed, true);
+    }
+
+    /**
+     * Whether the current request is a singular view of a post type
+     * that is excluded from the breadcrumbs selection.
+     *
+     * Non-singular requests (archives, search, 404...) are never filtered.
+     */
+    private static function is_current_view_excluded(): bool
+    {
+        return is_singular() && !self::is_post_type_allowed();
+    }
+
+    /**
      * Prepends breadcrumb HTML to post content (the_content filter).
      */
     public function prepend_to_content(string $content): string
@@ -93,12 +128,7 @@ class BreadcrumbRenderer implements ExecuteHooks
             return $content;
         }
 
-        // Check post type allowlist
-        $allowed = self::get_auto_insert_post_types();
-        if (!empty($allowed) && !in_array(get_post_type(), $allowed, true)) {
-            return $content;
-        }
-
+        // Post type allowlist is enforced in render().
         $breadcrumbs = $this->render(false);
 
         if ($breadcrumbs === '') {
@@ -276,7 +306,7 @@ class BreadcrumbRenderer implements ExecuteHooks
      */
     public function render(bool $echo = true): string
     {
-        if (!self::is_enabled()) {
+        if (!self::is_enabled() || self::is_current_view_excluded()) {
             return '';
         }
 
@@ -288,6 +318,12 @@ class BreadcrumbRenderer implements ExecuteHooks
         }
 
         $last_index = count($crumbs) - 1;
+
+        $settings  = (array) get_option(Options::META_SEO_GLOBAL, []);
+        $separator = trim((string) ($settings['breadcrumb_separator'] ?? ''));
+        if ($separator === '') {
+            $separator = '»';
+        }
 
         $html  = '<nav class="seopulse-breadcrumbs" aria-label="' . esc_attr__('Breadcrumb', 'seopulse') . '">';
         $html .= '<ol class="seopulse-breadcrumbs__list">';
@@ -312,9 +348,9 @@ class BreadcrumbRenderer implements ExecuteHooks
                  * Filters the breadcrumb separator character.
                  *
                  * @since 1.0.0
-                 * @param string $separator Default separator.
+                 * @param string $separator Separator from settings ("»" by default).
                  */
-                $html .= esc_html((string) apply_filters('seopulse_breadcrumb_separator', '›'));
+                $html .= esc_html((string) apply_filters('seopulse_breadcrumb_separator', $separator));
                 $html .= '</span>';
             }
 
@@ -363,11 +399,16 @@ class BreadcrumbRenderer implements ExecuteHooks
      * Builds the BreadcrumbList JSON-LD for the current query.
      *
      * Does not check the "breadcrumbs_enabled" setting: callers decide.
+     * Returns an empty array on singular views of excluded post types.
      *
      * @return array<string, mixed> Schema with @context, or an empty array when there is no usable trail.
      */
     public function build_json_ld(): array
     {
+        if (self::is_current_view_excluded()) {
+            return [];
+        }
+
         $crumbs = $this->build_trail();
 
         if (count($crumbs) < 2) {

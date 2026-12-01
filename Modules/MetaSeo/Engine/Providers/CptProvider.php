@@ -58,11 +58,11 @@ final class CptProvider implements VariableProviderInterface
     public function getDefinitions(): array
     {
         return [
-            new VariableDefinition('singular', 'CPT singular name', 'Product', 'cpt'),
-            new VariableDefinition('plural', 'CPT plural name', 'Products', 'cpt'),
-            new VariableDefinition('slug', 'CPT archive slug', 'products', 'cpt'),
-            new VariableDefinition('count', 'Total published posts in this CPT', '150', 'cpt'),
-            new VariableDefinition('description', 'CPT description', 'All products', 'cpt'),
+            new VariableDefinition('singular', __('CPT singular name', 'seopulse'), 'Product', 'cpt'),
+            new VariableDefinition('plural', __('CPT plural name', 'seopulse'), 'Products', 'cpt'),
+            new VariableDefinition('slug', __('CPT archive slug', 'seopulse'), 'products', 'cpt'),
+            new VariableDefinition('count', __('Total published posts in this CPT', 'seopulse'), '150', 'cpt'),
+            new VariableDefinition('description', __('CPT description', 'seopulse'), 'All products', 'cpt'),
         ];
     }
 

@@ -42,7 +42,7 @@ class MetaEngineController extends RestController
     /**
      * Allowed template fields per context type.
      *
-     * Global templates include keywords, author and separator.
+     * Global templates include author and separator.
      * CPT templates (post, page, etc.) include robots.
      * Archive context types (author, search, 404, archive) include robots.
      * OG/Twitter fields are resolved automatically from title/description
@@ -53,7 +53,6 @@ class MetaEngineController extends RestController
         'description',
         'canonical',
         'separator',
-        'keywords',
         'author',
     ];
 

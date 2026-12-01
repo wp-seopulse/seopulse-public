@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Cache for headless head payloads.
  *
@@ -30,33 +31,26 @@ final class HeadCache
      * Option holding the tokens.
      */
     public const VERSION_OPTION = 'seopulse_head_cache_version';
-
-    /**
+/**
      * Post meta holding the revision of a post payload.
      */
     public const POST_REV_META = '_seopulse_head_rev';
-
     private const PREFIX = 'seopulse_head_';
-
     private const DEFAULT_TTL = 12 * HOUR_IN_SECONDS;
-
     private const DEFAULT_NEGATIVE_TTL = MINUTE_IN_SECONDS;
-
-    /**
+/**
      * Per-request copy of the tokens.
      *
      * @var array{global: string, content: string}|null
      */
     private static ?array $tokens = null;
-
-    /**
+/**
      * Whether each token was rotated with nothing cached since (avoids a write per event in bulk operations).
      *
      * @var array<string, bool>
      */
     private static array $rotated = ['global' => false, 'content' => false];
-
-    /**
+/**
      * Builds a dependency on a post.
      *
      * @param int $post_id Post ID.
@@ -86,7 +80,6 @@ final class HeadCache
     public function get(string $key): ?array
     {
         $entry = $this->read($key);
-
         return null === $entry || isset($entry['miss']) ? null : $entry['payload'];
     }
 
@@ -99,7 +92,6 @@ final class HeadCache
     public function get_miss(string $key): ?array
     {
         $entry = $this->read($key);
-
         if (null === $entry || !isset($entry['miss'])) {
             return null;
         }
@@ -125,7 +117,6 @@ final class HeadCache
          * @param int $ttl Lifetime in seconds.
          */
         $ttl = (int) apply_filters('seopulse_head_cache_ttl', self::DEFAULT_TTL);
-
         $this->write($key, ['dep' => $dependency, 'payload' => $payload], $ttl);
     }
 
@@ -153,7 +144,6 @@ final class HeadCache
          * @param int $ttl Lifetime in seconds. 0 disables the negative cache.
          */
         $ttl = (int) apply_filters('seopulse_head_negative_cache_ttl', self::DEFAULT_NEGATIVE_TTL);
-
         if ($ttl > 0) {
             $this->write($key, ['dep' => $this->content_dependency(), 'miss' => true, 'redirect' => $redirect], $ttl);
         }
@@ -199,19 +189,16 @@ final class HeadCache
     private function read(string $key): ?array
     {
         $entry = get_transient($this->transient_name($key));
-
         if (!is_array($entry) || !isset($entry['dep']) || !is_array($entry['dep'])) {
             return null;
         }
 
         $dep = $entry['dep'];
-
         $is_valid = match ($dep['type'] ?? '') {
             'post'    => isset($dep['id'], $dep['rev']) && $this->post_revision((int) $dep['id']) === $dep['rev'],
             'content' => ($dep['token'] ?? '') === $this->tokens()['content'],
             default   => false,
         };
-
         return $is_valid ? $entry : null;
     }
 
@@ -226,7 +213,6 @@ final class HeadCache
     private function write(string $key, array $entry, int $ttl): void
     {
         set_transient($this->transient_name($key), $entry, max(1, $ttl));
-
         self::$rotated = ['global' => false, 'content' => false];
     }
 
@@ -244,12 +230,9 @@ final class HeadCache
 
         $tokens         = $this->tokens();
         $tokens[$scope] = wp_generate_password(10, false);
-
         update_option(self::VERSION_OPTION, $tokens, true);
-
         self::$tokens          = $tokens;
         self::$rotated[$scope] = true;
-
         return true;
     }
 
@@ -262,7 +245,6 @@ final class HeadCache
     private function post_revision(int $post_id): string
     {
         $rev = get_post_meta($post_id, self::POST_REV_META, true);
-
         return is_string($rev) && '' !== $rev ? $rev : '0';
     }
 
@@ -289,7 +271,6 @@ final class HeadCache
         }
 
         $stored = get_option(self::VERSION_OPTION, []);
-
         if (
             !is_array($stored)
             || !isset($stored['global'], $stored['content'])
@@ -304,7 +285,6 @@ final class HeadCache
         }
 
         self::$tokens = ['global' => $stored['global'], 'content' => $stored['content']];
-
         return self::$tokens;
     }
 }

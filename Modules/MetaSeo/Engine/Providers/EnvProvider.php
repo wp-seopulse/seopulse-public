@@ -56,13 +56,13 @@ final class EnvProvider implements VariableProviderInterface
     public function getDefinitions(): array
     {
         return [
-            new VariableDefinition('url', 'Current full URL', 'https://example.com/blog/my-post/', 'environment'),
-            new VariableDefinition('domain', 'Site domain', 'example.com', 'environment'),
-            new VariableDefinition('protocol', 'HTTP protocol', 'https', 'environment'),
-            new VariableDefinition('path', 'URI path', '/blog/my-post/', 'environment'),
-            new VariableDefinition('query_string', 'Query string', 'utm_source=google', 'environment'),
-            new VariableDefinition('language', 'Current language (WPML/Polylang aware)', 'fr', 'environment'),
-            new VariableDefinition('is_mobile', 'Whether the visitor is on mobile (truthy/empty)', 'true', 'environment'),
+            new VariableDefinition('url', __('Current full URL', 'seopulse'), 'https://example.com/blog/my-post/', 'environment'),
+            new VariableDefinition('domain', __('Site domain', 'seopulse'), 'example.com', 'environment'),
+            new VariableDefinition('protocol', __('HTTP protocol', 'seopulse'), 'https', 'environment'),
+            new VariableDefinition('path', __('URI path', 'seopulse'), '/blog/my-post/', 'environment'),
+            new VariableDefinition('query_string', __('Query string', 'seopulse'), 'utm_source=google', 'environment'),
+            new VariableDefinition('language', __('Current language (WPML/Polylang aware)', 'seopulse'), 'fr', 'environment'),
+            new VariableDefinition('is_mobile', __('Whether the visitor is on mobile (truthy/empty)', 'seopulse'), 'true', 'environment'),
         ];
     }
 

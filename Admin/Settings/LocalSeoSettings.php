@@ -16,6 +16,7 @@ if (!defined('ABSPATH')) {
 }
 
 use SEOPulse\Admin\AdminPageContent;
+use SEOPulse\Core\Constants\Options;
 use SEOPulse\Core\Contracts\ExecuteHooksAdmin;
 use SEOPulse\Core\Module\ModuleManager;
 use SEOPulse\Modules\LocalSeo\LocalSeoDefaults;
@@ -27,11 +28,20 @@ use SEOPulse\Modules\LocalSeo\LocalSeoValidator;
 class LocalSeoSettings implements ExecuteHooksAdmin
 {
     /**
-    * Page slug
-    *
+     * Page slug
+     *
      * @var string
-    */
+     */
     private string $page_slug = 'seopulse-local-seo';
+
+    /**
+     * Page hook suffix returned by add_submenu_page() (depends on the translated parent menu title,
+     * so it must not be hard-coded).
+     *
+     * @var string
+     */
+    private string $hook_suffix = '';
+
     /**
      * Registers admin hooks
      *
@@ -40,13 +50,9 @@ class LocalSeoSettings implements ExecuteHooksAdmin
     public function hooks(): void
     {
         add_action('admin_menu', [$this, 'register_settings_page'], 13);
+        add_action('admin_init', [$this, 'register_settings']);
+        add_action('admin_enqueue_scripts', [$this, 'enqueue_scripts']);
     }
-    /**
-     * Option name
-     *
-     * @var string
-     */
-    private string $option_name = 'seopulse_local_seo_settings';
 
     /**
      * Registers the settings page
@@ -55,7 +61,7 @@ class LocalSeoSettings implements ExecuteHooksAdmin
      */
     public function register_settings_page(): void
     {
-        add_submenu_page(
+        $suffix = add_submenu_page(
             'seopulse',
             __('Local SEO Settings', 'seopulse'),
             AdminPageContent::menuLabel('local_seo', __('Local SEO', 'seopulse')),
@@ -64,16 +70,18 @@ class LocalSeoSettings implements ExecuteHooksAdmin
             [$this, 'render_settings_page'],
         );
 
-        add_action('admin_init', [$this, 'register_settings']);
-        add_action('admin_enqueue_scripts', [$this, 'enqueue_scripts']);
+        $this->hook_suffix = is_string($suffix) ? $suffix : '';
     }
 
     /**
      * Enqueues scripts and styles
+     *
+     * @param string $hook Current admin page hook suffix.
+     * @return void
      */
-    public function enqueue_scripts($hook): void
+    public function enqueue_scripts(string $hook): void
     {
-        if ($hook !== 'seopulse_page_seopulse-local-seo') {
+        if ($this->hook_suffix === '' || $hook !== $this->hook_suffix) {
             return;
         }
 
@@ -149,13 +157,10 @@ class LocalSeoSettings implements ExecuteHooksAdmin
                 // Same data as `allowedTypes`, grouped by business category —
                 // used to render the Business Type select as <optgroup>s.
                 'allowedTypesGrouped' => LocalSeoDefaults::get_allowed_types_grouped(),
-                'i18n'         => [
-                    'settingsSaved' => __('Settings saved.', 'seopulse'),
-                ],
             ],
         );
 
-        $settings = get_option($this->option_name, LocalSeoDefaults::get_default_settings());
+        $settings = get_option(Options::LOCAL_SEO, LocalSeoDefaults::get_default_settings());
         wp_localize_script(
             'seopulse-local-seo-settings',
             'seopulseLocalSeoData',
@@ -172,7 +177,7 @@ class LocalSeoSettings implements ExecuteHooksAdmin
     {
         register_setting(
             'seopulse_local_seo_group',
-            $this->option_name,
+            Options::LOCAL_SEO,
             [
                 'sanitize_callback' => [LocalSeoValidator::class, 'sanitize_settings'],
             ],

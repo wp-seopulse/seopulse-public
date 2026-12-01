@@ -42,7 +42,7 @@ final class GlobalProvider implements VariableProviderInterface
     public function getDefinitions(): array
     {
         return [
-            new VariableDefinition('sep', 'Configurable title separator', '–'),
+            new VariableDefinition('sep', __('Configurable title separator', 'seopulse'), '–'),
         ];
     }
 

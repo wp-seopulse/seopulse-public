@@ -255,6 +255,7 @@ final class MetaEngine
         $this->registry->registerProvider('archive', new Providers\ArchiveProvider());
         $this->registry->registerProvider('search', new Providers\SearchProvider());
         $this->registry->registerProvider('error', new Providers\ErrorProvider());
+        $this->registry->registerProvider('image', new Providers\ImageProvider());
         $this->registry->registerProvider('page', new Providers\PageProvider());
         $this->registry->registerProvider('date', new Providers\DateProvider());
         $this->registry->registerProvider('org', new Providers\OrgProvider());

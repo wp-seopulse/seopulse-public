@@ -21,6 +21,13 @@ if (!defined('ABSPATH')) {
 final class SchemaBlockDetector
 {
     /**
+     * Parsed nodes per content hash (parse_blocks() is expensive and called by several providers).
+     *
+     * @var array<string, array<int, array<string, mixed>>>
+     */
+    private static array $cache = [];
+
+    /**
      * Whether a seopulse/schema block outputs a node of the given schema.org type.
      *
      * @param string $content Post content.
@@ -50,6 +57,37 @@ final class SchemaBlockDetector
             return [];
         }
 
+        $key = md5($content);
+
+        if (!isset(self::$cache[ $key ])) {
+            if (count(self::$cache) >= 5) {
+                self::$cache = [];
+            }
+
+            self::$cache[ $key ] = self::parse_nodes($content);
+        }
+
+        if (empty($types)) {
+            return self::$cache[ $key ];
+        }
+
+        return array_values(
+            array_filter(
+                self::$cache[ $key ],
+                static fn (array $node): bool => self::matches($node, $types),
+            ),
+        );
+    }
+
+    /**
+     * Parses every validated seopulse/schema block of the content.
+     *
+     * @param string $content Post content.
+     *
+     * @return array<int, array<string, mixed>> Nodes without @context.
+     */
+    private static function parse_nodes(string $content): array
+    {
         $nodes = [];
 
         foreach (self::collect(parse_blocks($content)) as $block) {
@@ -74,9 +112,7 @@ final class SchemaBlockDetector
 
                 unset($node['@context']);
 
-                if (empty($types) || self::matches($node, $types)) {
-                    $nodes[] = $node;
-                }
+                $nodes[] = $node;
             }
         }
 

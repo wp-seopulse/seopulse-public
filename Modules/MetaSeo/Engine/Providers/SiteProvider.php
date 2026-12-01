@@ -60,15 +60,15 @@ final class SiteProvider implements VariableProviderInterface
     public function getDefinitions(): array
     {
         return [
-            new VariableDefinition('name', 'Site name', 'My Website', 'site'),
-            new VariableDefinition('tagline', 'Site tagline / description', 'Just another WordPress site', 'site'),
-            new VariableDefinition('description', 'Site description (alias of tagline)', 'Just another WordPress site', 'site'),
-            new VariableDefinition('url', 'Site home URL', 'https://example.com/', 'site'),
-            new VariableDefinition('language', 'Site language', 'en-US', 'site'),
-            new VariableDefinition('locale', 'WordPress locale', 'en_US', 'site'),
-            new VariableDefinition('charset', 'Site character set', 'UTF-8', 'site'),
-            new VariableDefinition('admin_email', 'Admin email address', 'admin@example.com', 'site'),
-            new VariableDefinition('default_image', 'Default Open Graph fallback image', 'https://example.com/default.jpg', 'site'),
+            new VariableDefinition('name', __('Site name', 'seopulse'), 'My Website', 'site'),
+            new VariableDefinition('tagline', __('Site tagline / description', 'seopulse'), 'Just another WordPress site', 'site'),
+            new VariableDefinition('description', __('Site description (alias of tagline)', 'seopulse'), 'Just another WordPress site', 'site'),
+            new VariableDefinition('url', __('Site home URL', 'seopulse'), 'https://example.com/', 'site'),
+            new VariableDefinition('language', __('Site language', 'seopulse'), 'en-US', 'site'),
+            new VariableDefinition('locale', __('WordPress locale', 'seopulse'), 'en_US', 'site'),
+            new VariableDefinition('charset', __('Site character set', 'seopulse'), 'UTF-8', 'site'),
+            new VariableDefinition('admin_email', __('Admin email address', 'seopulse'), 'admin@example.com', 'site'),
+            new VariableDefinition('default_image', __('Default Open Graph fallback image', 'seopulse'), 'https://example.com/default.jpg', 'site'),
         ];
     }
 

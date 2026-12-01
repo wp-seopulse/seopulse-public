@@ -15,6 +15,8 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Core\Constants\Options;
+
 /**
  * SchemaFactory — central registry and factory for schema providers
  */
@@ -130,6 +132,11 @@ class SchemaFactory
             // Build the schema
             $schema = $provider->build();
 
+            // Nothing to print (e.g. missing data): not an error, no log noise
+            if (empty($schema)) {
+                continue;
+            }
+
             // Validate
             if (!self::$validator->validate($schema)) {
                 // Log validation error but don't inject
@@ -194,9 +201,9 @@ class SchemaFactory
     /**
      * Build all schemas for admin preview (bypasses should_inject, uses sample content).
      *
-     * Site-level providers (website, organization, localbusiness) build directly.
-     * Post-dependent providers (article, webpage) use the most recent published post/page.
-     * FAQ is skipped (requires actual FAQ data on a specific post).
+     * Site-level providers (website, organization) and the Local SEO node build directly.
+     * Post-dependent providers (article, webpage, product) use the most recent published
+     * post/page/product. FAQ is skipped (requires actual FAQ data on a specific post).
      *
      * @return array<int, array<string, mixed>>
      */
@@ -204,127 +211,93 @@ class SchemaFactory
     {
         self::init();
         $schemas  = [];
-        $settings = get_option('seopulse_meta_seo_global', []);
+        $settings = get_option(Options::META_SEO_GLOBAL, []);
+        $settings = is_array($settings) ? $settings : [];
 
-        // Toggle mapping: provider key => settings key
-        $toggle_map = [
-            'article'      => 'schema_article_enabled',
-            'webpage'      => 'schema_article_enabled',
-            'faq'          => 'schema_faq_enabled',
-            'website'      => 'schema_website_enabled',
-            'organization' => 'schema_website_enabled',
-            'product'      => 'schema_product_enabled',
-            'event'        => 'schema_event_enabled',
-        ];
+        $enabled = static fn (string $toggle): bool => (bool) ($settings[ $toggle ] ?? true);
+
+        // The Local SEO node replaces the standalone Organization when it prints one
+        $local = \SEOPulse\Modules\LocalSeo\LocalSeoRenderer::get_node();
+        if ($local !== null && self::$validator->validate($local)) {
+            $schemas[] = $local;
+        }
 
         // Site-level providers (no post context needed)
         foreach (['website', 'organization'] as $key) {
-            if (!isset(self::$providers[ $key ])) {
+            if (!isset(self::$providers[ $key ]) || !$enabled('schema_website_enabled')) {
                 continue;
             }
-            $toggle = $toggle_map[ $key ] ?? null;
-            if ($toggle !== null && !($settings[ $toggle ] ?? true)) {
+
+            if ($key === 'organization' && $local !== null) {
                 continue;
             }
+
             $schema = self::$providers[ $key ]->build();
             if (!empty($schema) && self::$validator->validate($schema)) {
                 $schemas[] = $schema;
             }
         }
 
-        // Article provider — needs a sample post
-        if (isset(self::$providers['article'])) {
-            $toggle = $toggle_map['article'];
-            if ($settings[ $toggle ] ?? true) {
-                $sample = get_posts(
-                    [
-                        'post_type'   => 'post',
-                        'post_status' => 'publish',
-                        'numberposts' => 1,
-                        'orderby'     => 'date',
-                        'order'       => 'DESC',
-                    ],
-                );
-                if (!empty($sample)) {
-                    global $post;
-                    $original = $post;
-                    $post     = $sample[0]; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-                    setup_postdata($post);
+        // Post-dependent providers: provider key => [sample post type, settings toggle]
+        $samples = [
+            'article' => ['post', 'schema_article_enabled'],
+            'webpage' => ['page', 'schema_article_enabled'],
+            'product' => ['product', 'schema_product_enabled'],
+        ];
 
-                    $schema = self::$providers['article']->build();
-                    if (!empty($schema) && self::$validator->validate($schema)) {
-                        $schemas[] = $schema;
-                    }
-
-                    wp_reset_postdata();
-                    $post = $original; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-                }
+        foreach ($samples as $key => [$post_type, $toggle]) {
+            if (!isset(self::$providers[ $key ]) || !$enabled($toggle)) {
+                continue;
             }
-        }
 
-        // WebPage provider — needs a sample page
-        if (isset(self::$providers['webpage'])) {
-            $toggle = $toggle_map['webpage'];
-            if ($settings[ $toggle ] ?? true) {
-                $sample = get_posts(
-                    [
-                        'post_type'   => 'page',
-                        'post_status' => 'publish',
-                        'numberposts' => 1,
-                        'orderby'     => 'date',
-                        'order'       => 'DESC',
-                    ],
-                );
-                if (!empty($sample)) {
-                    global $post;
-                    $original = $post;
-                    $post     = $sample[0]; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-                    setup_postdata($post);
-
-                    $schema = self::$providers['webpage']->build();
-                    if (!empty($schema) && self::$validator->validate($schema)) {
-                        $schemas[] = $schema;
-                    }
-
-                    wp_reset_postdata();
-                    $post = $original; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-                }
+            if ($key === 'product' && !function_exists('wc_get_product')) {
+                continue;
             }
-        }
 
-        // FAQ is skipped — requires actual FAQ data on a specific post
-
-        // Product provider — needs a WooCommerce product
-        if (isset(self::$providers['product']) && function_exists('wc_get_product')) {
-            $toggle = $toggle_map['product'] ?? null;
-            if ($toggle === null || ($settings[ $toggle ] ?? true)) {
-                $sample = get_posts(
-                    [
-                        'post_type'   => 'product',
-                        'post_status' => 'publish',
-                        'numberposts' => 1,
-                        'orderby'     => 'date',
-                        'order'       => 'DESC',
-                    ],
-                );
-                if (!empty($sample)) {
-                    global $post;
-                    $original = $post;
-                    $post     = $sample[0]; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-                    setup_postdata($post);
-
-                    $schema = self::$providers['product']->build();
-                    if (!empty($schema) && self::$validator->validate($schema)) {
-                        $schemas[] = $schema;
-                    }
-
-                    wp_reset_postdata();
-                    $post = $original; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-                }
+            $schema = self::build_with_sample_post($key, $post_type);
+            if (!empty($schema) && self::$validator->validate($schema)) {
+                $schemas[] = $schema;
             }
         }
 
         return $schemas;
+    }
+
+    /**
+     * Builds a provider's schema with the latest published post of a type as global $post.
+     *
+     * @param string $key Provider key.
+     * @param string $post_type Sample post type.
+     *
+     * @return array<string, mixed>
+     */
+    private static function build_with_sample_post(string $key, string $post_type): array
+    {
+        $sample = get_posts(
+            [
+                'post_type'   => $post_type,
+                'post_status' => 'publish',
+                'numberposts' => 1,
+                'orderby'     => 'date',
+                'order'       => 'DESC',
+            ],
+        );
+
+        if (empty($sample)) {
+            return [];
+        }
+
+        global $post;
+        $original = $post;
+        $post     = $sample[0]; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+        setup_postdata($post);
+
+        $schema = self::$providers[ $key ]->build();
+
+        wp_reset_postdata();
+        $post = $original; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+        return $schema;
     }
 
     /**

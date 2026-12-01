@@ -62,7 +62,7 @@ final class AcfProvider implements VariableProviderInterface
         $definitions = [
             new VariableDefinition(
                 'field_name',
-                'Any ACF field by slug. Use {{acf:your_field_name}}.',
+                __('Any ACF field by slug. Use %%acf:your_field_name%%.', 'seopulse'),
                 'Custom value',
                 'acf',
                 dynamic: true,

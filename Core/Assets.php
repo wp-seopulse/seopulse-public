@@ -511,13 +511,6 @@ class Assets implements ExecuteHooks
             [
                 'restUrl'  => rest_url('seopulse/v1'),
                 'nonce'    => wp_create_nonce('wp_rest'),
-                'i18n'     => [
-                    'openCommandPalette'  => __('Open command palette (Ctrl+K)', 'seopulse'),
-                    'openVisibilityPanel' => __('Toggle dashboard sections', 'seopulse'),
-                    'openNotificationPanel' => __('Notifications', 'seopulse'),
-                    'notifications'        => __('Notifications', 'seopulse'),
-                    'notification'         => __('Notification', 'seopulse'),
-                ],
             ],
         );
     }

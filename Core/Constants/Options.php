@@ -67,7 +67,9 @@ final class Options
 
     /** @var string Configuration backup before import */
     public const CONFIG_BACKUP = 'seopulse_config_backup';
-    public const ANALYTICS     = 'seopulse_analytics_settings';
+
+    /** @var string Analytics (GTM / GA4) settings */
+    public const ANALYTICS = 'seopulse_analytics_settings';
 
     /** @var string Boolean — wizard marked as complete */
     public const SETUP_COMPLETE = 'seopulse_setup_complete';

@@ -125,10 +125,6 @@ class IndexingSettingsPage implements ExecuteHooksAdmin
                     'auto_submit_on_publish'  => $settings['auto_submit_on_publish'] ?? true,
                 ],
                 'recentLogs' => IndexingLogger::getRecent(20),
-                'i18n'       => [
-                    'title'       => __('Instant Indexing', 'seopulse'),
-                    'description' => __('Automatically notify search engines when you publish or update content.', 'seopulse'),
-                ],
             ],
         );
     }

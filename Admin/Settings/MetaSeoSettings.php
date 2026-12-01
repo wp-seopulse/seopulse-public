@@ -171,7 +171,6 @@ class MetaSeoSettings implements ExecuteHooksAdmin
                 'imageSettings'   => $image_settings,
                 'ogTypes'         => MetaSeoDefaults::get_og_type_options(),
                 'twitterCards'    => MetaSeoDefaults::get_twitter_card_options(),
-                'i18n'            => $this->get_react_i18n(),
             ],
         );
     }
@@ -198,42 +197,6 @@ class MetaSeoSettings implements ExecuteHooksAdmin
             'sitemap_active' => $sitemap_active,
             'sitemap_url'    => $sitemap_url,
             'log_404_count'  => $log_count,
-            'i18n'           => [
-                // Card titles
-                'sitemap'                 => __('XML Sitemap', 'seopulse'),
-                'authorArchives'          => __('Author Archives', 'seopulse'),
-                'dateArchives'            => __('Date Archives', 'seopulse'),
-                'searchPages'             => __('Search Pages', 'seopulse'),
-                'error404'                => __('404 Monitoring', 'seopulse'),
-                'globalRobots'            => __('Global Robots', 'seopulse'),
-                // Status labels
-                'active'                  => __('Active', 'seopulse'),
-                'inactive'                => __('Inactive', 'seopulse'),
-                'disabled'                => __('Disabled', 'seopulse'),
-                'indexed'                 => __('Indexed', 'seopulse'),
-                'smartNoindex'            => __('Smart Noindex', 'seopulse'),
-                'trackingActive'          => __('Tracking active', 'seopulse'),
-                'trackingInactive'        => __('Tracking inactive', 'seopulse'),
-                'configure'               => __('Configure', 'seopulse'),
-                // Descriptions
-                'sitemapActiveDesc'       => __('Your XML sitemap is generated and accessible to search engines.', 'seopulse'),
-                'sitemapInactiveDesc'     => __('The sitemap module is disabled. Search engines cannot discover your pages automatically.', 'seopulse'),
-                'authorDisabledDesc'      => __('Author archives are disabled and redirected.', 'seopulse'),
-                'authorNoindexDesc'       => __('Author archives exist but are hidden from search engines.', 'seopulse'),
-                'authorSmartDesc'         => __('Indexed by default, with smart rules to hide low-value author pages.', 'seopulse'),
-                'authorIndexedDesc'       => __('Author archives are visible to search engines.', 'seopulse'),
-                'dateDisabledDesc'        => __('Date archives are disabled and redirected.', 'seopulse'),
-                'dateNoindexDesc'         => __('Date archives are hidden from search engines. Recommended for most sites.', 'seopulse'),
-                'dateIndexedDesc'         => __('Date archives are visible to search engines.', 'seopulse'),
-                'searchNoindexDesc'       => __('Search result pages are hidden from search engines. Recommended.', 'seopulse'),
-                'searchRobotsBlocked'     => __('Also blocked via robots.txt.', 'seopulse'),
-                'searchIndexedDesc'       => __('Search result pages are visible to search engines. Consider using noindex to save crawl budget.', 'seopulse'),
-                'tracking404InactiveDesc' => __('Enable 404 tracking to identify broken links and redirect opportunities.', 'seopulse'),
-                'urlsLogged'              => __('broken URLs logged', 'seopulse'),
-                'noUrlsLogged'            => __('No broken URLs detected yet.', 'seopulse'),
-                'robotsNoindexDesc'       => __('Your entire site is set to noindex. Search engines will not index any page.', 'seopulse'),
-                'robotsIndexDesc'         => __('Your global robots directive allows search engines to index your site.', 'seopulse'),
-            ],
         ];
     }
 
@@ -387,28 +350,6 @@ class MetaSeoSettings implements ExecuteHooksAdmin
     }
 
     /**
-     * Returns i18n strings for the React SPA.
-     *
-     * @return array<string, string>
-     */
-    private function get_react_i18n(): array
-    {
-        return [
-            'saving'        => __('Saving…', 'seopulse'),
-            'saved'         => __('Settings saved.', 'seopulse'),
-            'saveError'     => __('Error saving settings.', 'seopulse'),
-            'save'          => __('Save All Settings', 'seopulse'),
-            'selectImage'   => __('Select Image', 'seopulse'),
-            'useImage'      => __('Use this image', 'seopulse'),
-            'configure'     => __('Configure', 'seopulse'),
-            'active'        => __('Active', 'seopulse'),
-            'inactive'      => __('Inactive', 'seopulse'),
-            'disabled'      => __('Disabled', 'seopulse'),
-            'indexed'       => __('Indexed', 'seopulse'),
-        ];
-    }
-
-    /**
      * Sanitize settings
      */
     public function sanitize_settings(array $input): array
@@ -418,7 +359,6 @@ class MetaSeoSettings implements ExecuteHooksAdmin
         // Text fields
         $text_fields = [
             'title',
-            'keywords',
             'author',
             'robots',
             'theme_color',

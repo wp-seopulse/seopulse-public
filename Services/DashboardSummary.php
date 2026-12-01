@@ -677,7 +677,7 @@ final class DashboardSummary
                     $content_stats['missing_alt'],
                 ),
                 'description'      => __('Alt text improves accessibility and helps search engines understand your images.', 'seopulse'),
-                'action_url'       => admin_url('admin.php?page=seopulse-image-diagnostic'),
+                'action_url'       => admin_url('admin.php?page=seopulse-meta-seo#tab=image-diagnostic'),
                 'priority'         => 'high',
                 'category'         => RecommendationPrioritizer::CATEGORY_QUICK_WIN,
                 'estimated_impact' => 8,

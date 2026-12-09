@@ -14,6 +14,8 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Sitemap;
 
 use SEOPulse\Core\Cache\ObjectCache;
+use SEOPulse\Modules\I18n\LanguageDetector;
+use SEOPulse\Modules\I18n\Multilingual;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -24,6 +26,13 @@ if (!defined('ABSPATH')) {
  */
 class SitemapNews
 {
+    private SitemapIndexability $indexability;
+
+    public function __construct(?SitemapIndexability $indexability = null)
+    {
+        $this->indexability = $indexability ?? new SitemapIndexability();
+    }
+
     /**
      * Cache key for the news sitemap
      */
@@ -33,6 +42,9 @@ class SitemapNews
      * Cache duration (30 minutes)
      */
     private const CACHE_DURATION = 1800;
+    private const MAX_URLS = 1000;
+    /** Conservative ceiling below the sitemap protocol's 50 MiB uncompressed limit. */
+    private const MAX_XML_BYTES = 49 * 1024 * 1024;
 
     /**
      * Initializes hooks
@@ -125,26 +137,49 @@ class SitemapNews
         }
 
         foreach ($posts as $post) {
-            // Check if post is excluded
-            if (get_post_meta($post->ID, '_seopulse_exclude_sitemap', true)) {
+            // Resolve all language-sensitive values in the article's own language.
+            $language = $this->get_post_language($post->ID);
+            $article = Multilingual::with_language(
+                $language,
+                function () use ($post): ?array {
+                    if (!$this->indexability->isPostIndexable($post)) {
+                        return null;
+                    }
+
+                    $permalink = get_permalink($post);
+                    if (!is_string($permalink) || $permalink === '') {
+                        return null;
+                    }
+
+                    return [
+                        'permalink'         => $permalink,
+                        'publication_name' => $this->get_publication_name(),
+                        'publication_date' => get_the_date('c', $post),
+                    ];
+                },
+            );
+
+            if (!is_array($article)) {
                 continue;
             }
 
-            // Get necessary information
-            $publication_name = $this->get_publication_name();
-            $language         = $this->get_post_language($post->ID);
+            $entry = '<url>' . "\n";
+            $entry .= '  <loc>' . esc_url($article['permalink']) . '</loc>' . "\n";
+            $entry .= '  <news:news>' . "\n";
+            $entry .= '    <news:publication>' . "\n";
+            $entry .= '      <news:name>' . $this->esc_xml($article['publication_name']) . '</news:name>' . "\n";
+            $entry .= '      <news:language>' . $this->esc_xml($language) . '</news:language>' . "\n";
+            $entry .= '    </news:publication>' . "\n";
+            $entry .= '    <news:publication_date>' . esc_xml($article['publication_date']) . '</news:publication_date>' . "\n";
+            $entry .= '    <news:title>' . $this->esc_xml(get_the_title($post)) . '</news:title>' . "\n";
+            $entry .= '  </news:news>' . "\n";
+            $entry .= '</url>' . "\n";
 
-            $xml .= '<url>' . "\n";
-            $xml .= '  <loc>' . esc_url(get_permalink($post)) . '</loc>' . "\n";
-            $xml .= '  <news:news>' . "\n";
-            $xml .= '    <news:publication>' . "\n";
-            $xml .= '      <news:name>' . $this->esc_xml($publication_name) . '</news:name>' . "\n";
-            $xml .= '      <news:language>' . $this->esc_xml($language) . '</news:language>' . "\n";
-            $xml .= '    </news:publication>' . "\n";
-            $xml .= '    <news:publication_date>' . esc_xml(get_the_date('c', $post)) . '</news:publication_date>' . "\n";
-            $xml .= '    <news:title>' . $this->esc_xml(get_the_title($post)) . '</news:title>' . "\n";
-            $xml .= '  </news:news>' . "\n";
-            $xml .= '</url>' . "\n";
+            if (strlen($xml) + strlen($entry) + strlen('</urlset>') > self::MAX_XML_BYTES) {
+                do_action('seopulse_news_sitemap_size_limit_exceeded', $post->ID, strlen($entry));
+                break;
+            }
+            $xml .= $entry;
         }
 
         $xml .= '</urlset>';
@@ -165,8 +200,9 @@ class SitemapNews
         $args = [
             'post_type'              => 'post',
             'post_status'            => 'publish',
+            'has_password'           => false,
             // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
-            'posts_per_page'         => 1000, // Google News limit
+            'posts_per_page'         => self::MAX_URLS, // Google News limit
             'date_query'             => [
                 [
                     'after'     => $this->get_news_window() . ' hours ago',
@@ -176,7 +212,7 @@ class SitemapNews
             'orderby'                => 'date',
             'order'                  => 'DESC',
             'no_found_rows'          => true,
-            'update_post_meta_cache' => false,
+            'update_post_meta_cache' => true,
             'update_post_term_cache' => true,
         ];
 
@@ -184,7 +220,7 @@ class SitemapNews
         $args = apply_filters('seopulse_news_sitemap_query_args', $args);
 
         // Security check: ensure posts_per_page is not too high
-        $args['posts_per_page'] = min(absint($args['posts_per_page']), 1000);
+        $args['posts_per_page'] = max(1, min(absint($args['posts_per_page']), self::MAX_URLS));
 
         $posts = get_posts($args);
 
@@ -233,34 +269,20 @@ class SitemapNews
      */
     private function get_post_language(int $post_id): string
     {
-        // Support WPML
-        if (function_exists('wpml_get_language_information')) {
-            $lang_info = wpml_get_language_information($post_id);
-            if (!is_wp_error($lang_info) && isset($lang_info['locale'])) {
-                return substr(sanitize_text_field($lang_info['locale']), 0, 2);
-            }
+        // Use the canonical provider adapter for exact Polylang/WPML language slugs.
+        if (Multilingual::provider() !== '') {
+            return LanguageDetector::for_post($post_id);
         }
 
-        // Support Polylang
-        if (function_exists('pll_get_post_language')) {
-            $lang = pll_get_post_language($post_id);
-            if ($lang) {
-                return substr(sanitize_text_field($lang), 0, 2);
-            }
-        }
-
-        // Support TranslatePress
+        // TranslatePress fallback (it exposes the current language, not a post language).
         if (function_exists('trp_get_current_language')) {
-            $lang = trp_get_current_language();
-            if (!empty($lang)) {
-                return substr(sanitize_text_field($lang), 0, 2);
+            $language = trp_get_current_language();
+            if (is_string($language) && $language !== '') {
+                return substr(sanitize_text_field($language), 0, 2);
             }
         }
 
-        // Default site language
-        $locale = get_locale();
-
-        return substr($locale, 0, 2);
+        return substr(get_locale(), 0, 2);
     }
 
     /**
@@ -284,9 +306,11 @@ class SitemapNews
             return $sitemaps;
         }
 
+        // The sitemap index lastmod describes the sitemap file itself, not
+        // the publication date of its newest article. Omit it until a reliable
+        // generated-file timestamp is tracked.
         $sitemaps[] = [
-            'loc'     => home_url('/sitemap-news.xml'),
-            'lastmod' => get_the_date('Y-m-d', $recent_posts[0]),
+            'loc' => home_url('/sitemap-news.xml'),
         ];
 
         return $sitemaps;

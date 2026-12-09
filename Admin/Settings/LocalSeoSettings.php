@@ -65,7 +65,7 @@ class LocalSeoSettings implements ExecuteHooksAdmin
             'seopulse',
             __('Local SEO Settings', 'seopulse'),
             AdminPageContent::menuLabel('local_seo', __('Local SEO', 'seopulse')),
-            'manage_options',
+            \SEOPulse\Core\Security\Capabilities::cap('metaseo'),
             $this->page_slug,
             [$this, 'render_settings_page'],
         );
@@ -191,7 +191,7 @@ class LocalSeoSettings implements ExecuteHooksAdmin
      */
     public function render_settings_page(): void
     {
-        if (!current_user_can('manage_options')) {
+        if (!\SEOPulse\Core\Security\Capabilities::can('metaseo')) {
             return;
         }
 

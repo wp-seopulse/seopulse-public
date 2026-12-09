@@ -40,7 +40,7 @@ class ParagraphLengthCheck implements ContentCheck
         $longParagraphs = 0;
         foreach ($matches[1] as $paraHtml) {
             $text = wp_strip_all_tags($paraHtml);
-            if (str_word_count($text) > self::MAX_WORDS_PER_PARAGRAPH) {
+            if (\SEOPulse\Core\Text\Words::count($text) > self::MAX_WORDS_PER_PARAGRAPH) {
                 ++$longParagraphs;
             }
         }

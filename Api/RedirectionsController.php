@@ -53,6 +53,17 @@ class RedirectionsController extends RestController
         $this->repository = new RedirectRepository();
     }
 
+    /** ADM-01: delegable with seopulse_manage_redirects. */
+
+    protected function capabilityArea(): string
+
+    {
+
+        return 'redirects';
+
+    }
+
+
     /**
      * Registers routes
      *
@@ -1016,6 +1027,16 @@ class RedirectionsController extends RestController
             'status'            => sanitize_key($request->get_param('status') ?? 'active'),
         ];
 
+        $validation = $this->repository->validateRule($data);
+        if (is_wp_error($validation)) {
+            return $this->error(
+                $validation->get_error_message(),
+                400,
+                [],
+                $validation->get_error_code(),
+            );
+        }
+
         $id = $this->repository->create($data);
 
         if ($id === false) {
@@ -1065,6 +1086,16 @@ class RedirectionsController extends RestController
 
         if (empty($sanitized)) {
             return $this->error(__('No valid fields provided.', 'seopulse'), 400);
+        }
+
+        $validation = $this->repository->validateRule($sanitized, $id);
+        if (is_wp_error($validation)) {
+            return $this->error(
+                $validation->get_error_message(),
+                400,
+                [],
+                $validation->get_error_code(),
+            );
         }
 
         $updated = $this->repository->update($id, $sanitized);

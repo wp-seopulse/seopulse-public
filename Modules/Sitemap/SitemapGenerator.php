@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Sitemap;
 
 use SEOPulse\Core\Cache\ObjectCache;
+use SEOPulse\Modules\I18n\LanguageDetector;
 use SEOPulse\Modules\I18n\Multilingual;
 use SEOPulse\Modules\MetaSeo\Headless\AlternatesProvider;
 
@@ -31,6 +32,17 @@ class SitemapGenerator
      * Cache duration (24 hours)
      */
     private const CACHE_DURATION = 86400;
+    private const POSTS_PER_SITEMAP = 500;
+    private const TERMS_PER_SITEMAP = 500;
+    private const IMAGE_POSTS_PER_SITEMAP = 500;
+    private const MAX_SITEMAP_URLS = 50000;
+    /** Keep a 1 MiB safety margin below the protocol's 50 MiB uncompressed XML ceiling. */
+    private const MAX_SITEMAP_XML_BYTES = 49 * 1024 * 1024;
+    private const MAX_SITEMAP_INDEX_ENTRIES = 50000;
+    private const MAX_SITEMAP_INDEX_XML_BYTES = 49 * 1024 * 1024;
+
+    /** Whether the sitemap index had to be truncated to the protocol limit. */
+    private bool $sitemapIndexTruncated = false;
 
     /**
      * Static cache for options
@@ -38,6 +50,16 @@ class SitemapGenerator
      * @var array|null
      */
     private static ?array $options = null;
+
+    /**
+     * Shared indexability policy used by all sitemap providers.
+     */
+    private SitemapIndexability $indexability;
+
+    public function __construct(?SitemapIndexability $indexability = null)
+    {
+        $this->indexability = $indexability ?? new SitemapIndexability();
+    }
 
     /**
      * Media extractor (images and videos)
@@ -51,6 +73,13 @@ class SitemapGenerator
      *
      * @return SitemapMedia
      */
+    private ?SitemapAuthors $authors = null;
+
+    private function authors(): SitemapAuthors
+    {
+        return $this->authors ??= new SitemapAuthors();
+    }
+
     private function media(): SitemapMedia
     {
         return $this->media ??= new SitemapMedia();
@@ -171,21 +200,48 @@ class SitemapGenerator
             return;
         }
 
-        // Check if physical file exists
-        $robots_file = ABSPATH . 'robots.txt';
-        if (file_exists($robots_file)) {
-            // Serve physical file
-            status_header(200);
-            header('Content-Type: text/plain; charset=utf-8');
-            echo esc_html(file_get_contents($robots_file)); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-            exit;
-        }
-
-        // Generate virtual robots.txt
         status_header(200);
         header('Content-Type: text/plain; charset=utf-8');
-        echo $this->generate_robots_txt(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        header('X-Content-Type-Options: nosniff');
+        // text/plain body: HTML escaping would corrupt directives (&, <, >) and is not an XSS
+        // protection here; nosniff prevents the browser from reinterpreting it as HTML.
+        echo $this->get_robots_body(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- text/plain + nosniff.
         exit;
+    }
+
+    /**
+     * Whether a physical robots.txt may be read or written.
+     *
+     * A multisite network shares one document root: the file would be served for every site with
+     * the sitemap URL of whichever site wrote it last (ADM-02). Each site then uses its virtual
+     * robots.txt. The filter lets a network with one domain per document root opt back in.
+     */
+    public static function physical_robots_allowed(): bool
+    {
+        return (bool) apply_filters('seopulse_physical_robots_allowed', !is_multisite());
+    }
+
+    /**
+     * Raw robots.txt body: the physical file when readable, otherwise the generated one.
+     *
+     * Never HTML-escaped (BUG-01): the response is text/plain.
+     *
+     * @return string
+     */
+    public function get_robots_body(): string
+    {
+        $robots_file = ABSPATH . 'robots.txt';
+
+        if (self::physical_robots_allowed() && is_file($robots_file) && is_readable($robots_file)) {
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+            $content = file_get_contents($robots_file);
+
+            if (is_string($content)) {
+                return $content;
+            }
+        }
+
+        return $this->generate_robots_txt();
     }
 
     /**
@@ -226,16 +282,25 @@ class SitemapGenerator
 
         $sitemaps = $this->get_sitemap_list();
 
+        $index_footer = '</sitemapindex>';
         foreach ($sitemaps as $sitemap) {
-            $xml .= '<sitemap>' . "\n";
-            $xml .= '  <loc>' . esc_url($sitemap['loc']) . '</loc>' . "\n";
+            $entry = '<sitemap>' . "\n";
+            $entry .= '  <loc>' . esc_url($sitemap['loc']) . '</loc>' . "\n";
             if (isset($sitemap['lastmod'])) {
-                $xml .= '  <lastmod>' . esc_xml($sitemap['lastmod']) . '</lastmod>' . "\n";
+                $entry .= '  <lastmod>' . esc_xml($sitemap['lastmod']) . '</lastmod>' . "\n";
             }
-            $xml .= '</sitemap>' . "\n";
+            $entry .= '</sitemap>' . "\n";
+            if (strlen($xml) + strlen($entry) + strlen($index_footer) > self::MAX_SITEMAP_INDEX_XML_BYTES) {
+                $this->sitemapIndexTruncated = true;
+                break;
+            }
+            $xml .= $entry;
         }
 
-        $xml .= '</sitemapindex>';
+        $xml .= $index_footer;
+        if ($this->sitemapIndexTruncated) {
+            do_action('seopulse_sitemap_index_truncated', self::MAX_SITEMAP_INDEX_ENTRIES);
+        }
 
         ObjectCache::set($cache_key, $xml, 'sitemap', self::CACHE_DURATION);
 
@@ -251,85 +316,222 @@ class SitemapGenerator
      */
     public function generate_sitemap(string $type, int $paged = 1): string
     {
+        $paged = max(1, $paged);
         $cache_key = self::CACHE_KEY . "_{$type}_{$paged}";
-        $cached    = ObjectCache::get($cache_key, 'sitemap');
+        $cached = ObjectCache::get($cache_key, 'sitemap');
 
         if (is_string($cached) && $cached !== '' && !$this->is_debug_mode()) {
             return $cached;
         }
 
-        $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
-        $xml .= $this->get_xsl_processing_instruction();
-        $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"';
-
-        $options = $this->get_options();
-        if (!empty($options['include_images'])) {
-            $xml .= "\n" . '        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"';
-        }
-
-        if ($type === 'videos') {
-            $xml .= "\n" . '        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1"';
-        }
-
-        if (Multilingual::is_active()) {
-            $xml .= "\n" . '        xmlns:xhtml="http://www.w3.org/1999/xhtml"';
-        }
-
-        $xml .= '>' . "\n";
-
-        $urls = $this->get_urls_by_type($type, $paged);
+        $urls = $this->get_packed_sitemap_page($type, $paged);
+        $xml = $this->get_sitemap_xml_header($type);
 
         foreach ($urls as $url_data) {
-            $xml .= '<url>' . "\n";
-            $xml .= '  <loc>' . esc_url($url_data['loc']) . '</loc>' . "\n";
-
-            if (isset($url_data['lastmod'])) {
-                $xml .= '  <lastmod>' . esc_xml($url_data['lastmod']) . '</lastmod>' . "\n";
-            }
-
-            if (isset($url_data['changefreq'])) {
-                $xml .= '  <changefreq>' . esc_xml($url_data['changefreq']) . '</changefreq>' . "\n";
-            }
-
-            if (isset($url_data['priority'])) {
-                $xml .= '  <priority>' . esc_xml($url_data['priority']) . '</priority>' . "\n";
-            }
-
-            foreach ($url_data['alternates'] ?? [] as $alternate) {
-                $xml .= '  <xhtml:link rel="alternate" hreflang="' . esc_attr($alternate['hreflang']) . '" href="' . esc_url($alternate['url']) . '" />' . "\n";
-            }
-
-            // Images
-            if (!empty($url_data['images']) && !empty($options['include_images'])) {
-                foreach ($url_data['images'] as $image) {
-                    $xml .= '  <image:image>' . "\n";
-                    $xml .= '    <image:loc>' . esc_url($image['loc']) . '</image:loc>' . "\n";
-
-                    if (!empty($image['title'])) {
-                        $xml .= '    <image:title>' . esc_xml($image['title']) . '</image:title>' . "\n";
-                    }
-
-                    if (!empty($image['caption'])) {
-                        $xml .= '    <image:caption>' . esc_xml($image['caption']) . '</image:caption>' . "\n";
-                    }
-
-                    $xml .= '  </image:image>' . "\n";
-                }
-            }
-
-            // Videos
-            foreach ($url_data['videos'] ?? [] as $video) {
-                $xml .= $this->render_video($video);
-            }
-
-            $xml .= '</url>' . "\n";
+            $xml .= $this->render_url_entry($url_data, $type);
         }
 
         $xml .= '</urlset>';
 
+        // The packer accounts for the complete XML document, including its header/footer.
+        if (strlen($xml) > self::MAX_SITEMAP_XML_BYTES) {
+            do_action('seopulse_sitemap_size_limit_exceeded', $type, $paged, strlen($xml));
+            // Fail closed rather than returning an invalid, over-limit sitemap.
+            $xml = $this->get_sitemap_xml_header($type) . '</urlset>';
+        }
+
         ObjectCache::set($cache_key, $xml, 'sitemap', self::CACHE_DURATION);
 
         return $xml;
+    }
+
+    /** Build the XML declaration and namespaces for a sitemap type. */
+    private function get_sitemap_xml_header(string $type): string
+    {
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+        $xml .= $this->get_xsl_processing_instruction();
+        $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"';
+
+        $options = $this->get_options();
+        [$base_type] = $this->split_language($type);
+        if (!empty($options['include_images']) || $base_type === 'images') {
+            $xml .= "\n" . '        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"';
+        }
+        if ($base_type === 'videos') {
+            $xml .= "\n" . '        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1"';
+        }
+        if (Multilingual::is_active()) {
+            $xml .= "\n" . '        xmlns:xhtml="http://www.w3.org/1999/xhtml"';
+        }
+
+        return $xml . '>' . "\n";
+    }
+
+    /** Render one URL node exactly as it is emitted in a sitemap. */
+    private function render_url_entry(array $url_data, string $type): string
+    {
+        $xml = '<url>' . "\n";
+        $xml .= '  <loc>' . esc_url($url_data['loc']) . '</loc>' . "\n";
+        foreach (['lastmod', 'changefreq', 'priority'] as $field) {
+            if (isset($url_data[$field])) {
+                $xml .= '  <' . $field . '>' . esc_xml((string) $url_data[$field]) . '</' . $field . '>' . "\n";
+            }
+        }
+        foreach ($url_data['alternates'] ?? [] as $alternate) {
+            $xml .= '  <xhtml:link rel="alternate" hreflang="' . esc_attr($alternate['hreflang']) . '" href="' . esc_url($alternate['url']) . '" />' . "\n";
+        }
+
+        $options = $this->get_options();
+        [$base_type] = $this->split_language($type);
+        $include_images = !empty($options['include_images']) || $base_type === 'images';
+        if ($include_images) {
+            foreach ($url_data['images'] ?? [] as $image) {
+                if (empty($image['loc'])) {
+                    continue;
+                }
+                $xml .= '  <image:image>' . "\n";
+                $xml .= '    <image:loc>' . esc_url($image['loc']) . '</image:loc>' . "\n";
+                $xml .= '  </image:image>' . "\n";
+            }
+        }
+        foreach ($url_data['videos'] ?? [] as $video) {
+            $xml .= $this->render_video($video);
+        }
+
+        return $xml . '</url>' . "\n";
+    }
+
+    /** Return the maximum URL-node size after reserving the complete document wrapper. */
+    private function get_max_url_entry_bytes(string $type): int
+    {
+        $wrapper_bytes = strlen($this->get_sitemap_xml_header($type)) + strlen('</urlset>');
+
+        return max(0, self::MAX_SITEMAP_XML_BYTES - $wrapper_bytes);
+    }
+
+    /** Keep a single pathological URL node within the complete XML byte ceiling. */
+    private function fit_url_data_to_size(array $url_data, string $type, ?int $max_entry_bytes = null): ?array
+    {
+        $max_entry_bytes ??= $this->get_max_url_entry_bytes($type);
+        if (strlen($this->render_url_entry($url_data, $type)) <= $max_entry_bytes) {
+            return $url_data;
+        }
+
+        // Optional enrichments can be removed, but the canonical URL itself must not be altered.
+        unset($url_data['images'], $url_data['videos'], $url_data['alternates']);
+        if (strlen($this->render_url_entry($url_data, $type)) > $max_entry_bytes) {
+            $url_data = ['loc' => (string) ($url_data['loc'] ?? '')];
+        }
+
+        if (strlen($this->render_url_entry($url_data, $type)) > $max_entry_bytes) {
+            // No valid representation can fit; make the omission observable rather than
+            // allowing generate_sitemap() to replace the entire page with an empty urlset.
+            do_action(
+                'seopulse_sitemap_url_omitted_oversize',
+                $type,
+                $url_data['loc'] ?? '',
+                strlen($this->render_url_entry($url_data, $type)),
+            );
+
+            return null;
+        }
+
+        do_action('seopulse_sitemap_url_metadata_trimmed', $type, $url_data['loc'] ?? '');
+
+        return $url_data;
+    }
+
+    /**
+     * Return a page of URL entries packed by their final serialized XML size.
+     * Candidate batches are streamed one at a time; the complete URL set is never held in memory.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function get_packed_sitemap_page(string $type, int $requested_page): array
+    {
+        $packer = new SitemapXmlPacker(self::MAX_SITEMAP_XML_BYTES, self::MAX_SITEMAP_URLS);
+        $header = $this->get_sitemap_xml_header($type);
+        $footer = '</urlset>';
+
+        return $packer->getPage(
+            $this->iterate_packed_url_data($type),
+            fn (array $url_data): string => $this->render_url_entry($url_data, $type),
+            $header,
+            $footer,
+            $requested_page,
+        );
+    }
+
+    /** Stream candidate URL data after applying the per-entry size safeguard. */
+    private function iterate_packed_url_data(string $type): \Generator
+    {
+        $candidate_pages = $this->get_candidate_page_count($type);
+        for ($candidate_page = 1; $candidate_page <= $candidate_pages; $candidate_page++) {
+            foreach ($this->get_urls_by_type($type, $candidate_page) as $url_data) {
+                $url_data = $this->fit_url_data_to_size($url_data, $type);
+                if ($url_data !== null) {
+                    yield $url_data;
+                }
+            }
+        }
+    }
+
+    /** Count candidate batches for a route; filtering is applied while packing actual URL nodes. */
+    private function get_candidate_page_count(string $type): int
+    {
+        $options = $this->get_options();
+        [$base_type, $lang] = $this->split_language($type);
+        $allowed_types = $this->get_allowed_sitemap_types();
+        $post_types = $this->get_sitemap_post_types($options, $allowed_types);
+        $taxonomies = $this->get_sitemap_taxonomies($options, $allowed_types, $post_types);
+
+        if ($base_type === 'authors') {
+            return $this->authors()->enabled($options) ? $this->authors()->pages($post_types) : 0;
+        }
+        if ($base_type === 'videos') {
+            return (int) ceil($this->media()->countVideoPosts($post_types) / SitemapMedia::VIDEO_POSTS_PER_PAGE);
+        }
+        if ($base_type === 'images') {
+            $count = 0;
+            foreach ($post_types as $post_type) {
+                $count += $this->get_published_post_count($post_type, $lang);
+            }
+
+            return (int) ceil($count / self::IMAGE_POSTS_PER_SITEMAP);
+        }
+        if ($base_type === 'categories' || $base_type === 'tags' || isset($taxonomies[$base_type])) {
+            $taxonomy = $base_type === 'categories' ? 'category' : ($base_type === 'tags' ? 'post_tag' : $base_type);
+
+            return isset($taxonomies[$taxonomy]) ? (int) ceil($this->get_public_term_count($taxonomy, $lang) / self::TERMS_PER_SITEMAP) : 0;
+        }
+
+        $post_type = $base_type === 'posts' ? 'post' : ($base_type === 'pages' ? 'page' : $base_type);
+
+        return in_array($post_type, $post_types, true)
+            ? (int) ceil($this->get_published_post_count($post_type, $lang) / self::POSTS_PER_SITEMAP)
+            : 0;
+    }
+
+    /** Count the actual packed sitemap pages without retaining URL entries in memory. */
+    private function get_packed_sitemap_page_count(string $type): int
+    {
+        $cache_key = self::CACHE_KEY . '_page_count_' . md5($type);
+        $cached = ObjectCache::get($cache_key, 'sitemap');
+        if (is_int($cached) && $cached >= 0 && !$this->is_debug_mode()) {
+            return $cached;
+        }
+
+        $packer = new SitemapXmlPacker(self::MAX_SITEMAP_XML_BYTES, self::MAX_SITEMAP_URLS);
+        $total_pages = $packer->countPages(
+            $this->iterate_packed_url_data($type),
+            fn (array $url_data): string => $this->render_url_entry($url_data, $type),
+            $this->get_sitemap_xml_header($type),
+            '</urlset>',
+        );
+
+        ObjectCache::set($cache_key, $total_pages, 'sitemap', self::CACHE_DURATION);
+
+        return $total_pages;
     }
 
     /**
@@ -341,7 +543,7 @@ class SitemapGenerator
     {
         $options = $this->get_options();
 
-        // If custom_robots is set, it holds the full robots.txt content â€” use it verbatim.
+        // If custom_robots is set, it holds the full robots.txt content — use it verbatim.
         if (!empty($options['custom_robots'])) {
             $content = trim($options['custom_robots']) . "\n";
 
@@ -391,8 +593,9 @@ class SitemapGenerator
     {
         ObjectCache::flush_group('sitemap');
 
-        // Reset static cache
+        // Reset static cache and notify other sitemap providers (e.g. News).
         self::$options = null;
+        do_action('seopulse_sitemap_clear_cache');
     }
 
     /**
@@ -429,7 +632,7 @@ class SitemapGenerator
      */
     private function get_allowed_sitemap_types(): array
     {
-        $allowed = ['posts', 'pages', 'categories', 'tags', 'images', 'videos'];
+        $allowed = ['posts', 'pages', 'categories', 'tags', 'images', 'videos', 'authors'];
 
         // Add custom post types
         $post_types = get_post_types(
@@ -442,7 +645,22 @@ class SitemapGenerator
             $allowed[] = sanitize_key($pt);
         }
 
-        return apply_filters('seopulse_allowed_sitemap_types', $allowed);
+        $taxonomies = get_taxonomies(
+            [
+                'public'             => true,
+                'publicly_queryable' => true,
+            ],
+            'names',
+        );
+        foreach ($taxonomies as $taxonomy) {
+            if (in_array($taxonomy, ['category', 'post_tag'], true)) {
+                continue;
+            }
+
+            $allowed[] = sanitize_key($taxonomy);
+        }
+
+        return apply_filters('seopulse_allowed_sitemap_types', array_values(array_unique($allowed)));
     }
 
     /**
@@ -452,76 +670,210 @@ class SitemapGenerator
      */
     private function get_sitemap_list(): array
     {
-        $options  = $this->get_options();
+        $options = $this->get_options();
         $sitemaps = [];
-        $home_url = home_url();
+        $this->sitemapIndexTruncated = false;
+        $languages = Multilingual::is_active() ? array_keys(Multilingual::languages()) : [''];
+        if ($languages === []) {
+            $languages = [''];
+        }
 
-        // One entry per language on multilingual sites, so each sitemap only lists one language.
-        $add = static function (string $slug, string $lastmod) use (&$sitemaps, $home_url): void {
-            $languages = Multilingual::is_active() ? array_keys(Multilingual::languages()) : [''];
+        $allowed_types = $this->get_allowed_sitemap_types();
+        $post_types = $this->get_sitemap_post_types($options, $allowed_types);
+        $enabled_taxonomies = $this->get_sitemap_taxonomies($options, $allowed_types, $post_types);
 
-            foreach ($languages as $lang) {
-                $sitemaps[] = [
-                    'loc'     => $home_url . '/sitemap-' . $slug . ('' !== $lang ? '-' . $lang : '') . '-1.xml',
-                    'lastmod' => $lastmod,
-                ];
+        foreach ($languages as $lang) {
+            foreach ($post_types as $post_type) {
+                $count = $this->get_published_post_count($post_type, (string) $lang);
+                $slug = $post_type === 'post'
+                    ? 'posts'
+                    : ($post_type === 'page' ? 'pages' : sanitize_key($post_type));
+                $route = $slug . ($lang !== '' ? '-' . sanitize_key((string) $lang) : '');
+                $pages = $count > 0 ? $this->get_packed_sitemap_page_count($route) : 0;
+
+                if ($pages > 0) {
+                    $this->append_sitemap_pages($sitemaps, $slug, $pages, (string) $lang);
+                }
             }
-        };
 
-        // Posts sitemap
-        if ($this->is_enabled('post', $options)) {
-            $add('posts', $this->get_last_modified('post'));
+            // Count the entries that survive indexability and canonical filters.
+            foreach ($enabled_taxonomies as $taxonomy => $slug) {
+                $pages = $this->get_packed_sitemap_page_count($slug . ($lang !== '' ? '-' . sanitize_key((string) $lang) : ''));
+
+                if ($pages > 0) {
+                    $this->append_sitemap_pages($sitemaps, $slug, $pages, (string) $lang);
+                }
+            }
+
+            // The image sitemap contains page URLs with nested image:image nodes.
+            if ($this->is_enabled('images', $options) && in_array('images', $allowed_types, true)) {
+                $pages = $this->get_packed_sitemap_page_count('images' . ($lang !== '' ? '-' . sanitize_key((string) $lang) : ''));
+
+                if ($pages > 0) {
+                    $this->append_sitemap_pages($sitemaps, 'images', $pages, (string) $lang);
+                }
+            }
         }
 
-        // Pages sitemap
-        if ($this->is_enabled('page', $options)) {
-            $add('pages', $this->get_last_modified('page'));
+        // Author sitemap: global, only while author archives are worth indexing (SEO-05).
+        if (in_array('authors', $allowed_types, true) && $this->authors()->enabled($options)) {
+            $this->append_sitemap_pages($sitemaps, 'authors', $this->get_packed_sitemap_page_count('authors'));
         }
 
-        // Custom post types
-        $post_types = get_post_types(
-            [
-                'public'   => true,
-                '_builtin' => false,
-            ],
+        // Video sitemaps are global (not split by language) and use their own batch size.
+        if ($this->is_enabled('videos', $options) && in_array('videos', $allowed_types, true)) {
+            $video_pages = $this->get_packed_sitemap_page_count('videos');
+            $this->append_sitemap_pages($sitemaps, 'videos', $video_pages);
+        }
+
+        $sitemaps = apply_filters('seopulse_sitemap_list', $sitemaps);
+        if (!is_array($sitemaps)) {
+            return [];
+        }
+
+        $sitemaps = array_values(
+            array_filter(
+                $sitemaps,
+                static fn ($sitemap): bool => is_array($sitemap)
+                    && isset($sitemap['loc'])
+                    && is_string($sitemap['loc'])
+                    && $sitemap['loc'] !== '',
+            ),
         );
-        foreach ($post_types as $pt) {
-            if ($this->is_enabled($pt, $options)) {
-                $add(sanitize_key($pt), $this->get_last_modified($pt));
+
+        // A provider/filter may contribute a URL already generated by the core list.
+        // Keep the first occurrence so the index references every child exactly once.
+        $seen_locations = [];
+        $sitemaps = array_values(
+            array_filter(
+                $sitemaps,
+                static function (array $sitemap) use (&$seen_locations): bool {
+                    $location = $sitemap['loc'];
+                    if (isset($seen_locations[$location])) {
+                        return false;
+                    }
+                    $seen_locations[$location] = true;
+
+                    return true;
+                },
+            ),
+        );
+
+        if (count($sitemaps) > self::MAX_SITEMAP_INDEX_ENTRIES) {
+            $this->sitemapIndexTruncated = true;
+            $sitemaps = array_slice($sitemaps, 0, self::MAX_SITEMAP_INDEX_ENTRIES);
+        }
+
+        return $sitemaps;
+    }
+
+    /** Append numbered sitemap URLs, respecting the sitemap-index entry limit. */
+    private function append_sitemap_pages(array &$sitemaps, string $slug, int $pages, string $lang = ''): void
+    {
+        $language_suffix = $lang !== '' ? '-' . sanitize_key($lang) : '';
+
+        for ($page = 1; $page <= $pages; $page++) {
+            if (count($sitemaps) >= self::MAX_SITEMAP_INDEX_ENTRIES) {
+                $this->sitemapIndexTruncated = true;
+
+                return;
             }
-        }
 
-        // Categories
-        if ($this->is_enabled('category', $options)) {
-            $add('categories', gmdate('Y-m-d'));
-        }
-
-        // Tags
-        if ($this->is_enabled('post_tag', $options)) {
-            $add('tags', gmdate('Y-m-d'));
-        }
-
-        // Images
-        if ($this->is_enabled('images', $options)) {
             $sitemaps[] = [
-                'loc'     => $home_url . '/sitemap-images-1.xml',
-                'lastmod' => gmdate('Y-m-d'),
+                'loc' => home_url('/sitemap-' . $slug . $language_suffix . '-' . $page . '.xml'),
             ];
         }
+    }
 
-        // Videos: one entry per page of posts, only when some post embeds a video
-        if ($this->is_enabled('videos', $options)) {
-            $video_pages = (int) ceil($this->media()->countVideoPosts($this->get_video_post_types($options)) / SitemapMedia::VIDEO_POSTS_PER_PAGE);
+    /** Count published, non-password posts for one post type and language. */
+    private function get_published_post_count(string $post_type, string $lang = ''): int
+    {
+        $args = [
+            'post_type'              => $post_type,
+            'post_status'            => 'publish',
+            'has_password'           => false,
+            'posts_per_page'         => 1,
+            'fields'                 => 'ids',
+            'no_found_rows'          => false,
+            'update_post_meta_cache' => false,
+            'update_post_term_cache' => false,
+        ];
 
-            for ($page = 1; $page <= $video_pages; $page++) {
-                $sitemaps[] = [
-                    'loc'     => $home_url . '/sitemap-videos-' . $page . '.xml',
-                    'lastmod' => gmdate('Y-m-d'),
-                ];
-            }
+        if ($lang !== '') {
+            $args = array_merge($args, Multilingual::query_args($lang));
         }
 
-        return apply_filters('seopulse_sitemap_list', $sitemaps);
+        return Multilingual::with_language(
+            $lang,
+            static function () use ($args): int {
+                $query = new \WP_Query($args);
+
+                return max(0, (int) $query->found_posts);
+            },
+        );
+    }
+
+    /** Count non-empty public terms for one taxonomy and language. */
+    private function get_public_term_count(string $taxonomy, string $lang = ''): int
+    {
+        $args = [
+            'taxonomy'   => $taxonomy,
+            'hide_empty' => true,
+            'fields'     => 'count',
+        ];
+
+        if ($lang !== '') {
+            $args = array_merge($args, Multilingual::query_args($lang));
+        }
+
+        $count = Multilingual::with_language($lang, static fn () => get_terms($args));
+
+        return is_wp_error($count) ? 0 : max(0, (int) $count);
+    }
+
+    /**
+     * Returns public taxonomies attached to at least one enabled sitemap post type.
+     *
+     * The built-in category and post_tag taxonomies keep their legacy URL slugs.
+     * Other taxonomies use their registered taxonomy name as the sitemap slug.
+     *
+     * @param array $options Sitemap settings
+     * @param array $allowed_types Allowed sitemap route slugs
+     * @param array $enabled_post_types Enabled public post types
+     * @return array<string, string> Taxonomy name => sitemap slug
+     */
+    private function get_sitemap_taxonomies(array $options, array $allowed_types, array $enabled_post_types): array
+    {
+        $taxonomies = get_taxonomies(
+            [
+                'public'             => true,
+                'publicly_queryable' => true,
+            ],
+            'objects',
+        );
+        $enabled = [];
+
+        foreach ($taxonomies as $taxonomy) {
+            $name = (string) $taxonomy->name;
+            $slug = match ($name) {
+                'category' => 'categories',
+                'post_tag' => 'tags',
+                default    => sanitize_key($name),
+            };
+
+            if (!$this->is_enabled($name, $options) || !in_array($slug, $allowed_types, true)) {
+                continue;
+            }
+
+            $object_types = array_intersect((array) $taxonomy->object_type, $enabled_post_types);
+            if ($object_types === []) {
+                continue;
+            }
+
+            $enabled[$name] = $slug;
+        }
+
+        return $enabled;
     }
 
     /**
@@ -536,24 +888,46 @@ class SitemapGenerator
         $options = $this->get_options();
 
         [$type, $lang] = $this->split_language($type);
+        $allowed_types = $this->get_allowed_sitemap_types();
+        $enabled_post_types = $this->get_sitemap_post_types($options, $allowed_types);
+        $enabled_taxonomies = $this->get_sitemap_taxonomies($options, $allowed_types, $enabled_post_types);
 
         switch ($type) {
             case 'posts':
-                return $this->get_post_urls('post', $paged, $options, $lang);
+                return in_array('post', $enabled_post_types, true)
+                    ? $this->get_post_urls('post', $paged, $options, $lang)
+                    : [];
             case 'pages':
-                return $this->get_post_urls('page', $paged, $options, $lang);
+                return in_array('page', $enabled_post_types, true)
+                    ? $this->get_post_urls('page', $paged, $options, $lang)
+                    : [];
             case 'categories':
-                return $this->get_taxonomy_urls('category', $paged, $options, $lang);
+                return isset($enabled_taxonomies['category'])
+                    ? $this->get_taxonomy_urls('category', $paged, $options, $lang)
+                    : [];
             case 'tags':
-                return $this->get_taxonomy_urls('post_tag', $paged, $options, $lang);
+                return isset($enabled_taxonomies['post_tag'])
+                    ? $this->get_taxonomy_urls('post_tag', $paged, $options, $lang)
+                    : [];
             case 'images':
-                return $this->get_image_urls($paged, $options);
+                return $this->is_enabled('images', $options) && in_array('images', $allowed_types, true)
+                    ? $this->get_image_urls($paged, $options, $lang)
+                    : [];
+            case 'authors':
+                return in_array('authors', $allowed_types, true) && $this->authors()->enabled($options)
+                    ? $this->authors()->urls($enabled_post_types, $paged, $options)
+                    : [];
             case 'videos':
-                return $this->get_video_urls($paged, $options);
+                return $this->is_enabled('videos', $options) && in_array('videos', $allowed_types, true)
+                    ? $this->get_video_urls($paged, $options)
+                    : [];
             default:
-                // Custom post types
-                if (post_type_exists($type)) {
+                if (in_array($type, $enabled_post_types, true)) {
                     return $this->get_post_urls($type, $paged, $options, $lang);
+                }
+
+                if (isset($enabled_taxonomies[$type])) {
+                    return $this->get_taxonomy_urls($type, $paged, $options, $lang);
                 }
 
                 return [];
@@ -607,14 +981,15 @@ class SitemapGenerator
     private function collect_post_urls(string $post_type, int $paged, array $options, string $lang): array
     {
         $urls           = [];
-        $posts_per_page = 500;
+        $posts_per_page = self::POSTS_PER_SITEMAP;
 
         $args = [
             'post_type'              => $post_type,
             'post_status'            => 'publish',
+            'has_password'           => false,
             'posts_per_page'         => $posts_per_page,
             'paged'                  => $paged,
-            'orderby'                => 'modified',
+            'orderby'                => ['modified' => 'DESC', 'ID' => 'DESC'],
             'order'                  => 'DESC',
             'no_found_rows'          => true,
             'update_post_meta_cache' => true,
@@ -629,15 +1004,22 @@ class SitemapGenerator
         $posts = get_posts($args);
 
         foreach ($posts as $post) {
-            $permalink = get_permalink($post);
+            $language = LanguageDetector::for_post((int) $post->ID);
+            $permalink = Multilingual::with_language(
+                $language,
+                function () use ($post): ?string {
+                    if (!$this->indexability->isPostIndexable($post)) {
+                        return null;
+                    }
 
-            // Skip if excluded
-            if ($this->is_excluded($permalink, $options)) {
-                continue;
-            }
+                    $url = get_permalink($post);
 
-            // Check post-specific exclusion
-            if (get_post_meta($post->ID, '_seopulse_exclude_sitemap', true)) {
+                    return is_string($url) && $url !== '' ? $url : null;
+                },
+            );
+
+            // Skip non-indexable, canonicalized or explicitly excluded URLs.
+            if ($permalink === null || $this->is_excluded($permalink, $options)) {
                 continue;
             }
 
@@ -650,10 +1032,14 @@ class SitemapGenerator
 
             $url_data = [
                 'loc'        => $permalink,
-                'lastmod'    => get_the_modified_time('Y-m-d', $post),
                 'changefreq' => $changefreq,
                 'priority'   => $priority,
             ];
+
+            $lastmod = $this->get_post_lastmod($post);
+            if ($lastmod !== null) {
+                $url_data['lastmod'] = $lastmod;
+            }
 
             // Add images if enabled
             if (!empty($options['include_images'])) {
@@ -700,7 +1086,7 @@ class SitemapGenerator
     private function collect_taxonomy_urls(string $taxonomy, int $paged, array $options, string $lang): array
     {
         $urls   = [];
-        $number = 500;
+        $number = self::TERMS_PER_SITEMAP;
         $offset = ($paged - 1) * $number;
 
         $terms = get_terms(
@@ -708,6 +1094,8 @@ class SitemapGenerator
                 [
                     'taxonomy'   => $taxonomy,
                     'hide_empty' => true,
+                    'orderby'    => 'name',
+                    'order'      => 'ASC',
                     'number'     => $number,
                     'offset'     => $offset,
                 ],
@@ -719,7 +1107,16 @@ class SitemapGenerator
             return [];
         }
 
+        $valid_priorities = ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7', '0.8', '0.9', '1.0'];
+        $valid_frequencies = ['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never'];
+        $priority = (string) ($options["priority_{$taxonomy}"] ?? '0.4');
+        $changefreq = (string) ($options["changefreq_{$taxonomy}"] ?? 'weekly');
+
         foreach ($terms as $term) {
+            if (!$this->indexability->isTermIndexable($term)) {
+                continue;
+            }
+
             $term_link = get_term_link($term);
 
             if (is_wp_error($term_link)) {
@@ -736,9 +1133,8 @@ class SitemapGenerator
 
             $url_data = [
                 'loc'        => $term_link,
-                'lastmod'    => gmdate('Y-m-d'),
-                'changefreq' => 'weekly',
-                'priority'   => '0.4',
+                'changefreq' => in_array($changefreq, $valid_frequencies, true) ? $changefreq : 'weekly',
+                'priority'   => in_array($priority, $valid_priorities, true) ? $priority : '0.4',
             ];
 
             $alternates = $this->alternates()->for_term($term);
@@ -753,60 +1149,127 @@ class SitemapGenerator
     }
 
     /**
-     * Retrieves image URLs
+     * Retrieves page URLs and their images for the image sitemap
      *
      * @param int $paged Page number
      * @param array $options Settings
      * @return array URLs
      */
-    private function get_image_urls(int $paged, array $options): array
+    private function get_image_urls(int $paged, array $options, string $lang = ''): array
     {
-        $urls           = [];
-        $posts_per_page = 500;
+        return Multilingual::with_language(
+            $lang,
+            fn (): array => $this->collect_image_urls($paged, $options, $lang),
+        );
+    }
+
+    /**
+     * Collect page URLs and their nested images for a standards-compliant image sitemap.
+     *
+     * @param int $paged Page number
+     * @param array $options Sitemap settings
+     * @param string $lang Language slug
+     * @return array Image sitemap URL entries
+     */
+    private function collect_image_urls(int $paged, array $options, string $lang): array
+    {
+        $post_types = $this->get_sitemap_post_types($options);
+        if ($post_types === []) {
+            return [];
+        }
 
         $args = [
-            'post_type'      => 'attachment',
-            'post_mime_type' => 'image',
-            'post_status'    => 'inherit',
-            'posts_per_page' => $posts_per_page,
-            'paged'          => $paged,
-            'orderby'        => 'modified',
-            'order'          => 'DESC',
-            'no_found_rows'  => true,
+            'post_type'              => $post_types,
+            'post_status'            => 'publish',
+            'has_password'           => false,
+            'posts_per_page'         => self::IMAGE_POSTS_PER_SITEMAP,
+            'paged'                  => $paged,
+            'orderby'                => ['modified' => 'DESC', 'ID' => 'DESC'],
+            'order'                  => 'DESC',
+            'no_found_rows'          => true,
+            'update_post_meta_cache' => true,
+            'update_post_term_cache' => false,
+            'post__not_in'           => \SEOPulse\Services\WooCommerceSystemPages::ids(),
         ];
 
-        $images = get_posts($args);
+        if ($lang !== '') {
+            $args = array_merge($args, Multilingual::query_args($lang));
+        }
 
-        foreach ($images as $image) {
-            $image_url = wp_get_attachment_url($image->ID);
+        $posts = get_posts($args);
+        $urls = [];
 
-            if (!$image_url || $this->is_excluded($image_url, $options)) {
-                continue;
+        foreach ($posts as $post) {
+            $language = LanguageDetector::for_post((int) $post->ID);
+            $url_data = Multilingual::with_language(
+                $language,
+                function () use ($post, $options): ?array {
+                    if (!$this->indexability->isPostIndexable($post)) {
+                        return null;
+                    }
+
+                    $permalink = get_permalink($post);
+                    if (!is_string($permalink) || $permalink === '' || $this->is_excluded($permalink, $options)) {
+                        return null;
+                    }
+
+                    $images = $this->get_post_images((int) $post->ID);
+                    if ($images === []) {
+                        return null;
+                    }
+
+                    $data = [
+                        'loc'    => $permalink,
+                        'images' => $images,
+                    ];
+
+                    $lastmod = $this->get_post_lastmod($post);
+                    if ($lastmod !== null) {
+                        $data['lastmod'] = $lastmod;
+                    }
+
+                    $alternates = $this->alternates()->for_post($post);
+                    if ($alternates !== []) {
+                        $data['alternates'] = $alternates;
+                    }
+
+                    return $data;
+                },
+            );
+
+            if (is_array($url_data)) {
+                $urls[] = $url_data;
             }
-
-            $urls[] = [
-                'loc'        => $image_url,
-                'lastmod'    => get_the_modified_time('Y-m-d', $image),
-                'changefreq' => 'monthly',
-                'priority'   => '0.3',
-            ];
         }
 
         return $urls;
     }
 
     /**
-     * Post types scanned for videos (enabled in the sitemap settings)
+     * Public post types enabled for media sitemaps.
      *
      * @param array $options Settings
      * @return string[] Post types
      */
-    private function get_video_post_types(array $options): array
+    private function get_sitemap_post_types(array $options, ?array $allowed_types = null): array
     {
+        $allowed_types = $allowed_types ?? $this->get_allowed_sitemap_types();
         $types = get_post_types(['public' => true], 'names');
         unset($types['attachment']);
 
-        return array_values(array_filter($types, fn (string $pt): bool => $this->is_enabled($pt, $options)));
+        return array_values(
+            array_filter(
+                $types,
+                function (string $post_type) use ($options, $allowed_types): bool {
+                    $slug = $post_type === 'post'
+                        ? 'posts'
+                        : ($post_type === 'page' ? 'pages' : sanitize_key($post_type));
+
+                    return $this->is_enabled($post_type, $options)
+                        && in_array($slug, $allowed_types, true);
+                },
+            ),
+        );
     }
 
     /**
@@ -818,7 +1281,7 @@ class SitemapGenerator
      */
     private function get_video_urls(int $paged, array $options): array
     {
-        $types = $this->get_video_post_types($options);
+        $types = $this->get_sitemap_post_types($options);
         $ids   = $this->media()->videoPostIds($types, $paged);
 
         if ($ids === []) {
@@ -829,30 +1292,50 @@ class SitemapGenerator
             [
                 'post__in'       => $ids,
                 'post_type'      => $types,
-                'post_status'    => 'publish',
-                'orderby'        => 'post__in',
-                'posts_per_page' => count($ids),
-                'no_found_rows'  => true,
+                'post_status'            => 'publish',
+                'has_password'           => false,
+                'orderby'                => 'post__in',
+                'posts_per_page'         => count($ids),
+                'no_found_rows'          => true,
+                'update_post_meta_cache' => true,
             ],
         );
 
         $urls = [];
 
         foreach ($posts as $post) {
-            $permalink = get_permalink($post);
+            $language = LanguageDetector::for_post((int) $post->ID);
+            $permalink = Multilingual::with_language(
+                $language,
+                function () use ($post): ?string {
+                    if (!$this->indexability->isPostIndexable($post)) {
+                        return null;
+                    }
 
-            if ($this->is_excluded($permalink, $options) || get_post_meta($post->ID, '_seopulse_exclude_sitemap', true) || \SEOPulse\Services\WooCommerceSystemPages::isSystemPage($post->ID)) {
+                    $url = get_permalink($post);
+
+                    return is_string($url) && $url !== '' ? $url : null;
+                },
+            );
+
+            if ($permalink === null || $this->is_excluded($permalink, $options)) {
                 continue;
             }
 
             $videos = $this->media()->videos($post);
 
             if ($videos !== []) {
-                $urls[] = [
-                    'loc'     => $permalink,
-                    'lastmod' => get_the_modified_time('Y-m-d', $post),
-                    'videos'  => $videos,
+                $url_data = [
+                    'loc'    => $permalink,
+                    'videos' => $videos,
                 ];
+
+                $lastmod = $this->get_post_lastmod($post);
+                if ($lastmod !== null) {
+                    $url_data['lastmod'] = $lastmod;
+                }
+
+                $urls[] = $url_data;
             }
         }
 
@@ -927,7 +1410,15 @@ class SitemapGenerator
     {
         $key = "enable_{$type}";
 
-        return isset($options[ $key ]) ? (bool) $options[ $key ] : true;
+        if (array_key_exists($key, $options)) {
+            return (bool) $options[$key];
+        }
+
+        if (taxonomy_exists($type)) {
+            return in_array($type, ['category', 'post_tag', 'product_cat', 'product_tag'], true);
+        }
+
+        return true;
     }
 
     /**
@@ -960,29 +1451,35 @@ class SitemapGenerator
     }
 
     /**
-     * Retrieves the last modified date for a post type
+     * Returns a trustworthy GMT modification timestamp for a post.
      *
-     * @param string $post_type Post type
-     * @return string Date
+     * Invalid or missing WordPress dates are omitted rather than replaced with
+     * the current time, which would falsely signal a fresh content update.
      */
-    private function get_last_modified(string $post_type): string
+    private function get_post_lastmod(\WP_Post $post): ?string
     {
-        $posts = get_posts(
-            [
-                'post_type'      => $post_type,
-                'post_status'    => 'publish',
-                'posts_per_page' => 1,
-                'orderby'        => 'modified',
-                'order'          => 'DESC',
-                'no_found_rows'  => true,
-            ],
-        );
+        $modified_gmt = trim((string) $post->post_modified_gmt);
 
-        if (!empty($posts)) {
-            return get_the_modified_time('Y-m-d', $posts[0]);
+        if ($modified_gmt === '' || $modified_gmt === '0000-00-00 00:00:00') {
+            return null;
         }
 
-        return gmdate('Y-m-d');
+        $date = \DateTimeImmutable::createFromFormat(
+            '!Y-m-d H:i:s',
+            $modified_gmt,
+            new \DateTimeZone('UTC'),
+        );
+
+        if (!$date instanceof \DateTimeImmutable) {
+            return null;
+        }
+
+        $errors = \DateTimeImmutable::getLastErrors();
+        if (is_array($errors) && ($errors['warning_count'] > 0 || $errors['error_count'] > 0)) {
+            return null;
+        }
+
+        return $date->format('c');
     }
 
     /**
@@ -996,7 +1493,7 @@ class SitemapGenerator
             return false;
         }
 
-        if (!current_user_can('manage_options') || !is_admin()) {
+        if (!\SEOPulse\Core\Security\Capabilities::can('sitemap') || !is_admin()) {
             return false;
         }
 

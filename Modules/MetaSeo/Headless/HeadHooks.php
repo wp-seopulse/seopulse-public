@@ -321,7 +321,7 @@ class HeadHooks implements ExecuteHooks
         $cache = new HeadCache();
         $cache->touch_post($post->ID);
         $cache->flush_content();
-        (new MetaEngine())->invalidatePost($post->ID);
+        MetaEngine::shared()->invalidatePost($post->ID);
         (new HeadWebhook())->queue('content', $this->permalink($post));
 
         if (
@@ -377,7 +377,7 @@ class HeadHooks implements ExecuteHooks
     {
         (new HeadWebhook())->queue('global');
         if ((new HeadCache())->flush()) {
-            (new MetaEngine())->flushCache();
+            MetaEngine::shared()->flushCache();
         }
     }
 }

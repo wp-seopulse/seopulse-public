@@ -31,18 +31,15 @@ use SEOPulse\Core\Module\ModuleManager;
 final class AdminPageContent
 {
     /**
-     * Returns a menu label with a visual "OFF" badge when the module is disabled.
+     * Returns the menu label for a module page.
      *
-     * Use as the $menu_title parameter in add_submenu_page().
+     * Use as the $menu_title parameter in add_submenu_page(). A disabled module no longer
+     * gets an "OFF" badge in the menu: the page itself shows the disabled notice.
+     * $moduleKey is kept so existing callers do not break.
      */
     public static function menuLabel(string $moduleKey, string $label): string
     {
-        if (ModuleManager::instance()->isModuleEnabled($moduleKey)) {
-            return $label;
-        }
-
-        return $label . ' <span class="seopulse-menu-badge--off">'
-            . esc_html__('OFF', 'seopulse') . '</span>';
+        return $label;
     }
 
     /**
@@ -128,15 +125,7 @@ final class AdminPageContent
      */
     public static function renderAdminHeader(string $pageTitle): void
     {
-        $dashboard_url = admin_url('admin.php?page=seopulse');
-        ?>
-<div class="seopulse-admin-header-wrapper">
-    <div id="seopulse-admin-header-root"
-        data-page-title="<?php echo esc_attr($pageTitle); ?>"
-        data-dashboard-url="<?php echo esc_attr($dashboard_url); ?>">
-    </div>
-</div>
-<?php
+        AdminHeaderRoot::render($pageTitle);
     }
 }
 ?>

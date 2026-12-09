@@ -1,11 +1,11 @@
-﻿=== SEOPulse - SEO tools to Boost your Rankings & Traffic ===
+=== SEOPulse - SEO tools to Boost your Rankings & Traffic ===
 Authors: citrusdevlab
 Contributors: citrusdevlab, Alexandre Jacquin
 Donate link: https://www.seopulse.citrus-design.fr
 Tags: seo, xml sitemap, schema, local seo, redirections
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 1.9.2
+Stable tag: 1.9.4
 Requires PHP: 8.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -35,7 +35,7 @@ SEOPulse is a complete WordPress SEO solution that helps you optimize your conte
 <ul>
 	<li><strong>All in one</strong>: No need for separate plugins for sitemaps, redirects, schemas, or analytics. SEOPulse bundles everything. Disable unused modules with one click.</li>
 	<li><strong>Easy AND powerful</strong>: The setup wizard guides you through initial configuration. Advanced users get access to 99+ template variables, REST API endpoints and WP-CLI commands.</li>
-	<li><strong>Modern architecture</strong>: Built on React and PHP 8.O with a modular design, SEOPulse is fast, extensible, and developer-friendly.</li>
+	<li><strong>Modern architecture</strong>: Built on React and PHP 8.1+ with a modular design, SEOPulse is fast, extensible, and developer-friendly.</li>
 	<li><strong>Migrate easily</strong>: Import your focus keywords, meta tags, and Open Graph data from Yoast SEO, Rank Math, SEOPress or All In One SEO in a single click.</li>
 </ul>
 
@@ -44,7 +44,7 @@ SEOPulse is a complete WordPress SEO solution that helps you optimize your conte
 <ul>
 	<li><strong>Installation wizard</strong> to quickly setup your site</li>
 	<li><strong>Content analysis</strong> unlimited focus keywords per post and real-time SEO scoring (0–100)</li>
-	<li><strong>Content Analysis</strong>: Compatible with page builder like Elementor, Bricks, Live Composer, Kubio</li>
+	<li><strong>Content Analysis</strong>: Content analysis reads the content of pages built with Elementor, Bricks, Live Composer and Kubio, and the SEO panel is available inside those builders (Divi is not supported at the moment)</li>
 	<li><strong>18+ content checks</strong>: title structure, heading hierarchy, word count, keyword density, links, images, alt text</li>
 	<li><strong>Readability analysis</strong>: Flesch Reading Ease, sentence length, passive voice, complex words, transition words</li>
 	<li><strong>Mobile / Desktop Google Preview</strong> to see how your post appears in search results</li>
@@ -58,7 +58,7 @@ SEOPulse is a complete WordPress SEO solution that helps you optimize your conte
 	<li><strong>Google News Sitemap</strong> with multilingual support (WPML, Polylang, TranslatePress)</li>
 	<li><strong>robots.txt management</strong> with auto-insertion of sitemap URL</li>
 	<li><strong>301/302 URL redirections</strong> with exact matching, hit counter, and chain detection</li>
-	<li><strong>404 monitoring</strong>: automatic logging with referrer, user agent, deduplication, and bot filtering (up to 100 entries)</li>
+	<li><strong>404 monitoring</strong>: automatic logging with referrer, user agent, deduplication, and bot filtering (keeps the 5,000 most recent entries by default, adjustable with the `seopulse_404_max_entries` filter)</li>
 	<li><strong>Redirect suggestions</strong> for 404 URLs</li>
 	<li><strong>CSV export</strong> for redirects and 404 logs</li>
 	<li><strong>Local Business SEO</strong>: multi-location support JSON-LD schema with 150+ @types, address, opening hours, phone, email, social profiles, business identity, logo, ratings</li>
@@ -80,7 +80,7 @@ SEOPulse is a complete WordPress SEO solution that helps you optimize your conte
 	<li><strong>Migrate from</strong> Yoast SEO, Rank Math, SEOPress and All In One SEO</li>
 	<li><strong>WP-CLI commands</strong>: analyze, dashboard, migrate, export, import</li>
 	<li><strong>Full REST API</strong> for all major features</li>
-	<li><strong>Multisite compatible</strong></li>
+	<li><strong>Multisite compatible</strong>: each site keeps its own settings and data; see the multisite notes in the FAQ</li>
 	<li><strong>Multilingual ready</strong>: hreflang, per-language sitemaps and language-aware redirections for WPML and Polylang; TranslatePress supported</li>
 </ul>
 
@@ -226,33 +226,18 @@ This plugin uses the Google Autocomplete API to provide keyword suggestions in t
 * [Google Terms of Service](https://policies.google.com/terms)
 * [Google Privacy Policy](https://policies.google.com/privacy)
 
-= Google Sitemap Ping =
+= Sitemap Discovery and Submission =
 
-When an administrator manually triggers a search engine ping from the Sitemap settings page, this plugin notifies Google about the sitemap.
+SEOPulse generates XML sitemaps and can reference the sitemap location in robots.txt. It does not send anonymous sitemap ping requests: Google deprecated its ping endpoint in 2023 and Bing removed anonymous sitemap submission in 2022. Administrators can submit their sitemap manually through Google Search Console or Bing Webmaster Tools. Opening those services is a user-initiated navigation; SEOPulse does not send the sitemap URL to them in the background.
 
-* **What it does:** Notifies Google that a sitemap has been updated.
-* **When data is sent:** Only when the administrator clicks the "Ping search engines" button.
-* **What data is sent:** The sitemap URL of your website.
-* **Service provider:** Google LLC
-* [Google Terms of Service](https://policies.google.com/terms)
-* [Google Privacy Policy](https://policies.google.com/privacy)
-
-= Bing Sitemap Ping =
-
-When an administrator manually triggers a search engine ping from the Sitemap settings page, this plugin notifies Bing about the sitemap.
-
-* **What it does:** Notifies Bing that a sitemap has been updated.
-* **When data is sent:** Only when the administrator clicks the "Ping search engines" button.
-* **What data is sent:** The sitemap URL of your website.
-* **Service provider:** Microsoft Corporation
-* [Bing Webmaster Tools Terms of Use](https://www.bing.com/webmasters/terms)
-* [Microsoft Privacy Statement](https://privacy.microsoft.com/en-us/privacystatement)
+* [Google Search Console](https://search.google.com/search-console)
+* [Bing Webmaster Tools](https://www.bing.com/webmasters)
 
 = IndexNow API =
 
-When the IndexNow feature is enabled by the administrator, this plugin submits URLs to the IndexNow API for faster indexing by participating search engines (Bing, Yandex, and others).
+When the IndexNow feature is enabled by the administrator, this plugin submits changed page URLs to the IndexNow API for discovery by participating search engines (Bing, Yandex, Naver, and others).
 
-* **What it does:** Notifies search engines when pages are published, updated, or deleted.
+* **What it does:** Notifies participating search engines when pages are published, updated, or deleted. A successful HTTP response confirms receipt of the notification; it does not guarantee that a URL will be crawled or indexed.
 * **When data is sent:** Automatically when a post is published, updated, or deleted.
 * **What data is sent:** The page URL and an auto-generated API key. The request is sent to `https://api.indexnow.org/indexnow`.
 * **Service provider:** IndexNow.org (supported by Microsoft Bing, Naver, Seznam.cz, Yandex, and Yep)
@@ -362,7 +347,7 @@ XML sitemaps for posts, pages, custom post types, taxonomies, and images. A Goog
 
 = Can I manage redirections and 404 errors? =
 
-Yes. SEOPulse includes a full redirections manager with 301/302 redirects, regex patterns, 404 logging (up to 100 entries), hit tracking, chain detection, and CSV import/export.
+Yes. SEOPulse includes a full redirections manager with 301/302 redirects, regex patterns, 404 logging (5,000 entries by default, adjustable with the `seopulse_404_max_entries` filter), hit tracking, chain detection, and CSV import/export.
 
 = Does SEOPulse support instant indexing? =
 
@@ -378,11 +363,11 @@ Yes. SEOPulse includes one-click migration from Yoast SEO, Rank Math, SEOPress a
 
 = Is the plugin multisite compatible? =
 
-Yes. SEOPulse supports multisite and performs per-site cleanup on uninstall.
+Yes. Each site of a network has its own settings, redirections, 404 log and roles, and its own virtual robots.txt (SEOPulse never writes a physical robots.txt on a network, as it would be shared by every site). Activating the plugin for the whole network is supported: each site is set up the first time it is visited. On uninstall, each site's data is removed only if its "delete data on uninstall" option is on.
 
 = Is SEOPulse GDPR compliant? =
 
-Yes. The cookie consent banner supports Google Consent Mode v2, script blocking until consent is granted, and admin consent logging for compliance audits.
+SEOPulse gives you the tools: a cookie consent banner with opt-in categories, Google Consent Mode v2, and tracking scripts that are only loaded after "statistics" consent. Being compliant also depends on your own configuration, your privacy policy and the services you add, so please review it with your legal adviser. Optionally (off by default), SEOPulse can keep a privacy-friendly log of consent choices as proof: a random anonymous identifier, the chosen categories, the date and a fingerprint of the banner text, with no IP address or user agent, kept 395 days by default. You can download or delete it from the Analytics settings.
 
 = How do I get support? =
 
@@ -393,6 +378,46 @@ Use the WordPress.org support forum.
 Yes. All features are accessible via REST endpoints under `/wp-json/seopulse/v1/`.
 
 == Changelog ==
+
+= 1.9.4 =
+
+* NEW: Instant Indexing is now a module with its own switch in the dashboard modules grid; turning it off stops automatic submissions
+* NEW: Cookie consent — optional consent log (proof of consent): anonymous identifier, categories, date and banner-text fingerprint; adjustable retention, CSV download and deletion in Analytics > Advanced
+* NEW: Admin header can now be extended by third-party code: new filters `seopulse_admin_header_data`, `seopulse_command_palette_items` and `seopulse_is_admin_page`, and new action `seopulse_admin_header_enqueued`.
+* NEW: Dashboard blocks can be contributed by add-ons (filter `seopulse_dashboard_widgets`): they are draggable like the built-in blocks, their position is saved per user and they are listed in the "Dashboard sections visibility" panel.
+* NEW: Quick Wins can be extended by add-ons (filter `seopulse_dashboard_quick_wins`); the list is then ordered by priority and shows up to 10 entries.
+* NEW: The notifications panel now also lists every dashboard Quick Win of priority critical, high or medium, and the technical checks that fail or need attention, without repeating a notification that already exists.
+* NEW: `SEOPulse\Admin\AdminHeaderRoot::render()` helper to output the admin header mount point consistently on any SEOPulse admin screen.
+* IMPROVE: Critical alerts ("Blocker") can no longer be dismissed from the notifications panel; they stay until the problem is fixed.
+* IMPROVE: The command palette now has a single source of entries shared by the header and the dashboard.
+* IMPROVE: Command palette entries are displayed without icons for a cleaner, more compact list.
+* IMPROVE: Module switches now use the WordPress `ToggleControl` component and have an accessible label.
+* FIX: Multisite — SEOPulse no longer writes a physical robots.txt on a network (the file would be shared by every site); each site serves its own virtual robots.txt. Filter `seopulse_physical_robots_allowed` to override.
+* CHANGE: the "OFF" badge is no longer shown next to the menu entries of disabled modules.
+* FIX: Readability — French texts now use a French readability formula, French syllable and passive-voice rules, and accented words are counted as whole words in every analysis.
+* FIX: The command palette was empty on SEOPulse admin screens other than the Dashboard.
+* FIX: The breadcrumb home link on the Dashboard no longer points to an empty URL.
+* FIX: Dashboard section visibility choices made in the admin header are now saved to the user account and kept after a page reload.
+* FIX: A section hidden before a page reload can be shown again from the visibility panel.
+* FIX: The visibility panel switches now stay in sync with the dashboard, including when the Setup Wizard card is hidden automatically.
+* DEV: Documentation — multisite matrix, PHP support policy, analytics audit, accessibility checklist.
+* DEV: Removed the legacy jQuery command palette and the unused `seopulseCmdCommands` global.
+* DEV: Centralised the TypeScript typing of `window.seopulseAdminHeader`.
+* DEV: Section visibility persistence in the admin header now relies on the shared `sectionVisibility` module, and the header and dashboard synchronise through custom events.
+* DEV: Admin header data is now filterable by add-ons.
+* DEV: Dashboard layout (block order) now accepts the blocks declared through `seopulse_dashboard_widgets`; the dashboard reads their React components from `window.seopulseDashboardWidgets` (see `docs/EXTENSION-POINTS.md`).
+* DEV: Dashboard Quick Wins now carry a stable `key`.
+
+= 1.9.3 =
+
+* NEW: `seopulse_dashboard_config` filter lets add-ons extend the dashboard data; an add-on Google connection block is shown on the dashboard when provided (add-on licensed)
+* FIX: Dashboard — the per-user layout was nested inside the commands array and never reached the dashboard app
+* FIX: Cookie consent — the optional categories of the preferences modal are no longer pre-checked (consent must be an active choice)
+* FIX: Cookie consent — withdrawing the "statistics" consent now purges the analytics cookies (`_ga*`, `_gcl*`, `_pk_*`, Clarity, Hotjar) and reloads the page so already-loaded trackers stop
+* FIX: Cookie consent — Google Consent Mode `default` (all denied) is always emitted when the consent module is active, even if Consent Mode v2 was switched off, so nothing is collected before the visitor chooses
+* FIX: Cookie consent — Microsoft Clarity now receives the Consent API v2 signals (`ad_Storage`, `analytics_Storage`)
+* IMPROVE: Cookie consent — default cookie lifetime lowered to 180 days and capped at 395 days (CNIL recommendations)
+* IMPROVE: Outbound link tracking — event renamed `outbound_click` (`click` is reserved by GA4 enhanced measurement) and `www.` is ignored when comparing the site host
 
 = 1.9.2 =
 

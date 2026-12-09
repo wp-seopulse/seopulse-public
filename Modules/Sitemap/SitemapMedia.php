@@ -214,7 +214,7 @@ final class SitemapMedia
         $params[] = max(0, $paged - 1) * self::VIDEO_POSTS_PER_PAGE;
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-        $ids = $wpdb->get_col($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE {$where} ORDER BY post_modified_gmt DESC LIMIT %d OFFSET %d", ...$params));
+        $ids = $wpdb->get_col($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE {$where} ORDER BY post_modified_gmt DESC, ID DESC LIMIT %d OFFSET %d", ...$params));
 
         return array_map('intval', $ids);
     }

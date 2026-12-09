@@ -108,10 +108,11 @@ class IndexingServiceRegistry
      *
      * @param string $url Canonical URL.
      * @param string $action 'updated' | 'deleted'.
+     * @param array<string, mixed> $context Optional provider-specific context.
      *
      * @return array<string, array{success: bool, message: string, skipped?: bool}> Keyed by provider ID.
      */
-    public function submitAllRespectingCooldown(string $url, string $action = 'updated'): array
+    public function submitAllRespectingCooldown(string $url, string $action = 'updated', array $context = []): array
     {
         $results = [];
 
@@ -133,7 +134,9 @@ class IndexingServiceRegistry
                 continue;
             }
 
-            $results[ $id ] = $service->submit($url, $action);
+            $results[ $id ] = $service instanceof GoogleIndexingSubmitter
+                ? $service->submitWithContext($url, $action, $context)
+                : $service->submit($url, $action);
         }
 
         return $results;

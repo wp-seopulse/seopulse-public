@@ -141,7 +141,7 @@ class MetaSeoAnalyzer
                 author: ($author instanceof \WP_User) ? $author : null,
             );
 
-            return (new MetaEngine())->resolve($value, $context, 'raw');
+            return MetaEngine::shared()->resolve($value, $context, 'raw');
         } catch (\Throwable $e) {
             return $value;
         }
@@ -335,7 +335,7 @@ class MetaSeoAnalyzer
 
         // 6. Content length
         $content_text = wp_strip_all_tags($content);
-        $word_count   = str_word_count($content_text);
+        $word_count   = \SEOPulse\Core\Text\Words::count($content_text);
 
         $length_status = ($word_count >= 300) ? 'good' :
                         ($word_count >= 150 ? 'warning' : 'bad');
@@ -458,7 +458,7 @@ class MetaSeoAnalyzer
             }
         }
 
-        $content_word_count = str_word_count(wp_strip_all_tags($content));
+        $content_word_count = \SEOPulse\Core\Text\Words::count(wp_strip_all_tags($content));
         if ($content_word_count < 300) {
             $suggestions[] = __('Increase content length (minimum 300 words)', 'seopulse');
         }
@@ -485,7 +485,7 @@ class MetaSeoAnalyzer
         }
 
         $content_text = wp_strip_all_tags($content);
-        $total_words  = str_word_count($content_text);
+        $total_words  = \SEOPulse\Core\Text\Words::count($content_text);
 
         if ($total_words === 0) {
             return 0;
@@ -516,14 +516,14 @@ class MetaSeoAnalyzer
         $sentences      = preg_split('/[.!?]+/', $content_text, -1, PREG_SPLIT_NO_EMPTY);
         $sentence_count = count($sentences);
 
-        $word_count = str_word_count($content_text);
+        $word_count = \SEOPulse\Core\Text\Words::count($content_text);
 
         if ($sentence_count === 0 || $word_count === 0) {
             return 0;
         }
 
         $syllable_count = 0;
-        foreach (str_word_count($content_text, 1) as $word) {
+        foreach (\SEOPulse\Core\Text\Words::list($content_text) as $word) {
             $syllable_count += $this->count_syllables($word);
         }
 

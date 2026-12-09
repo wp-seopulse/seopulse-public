@@ -1,7 +1,7 @@
 <?php
 
 /**
- * AES-256-CTR encryption for sensitive CORE data (OAuth tokens)
+ * Authenticated encryption for sensitive CORE data (OAuth tokens and credentials)
  *
  * Extends the shared algorithm from AbstractDataEncryption.
  * Key and salt are derived lazily from WordPress constants on each call,

@@ -76,11 +76,86 @@ class AdminPage implements ExecuteHooksAdmin
             str_contains($screen->id, 'seopulse') ||
             str_contains($screen->base, 'seopulse')
         ) {
-            remove_all_actions('admin_notices');
-            remove_all_actions('all_admin_notices');
-            remove_all_actions('user_admin_notices');
-            remove_all_actions('network_admin_notices');
+            $this->remove_third_party_notices();
         }
+    }
+
+    /**
+     * Removes the notices of third-party plugins and themes on SEOPulse screens.
+     *
+     * Notices owned by SEOPulse (Free and add-ons) and by WordPress core (update nags,
+     * maintenance mode, ...) are kept, so license, connection and error notices stay visible.
+     * Extend the allow-list with the "seopulse_keep_admin_notice" filter.
+     *
+     * @return void
+     */
+    private function remove_third_party_notices(): void
+    {
+        global $wp_filter;
+
+        $hooks = ['admin_notices', 'all_admin_notices', 'user_admin_notices', 'network_admin_notices'];
+
+        foreach ($hooks as $hook) {
+            if (empty($wp_filter[ $hook ]) || !($wp_filter[ $hook ] instanceof \WP_Hook)) {
+                continue;
+            }
+
+            // Iterating a copy of the callbacks array: removing while looping is safe.
+            foreach ($wp_filter[ $hook ]->callbacks as $priority => $callbacks) {
+                foreach ($callbacks as $registered) {
+                    $callback = $registered['function'];
+
+                    if ($this->is_notice_kept($callback)) {
+                        continue;
+                    }
+
+                    remove_action($hook, $callback, $priority);
+                }
+            }
+        }
+    }
+
+    /**
+     * Whether a notice callback must stay on SEOPulse screens.
+     *
+     * @param callable $callback Notice callback.
+     * @return bool
+     */
+    private function is_notice_kept($callback): bool
+    {
+        $file = '';
+
+        try {
+            if (is_array($callback) && isset($callback[0], $callback[1])) {
+                $file = (string) (new \ReflectionMethod($callback[0], (string) $callback[1]))->getFileName();
+            } elseif ($callback instanceof \Closure || is_string($callback)) {
+                $file = (string) (new \ReflectionFunction($callback))->getFileName();
+            } elseif (is_object($callback)) {
+                $file = (string) (new \ReflectionMethod($callback, '__invoke'))->getFileName();
+            }
+        } catch (\ReflectionException $e) {
+            // Unknown origin: keep it rather than hiding a possibly critical notice.
+            return true;
+        }
+
+        $file = wp_normalize_path($file);
+        $keep = false;
+
+        if ($file !== '') {
+            $keep = str_contains($file, '/seopulse/')
+                || str_contains($file, '/wp-seopulse-pro/')
+                || str_starts_with($file, wp_normalize_path(ABSPATH . 'wp-admin/'))
+                || str_starts_with($file, wp_normalize_path(ABSPATH . WPINC . '/'));
+        }
+
+        /**
+         * Filters whether a notice callback is kept on SEOPulse admin screens.
+         *
+         * @param bool $keep Whether the notice is kept.
+         * @param callable $callback The notice callback.
+         * @param string $file File where the callback is defined.
+         */
+        return (bool) apply_filters('seopulse_keep_admin_notice', $keep, $callback, $file);
     }
 
     /**
@@ -132,13 +207,12 @@ class AdminPage implements ExecuteHooksAdmin
      */
     public function render_page(): void
     {
+        AdminHeaderRoot::render(__('Dashboard', 'seopulse'));
         ?>
-<div class="seopulse-admin-header-wrapper">
-    <div id="seopulse-admin-header-root"></div>
-</div>
 <div class="seopulse-content-page">
     <div id="seopulse-settings-root"></div>
 </div>
 <?php
     }
 }
+?>

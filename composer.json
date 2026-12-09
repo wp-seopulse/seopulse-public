@@ -31,9 +31,25 @@
 		"wp-coding-standards/wpcs": "3.0"
 	},
 	"scripts": {
-		"test": "phpunit",
-		"test:coverage": "phpunit --coverage-html tests/coverage",
-		"test:filter": "phpunit --filter",
+		"test": "php tests/phpunit.php",
+		"test:coverage": "php tests/phpunit.php --coverage-html tests/coverage",
+		"test:filter": "php tests/phpunit.php --filter",
+		"test:sitemap": "php tests/phpunit.php tests/Unit/Modules/Sitemap",
+		"test:legacy": [
+			"@php tests/abilities/run.php",
+			"@php tests/cache/run.php",
+			"@php tests/crypto/run.php",
+			"@php tests/database/run.php",
+			"@php tests/headless/run.php",
+			"@php tests/i18n/run.php",
+			"@php tests/pagebuilders/run.php",
+			"@php tests/schema/run.php",
+			"@php tests/Sitemap/sitemap-size-regression.php"
+		],
+		"test:all": [
+			"@test",
+			"@test:legacy"
+		],
 		"cs-check": "phpcs --standard=PSR12 Core/ Modules/ Admin/ Api/ Services/",
 		"cs-fix": "phpcbf --standard=PSR12 Core/ Modules/ Admin/ Api/ Services/",
 		"fixer": "php-cs-fixer fix --verbose",

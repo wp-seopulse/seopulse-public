@@ -21,6 +21,7 @@ if (!defined('ABSPATH')) {
 use SEOPulse\Core\Abstracts\AbstractMigrator;
 use SEOPulse\Core\Constants\Options;
 use SEOPulse\Core\Database\UrlHash;
+use SEOPulse\Core\Serialization\SafeUnserialize;
 use SEOPulse\Modules\LocalSeo\LocalSeoValidator;
 
 /**
@@ -400,7 +401,7 @@ class RankMathMigrator extends AbstractMigrator
         $now            = current_time('mysql');
 
         foreach ($rows as $row) {
-            $sources = maybe_unserialize($row['sources']);
+            $sources = SafeUnserialize::maybe($row['sources']);
             if (!is_array($sources)) {
                 continue;
             }
@@ -474,6 +475,10 @@ class RankMathMigrator extends AbstractMigrator
 
                 ++$imported_count;
             }
+        }
+
+        if ($imported_count > 0) {
+            \SEOPulse\Modules\Redirections\RedirectState::invalidate();
         }
 
         if ($imported_count === 0) {
@@ -896,7 +901,7 @@ class RankMathMigrator extends AbstractMigrator
         $rm_robots = $all_meta[self::RM_META_ROBOTS][0] ?? null;
         // get_post_meta() auto-unserializes, so we may receive the array directly
         if (!is_array($rm_robots)) {
-            $rm_robots = maybe_unserialize($rm_robots);
+            $rm_robots = SafeUnserialize::maybe($rm_robots);
         }
         $robots = $this->normalizeRobots((array) $rm_robots);
         if ($robots !== '') {
@@ -1170,7 +1175,7 @@ class RankMathMigrator extends AbstractMigrator
         // Robots — same normalisation as for posts, ensuring index/follow completeness
         $rm_robots = $all_meta[self::RM_META_ROBOTS][0] ?? null;
         if (!is_array($rm_robots)) {
-            $rm_robots = maybe_unserialize($rm_robots);
+            $rm_robots = SafeUnserialize::maybe($rm_robots);
         }
         $robots = $this->normalizeRobots((array) $rm_robots);
         if ($robots !== '') {

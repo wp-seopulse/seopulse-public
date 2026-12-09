@@ -143,7 +143,7 @@ class LogViewerPage implements ExecuteHooksAdmin
             'seopulse',
             __('Logs', 'seopulse'),
             AdminPageContent::menuLabel('logs', __('Logs', 'seopulse')),
-            'manage_options',
+            \SEOPulse\Core\Security\Capabilities::cap('settings'),
             $this->page_slug,
             [$this, 'render_settings_page'],
         );
@@ -160,7 +160,7 @@ class LogViewerPage implements ExecuteHooksAdmin
             return;
         }
 
-        if (!current_user_can('manage_options')) {
+        if (!\SEOPulse\Core\Security\Capabilities::can('settings')) {
             return;
         }
 
@@ -207,7 +207,7 @@ class LogViewerPage implements ExecuteHooksAdmin
      */
     public function render_settings_page(): void
     {
-        if (!current_user_can('manage_options')) {
+        if (!\SEOPulse\Core\Security\Capabilities::can('settings')) {
             return;
         }
 

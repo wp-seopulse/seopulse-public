@@ -23,6 +23,7 @@ if (!defined('ABSPATH')) {
 use SEOPulse\Core\Abstracts\RestController;
 use SEOPulse\Core\Cache\ObjectCache;
 use SEOPulse\Core\Constants\PostMeta;
+use SEOPulse\Core\Serialization\SafeUnserialize;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -270,7 +271,7 @@ class DashboardWidgetController extends RestController
         ];
 
         foreach ($posts as $post) {
-            $detailed = maybe_unserialize($post['detailed_scores'] ?? '');
+            $detailed = SafeUnserialize::maybe($post['detailed_scores'] ?? '');
             if (!is_array($detailed)) {
                 continue;
             }

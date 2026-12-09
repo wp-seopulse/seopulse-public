@@ -57,6 +57,20 @@ final class Plugin
     private array $modules = array();
 
     /**
+     * Legacy short names => ModuleManager keys.
+     *
+     * @var array<string,string>
+     */
+    private const MODULE_ALIASES = array(
+        'content_analyzer' => 'content_analysis',
+        'meta_seo'         => 'meta_seo',
+        'local_seo'        => 'local_seo',
+        'redirections'     => 'redirections',
+        'sitemap'          => 'sitemap',
+        'analytics'        => 'analytics',
+    );
+
+    /**
      * Initialization state
      *
      * @var bool
@@ -127,50 +141,25 @@ final class Plugin
     {
         $container = Kernel::getContainer();
 
-        // Map short names to Container classes
-        // with the associated Kernel module key for gating
-        $moduleMap = array(
-            'content_analyzer'     => array(
-                'class'      => \SEOPulse\Modules\Content\ContentAnalyzer::class,
-                'module_key' => 'content_analysis',
-            ),
-            'meta_analyzer'        => array(
-                'class'      => \SEOPulse\Modules\Content\MetaAnalyzer::class,
-                'module_key' => 'content_analysis',
-            ),
-            'readability_analyzer' => array(
-                'class'      => \SEOPulse\Modules\Content\ReadabilityAnalyzer::class,
-                'module_key' => 'content_analysis',
-            ),
-            'meta_seo'             => array(
-                'class'      => \SEOPulse\Modules\MetaSeo\MetaSeoModule::class,
-                'module_key' => 'meta_seo',
-            ),
-            'local_seo'            => array(
-                'class'      => \SEOPulse\Modules\LocalSeo\LocalSeoModule::class,
-                'module_key' => 'local_seo',
-            ),
-            'redirections'         => array(
-                'class'      => \SEOPulse\Modules\Redirections\RedirectionsModule::class,
-                'module_key' => 'redirections',
-            ),
-            'sitemap'              => array(
-                'class'      => \SEOPulse\Modules\Sitemap\SitemapModule::class,
-                'module_key' => 'sitemap',
-            ),
-            'analytics'            => array(
-                'class'      => \SEOPulse\Modules\Analytics\AnalyticsModule::class,
-                'module_key' => 'analytics',
-            ),
+        // Content sub-analyzers are plain services (not modules): they come from the Container.
+        $services = array(
+            'meta_analyzer'        => \SEOPulse\Modules\Content\MetaAnalyzer::class,
+            'readability_analyzer' => \SEOPulse\Modules\Content\ReadabilityAnalyzer::class,
         );
 
-        foreach ($moduleMap as $name => $config) {
-            // Do not load disabled modules
-            if (! ModuleManager::instance()->isModuleEnabled($config['module_key'])) {
-                continue;
+        if (ModuleManager::instance()->isModuleEnabled('content_analysis')) {
+            foreach ($services as $name => $class) {
+                $instance = $container->getAction($class);
+                if ($instance !== null) {
+                    $this->modules[ $name ] = $instance;
+                }
             }
+        }
 
-            $instance = $container->getAction($config['class']);
+        // ARC-07: modules have ONE registry, the ModuleManager. The instance it booted is the one
+        // returned here, never a second copy built by the Container. Short names kept for BC.
+        foreach (self::MODULE_ALIASES as $name => $key) {
+            $instance = ModuleManager::instance()->get($key);
             if ($instance !== null) {
                 $this->modules[ $name ] = $instance;
             }
@@ -193,7 +182,10 @@ final class Plugin
      */
     public function get_module(string $module_name): ?object
     {
-        return $this->modules[ $module_name ] ?? null;
+        $key = self::MODULE_ALIASES[ $module_name ] ?? $module_name;
+
+        // Booted modules first (single registry), then the services map.
+        return ModuleManager::instance()->get($key) ?? ($this->modules[ $module_name ] ?? null);
     }
 
     /**

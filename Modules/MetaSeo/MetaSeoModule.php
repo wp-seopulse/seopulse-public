@@ -20,6 +20,7 @@ if (!defined('ABSPATH')) {
 
 use SEOPulse\Core\Abstracts\Module;
 use SEOPulse\Core\Attributes\AsModule;
+use SEOPulse\Core\Compat\ConflictGuard;
 use SEOPulse\Core\Constants\Options;
 use SEOPulse\Core\Contracts\ModuleInterface;
 use SEOPulse\Services\ImageAltFiller;
@@ -70,8 +71,15 @@ class MetaSeoModule extends Module implements ModuleInterface
         add_filter('pre_get_document_title', [$this, 'override_title'], 10);
         add_filter('wp_robots', [$this, 'override_robots'], 10);
 
-        // Remove default tags
-        remove_action('wp_head', 'rel_canonical');
+        // Remove WordPress' own canonical only when SEOPulse prints one (COMP-01).
+        if (!ConflictGuard::defers('canonical')) {
+            remove_action('wp_head', 'rel_canonical');
+        }
+
+        // Admin notice explaining which tags SEOPulse leaves to another SEO plugin.
+        if (is_admin()) {
+            ConflictGuard::registerAdminHooks();
+        }
 
         // Head cleanup (generator, WLW, shortlink, emoji, RSS)
         add_action('init', [$this, 'apply_head_cleanup'], 99);
@@ -81,7 +89,14 @@ class MetaSeoModule extends Module implements ModuleInterface
 
         // Cache invalidation for the meta engine
         add_action('save_post', [$this, 'invalidate_engine_cache_post'], 20, 1);
+
+        // SEO-04: %category% in permalinks follows the primary category.
+        add_filter('post_link_category', [PrimaryCategory::class, 'filterPermalinkCategory'], 10, 3);
         add_action('updated_option', [$this, 'invalidate_engine_cache_option'], 10, 1);
+
+        // A changed or deleted image must not keep serving its old size / alt text in og:image tags.
+        add_action('edit_attachment', [$this, 'flush_head_image_cache']);
+        add_action('delete_attachment', [$this, 'flush_head_image_cache']);
 
         // Image ALT auto-fill on upload
         (new ImageAltFiller())->register_hooks();
@@ -273,6 +288,10 @@ class MetaSeoModule extends Module implements ModuleInterface
      */
     public function override_title(string $title): string
     {
+        if (ConflictGuard::defers('title')) {
+            return $title;
+        }
+
         $resolved = $this->renderer->getResolvedTitle();
 
         if ($resolved !== '') {
@@ -293,6 +312,10 @@ class MetaSeoModule extends Module implements ModuleInterface
      */
     public function override_robots(array $robots): array
     {
+        if (ConflictGuard::defers('robots')) {
+            return $robots;
+        }
+
         try {
             $robots_string = $this->renderer->getResolvedRobots();
 
@@ -408,7 +431,7 @@ class MetaSeoModule extends Module implements ModuleInterface
     public function invalidate_engine_cache_post(int $post_id): void
     {
         try {
-            $engine = new Engine\MetaEngine();
+            $engine = Engine\MetaEngine::shared();
             $engine->invalidatePost($post_id);
         } catch (\Throwable $e) {
             // Silently ignore — cache invalidation is non-critical
@@ -434,7 +457,7 @@ class MetaSeoModule extends Module implements ModuleInterface
         }
 
         try {
-            $engine = new Engine\MetaEngine();
+            $engine = Engine\MetaEngine::shared();
             $engine->flushCache();
         } catch (\Throwable $e) {
             // Silently ignore
@@ -498,7 +521,8 @@ class MetaSeoModule extends Module implements ModuleInterface
             return;
         }
 
-        $post_types = apply_filters('seopulse_meta_seo_post_types', ['post', 'page']);
+        // SEO-03: every public post type that has the editor, not only posts and pages.
+        $post_types = apply_filters('seopulse_meta_seo_post_types', self::meta_box_post_types());
 
         if (!in_array($post_type, $post_types, true)) {
             return;
@@ -512,6 +536,39 @@ class MetaSeoModule extends Module implements ModuleInterface
             'normal',
             'high',
         );
+    }
+
+    /**
+     * Post types that get the classic SEO box: public, with the editor, and not served by a dedicated box.
+     *
+     * @return list<string>
+     */
+    public static function meta_box_post_types(): array
+    {
+        $types = [];
+
+        foreach (get_post_types(['public' => true], 'names') as $type) {
+            // Attachments have no content editor; products have their own box (see register_product_meta_box()).
+            if ('attachment' === $type || ('product' === $type && function_exists('wc_get_product'))) {
+                continue;
+            }
+
+            if (post_type_supports($type, 'editor')) {
+                $types[] = (string) $type;
+            }
+        }
+
+        return $types;
+    }
+
+    /**
+     * Forgets the cached size and alternative text of Open Graph images.
+     *
+     * @return void
+     */
+    public function flush_head_image_cache(): void
+    {
+        \SEOPulse\Core\Cache\ObjectCache::flush_group('images');
     }
 
     /**
@@ -610,6 +667,11 @@ class MetaSeoModule extends Module implements ModuleInterface
             // Invalidate the analysis cache
             $cache = \SEOPulse\seopulse()->cache();
             $cache->delete_analysis($post_id);
+        }
+
+        // Primary category (SEO-04); the field is absent for posts without a choice to make.
+        if (isset($_POST['seopulse_primary_category'])) {
+            PrimaryCategory::save($post_id, absint(wp_unslash($_POST['seopulse_primary_category'])));
         }
 
         // Save focus keyword (separate post meta)

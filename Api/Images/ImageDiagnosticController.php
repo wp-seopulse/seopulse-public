@@ -21,6 +21,7 @@ if (!defined('ABSPATH')) {
 }
 
 use SEOPulse\Core\Abstracts\RestController;
+use SEOPulse\Core\Csv\CsvEscaper;
 use SEOPulse\Services\ImageAltFiller;
 use WP_Error;
 use WP_REST_Request;
@@ -53,6 +54,17 @@ class ImageDiagnosticController extends RestController
         $this->rest_base = 'image-diagnostic';
         $this->filler    = new ImageAltFiller();
     }
+
+    /** ADM-01: delegable with seopulse_manage_metaseo. */
+
+    protected function capabilityArea(): string
+
+    {
+
+        return 'metaseo';
+
+    }
+
 
     /**
      * Register REST API routes
@@ -495,7 +507,7 @@ class ImageDiagnosticController extends RestController
                 ',',
                 array_map(
                     function ($field) {
-                        $field = str_replace('"', '""', (string) $field);
+                        $field = str_replace('"', '""', CsvEscaper::cell($field));
 
                         return '"' . $field . '"';
                     },

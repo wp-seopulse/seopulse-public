@@ -1,11 +1,10 @@
 <?php
 
 /**
- * Cached module discovery.
+ * Scans module directories to find classes annotated with #[AsModule].
  *
- * On first run (or after cache clear), scans directories and writes
- * a compiled PHP file that returns the definitions array directly.
- * Subsequent loads skip the filesystem scan entirely.
+ * Each discovered class produces a ModuleDefinition that is registered
+ * with the ModuleManager. This eliminates the need for manual mapping.
  *
  * @package SEOPulse\Core\Module
  * @since 1.0.0
@@ -19,108 +18,80 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-final class CachedModuleDiscovery
+use SEOPulse\Core\Attributes\AsModule;
+
+final class ModuleDiscovery
 {
-    private string $cacheFile;
-    private ModuleDiscovery $discovery;
-
-    public function __construct(string $cacheDir)
-    {
-        $this->cacheFile = rtrim($cacheDir, '/\\') . '/module-definitions.php';
-        $this->discovery = new ModuleDiscovery();
-    }
-
     /**
-     * Returns module definitions, using cache if available.
+     * Scans one or more directories for module entry points.
      *
-     * @param array<string, string> $directories
+     * @param array<string, string> $directories Map of directory path => namespace prefix
+     *                                           e.g. ['/path/to/Modules' => 'SEOPulse\\Modules']
      * @return ModuleDefinition[]
      */
     public function discover(array $directories): array
     {
-        // In development mode, always re-scan
-        if (defined('WP_DEBUG') && WP_DEBUG) {
-            return $this->discovery->discover($directories);
-        }
+        $definitions = [];
 
-        // Try cached definitions
-        if (file_exists($this->cacheFile)) {
-            $cached = include $this->cacheFile;
-            if (is_array($cached)) {
-                return $this->hydrate($cached);
+        foreach ($directories as $path => $namespacePrefix) {
+            if (!is_dir($path)) {
+                continue;
+            }
+
+            $subdirs = array_diff(scandir($path), ['..', '.']);
+
+            foreach ($subdirs as $subdir) {
+                $subdirPath = $path . DIRECTORY_SEPARATOR . $subdir;
+                if (!is_dir($subdirPath)) {
+                    continue;
+                }
+
+                // Scan every top-level PHP class file in the module directory.
+                // Module entry points are identified by their #[AsModule] attribute,
+                // not by a filename suffix. This is important for valid entry points
+                // such as Modules/Content/ContentAnalyzer.php.
+                $files = glob($subdirPath . '/*.php');
+                if (empty($files)) {
+                    continue;
+                }
+
+                foreach ($files as $file) {
+                    $className  = $namespacePrefix . '\\' . $subdir . '\\' . basename($file, '.php');
+                    $definition = $this->resolveDefinition($className);
+                    if ($definition !== null) {
+                        $definitions[ $definition->key ] = $definition;
+                    }
+                }
             }
         }
 
-        // Discover and cache
-        $definitions = $this->discovery->discover($directories);
-        $this->writeCache($definitions);
-
         return $definitions;
     }
 
     /**
-     * Clears the cache (called on plugin activation/update).
+     * Resolves a class name to a ModuleDefinition via its #[AsModule] attribute.
      */
-    public function clear(): void
+    private function resolveDefinition(string $className): ?ModuleDefinition
     {
-        if (file_exists($this->cacheFile)) {
-            wp_delete_file($this->cacheFile);
-        }
-    }
-
-    /**
-     * @param ModuleDefinition[] $definitions
-     */
-    private function writeCache(array $definitions): void
-    {
-        $data = [];
-        foreach ($definitions as $key => $def) {
-            $data[ $key ] = [
-                'key'         => $def->key,
-                'label'       => $def->label,
-                'description' => $def->description,
-                'icon'        => $def->icon,
-                'className'   => $def->className,
-                'pro'         => $def->pro,
-                'default'     => $def->default,
-                'requires'    => $def->requires,
-                'namespace'   => $def->namespace,
-            ];
+        if (!class_exists($className)) {
+            return null;
         }
 
-        $dir = dirname($this->cacheFile);
-        if (!is_dir($dir)) {
-            wp_mkdir_p($dir);
+        $reflection = new \ReflectionClass($className);
+
+        if ($reflection->isAbstract() || $reflection->isInterface()) {
+            return null;
         }
 
-        // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export
-        $content = '<?php return ' . var_export($data, true) . ';';
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-        file_put_contents($this->cacheFile, $content, LOCK_EX);
-    }
+        $attributes = $reflection->getAttributes(AsModule::class);
 
-    /**
-     * Rebuilds ModuleDefinition objects from cached array.
-     *
-     * @return ModuleDefinition[]
-     */
-    private function hydrate(array $cached): array
-    {
-        $definitions = [];
-        foreach ($cached as $key => $data) {
-            $definitions[ $key ] = new ModuleDefinition(
-                key: $data['key'],
-                label: $data['label'],
-                description: $data['description'],
-                icon: $data['icon'],
-                className: $data['className'],
-                pro: $data['pro'],
-                default: $data['default'],
-                requires: $data['requires'],
-                namespace: $data['namespace'],
-            );
+        if (empty($attributes)) {
+            return null;
         }
 
-        return $definitions;
+        /** @var AsModule $attr */
+        $attr = $attributes[0]->newInstance();
+
+        return ModuleDefinition::fromAttribute($attr, $className);
     }
 }

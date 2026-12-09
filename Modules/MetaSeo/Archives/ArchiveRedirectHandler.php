@@ -78,6 +78,11 @@ final class ArchiveRedirectHandler implements ExecuteHooks
             return;
         }
 
+        // SEO-06: attachment pages have no content of their own.
+        if (is_attachment() && $this->redirectAttachment()) {
+            return;
+        }
+
         // Author archives
         if (is_author()) {
             $authorSettings = $this->settings->get('author');
@@ -109,6 +114,64 @@ final class ArchiveRedirectHandler implements ExecuteHooks
         }
     }
 
+    /**
+     * Sends an attachment page to its parent post, or to the file when it has no public parent.
+     *
+     * @return bool True when a redirect was sent (the request ends there).
+     */
+    private function redirectAttachment(): bool
+    {
+        if (!get_option(\SEOPulse\Core\Settings\Preferences::ATTACHMENT_REDIRECT_OPTION, false)) {
+            return false;
+        }
+
+        $attachment = get_queried_object();
+
+        if (!$attachment instanceof \WP_Post) {
+            return false;
+        }
+
+        $target = $this->attachmentTarget($attachment);
+
+        if ('' === $target) {
+            return false;
+        }
+
+        // The target is the site's own permalink or media URL (possibly on a CDN host that
+        // wp_safe_redirect() would refuse), never visitor input.
+        wp_redirect(esc_url_raw($target), 301, 'SEOPulse'); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
+        exit;
+    }
+
+    /**
+     * Where an attachment page redirects: the published parent post, else the file itself.
+     *
+     * @param \WP_Post $attachment The attachment.
+     * @return string URL, or '' to leave the page alone.
+     */
+    public function attachmentTarget(\WP_Post $attachment): string
+    {
+        $target = '';
+        $parent = (int) $attachment->post_parent;
+
+        if ($parent > 0 && 'publish' === get_post_status($parent)) {
+            $target = (string) get_permalink($parent);
+        }
+
+        if ('' === $target) {
+            $target = (string) wp_get_attachment_url($attachment->ID);
+        }
+
+        /**
+         * Filters where an attachment page redirects. Return '' to leave the page alone.
+         *
+         * @since 1.10.0
+         * @param string   $target     Parent permalink, or file URL.
+         * @param \WP_Post $attachment The attachment.
+         */
+        return (string) apply_filters('seopulse_attachment_redirect_url', $target, $attachment);
+    }
+
     // ------------------------------------------------------------------
     // Smart robots filtering
     // ------------------------------------------------------------------
@@ -121,6 +184,11 @@ final class ArchiveRedirectHandler implements ExecuteHooks
      */
     public function filterArchiveRobots(array $robots): array
     {
+        // COMP-01: another SEO plugin decides robots directives.
+        if (\SEOPulse\Core\Compat\ConflictGuard::defers('robots')) {
+            return $robots;
+        }
+
         // Author archives — smart noindex
         if (is_author()) {
             $robots = $this->applyAuthorRobots($robots);

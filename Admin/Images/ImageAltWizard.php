@@ -69,7 +69,7 @@ class ImageAltWizard implements ExecuteHooksAdmin
             'seopulse',
             __('Image SEO', 'seopulse'),
             AdminPageContent::menuLabel('meta_seo', __('Image SEO', 'seopulse')),
-            'manage_options',
+            \SEOPulse\Core\Security\Capabilities::cap('metaseo'),
             $this->page_slug,
             [$this, 'render_page'],
         );

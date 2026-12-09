@@ -1,0 +1,117 @@
+<?php
+
+/**
+ * Plugin-level preferences exposed in Tools > Preferences.
+ *
+ * - Data removal on uninstall (opt-in; the SEOPULSE_REMOVE_DATA constant wins).
+ * - How SEOPulse behaves when another SEO plugin is active (defer | force).
+ *
+ * Kept apart from the module settings so "Reset all settings" does not change
+ * a deliberate choice about uninstall behaviour.
+ *
+ * @package SEOPulse\Core\Settings
+ * @since 1.9.5
+ */
+
+declare(strict_types=1);
+
+namespace SEOPulse\Core\Settings;
+
+use SEOPulse\Core\Compat\ConflictGuard;
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+final class Preferences
+{
+    public const DELETE_DATA_OPTION = 'seopulse_delete_data_on_uninstall';
+
+    /** SEO-02: create a 301 when the address of published content changes (on by default). */
+    public const AUTO_REDIRECT_SLUG_OPTION = 'seopulse_auto_redirect_slug';
+
+    /** SEO-06: 301 from attachment pages to the parent post or the file (off until the owner enables it). */
+    public const ATTACHMENT_REDIRECT_OPTION = 'seopulse_redirect_attachment_pages';
+
+    /**
+     * Current preferences, with what the interface needs to explain them.
+     *
+     * @return array{
+     *     delete_data_on_uninstall: bool,
+     *     delete_data_locked: bool,
+     *     conflict_mode: string,
+     *     conflict_mode_overridden: bool,
+     *     detected_plugins: list<string>
+     * }
+     */
+    public static function get(): array
+    {
+        $locked = defined('SEOPULSE_REMOVE_DATA');
+        $stored = self::storedConflictMode();
+
+        return [
+            // What uninstall.php will actually do.
+            'delete_data_on_uninstall' => $locked ? (bool) SEOPULSE_REMOVE_DATA : (bool) get_option(self::DELETE_DATA_OPTION, false),
+            'delete_data_locked'       => $locked,
+            'auto_redirect_slug_change' => (bool) get_option(self::AUTO_REDIRECT_SLUG_OPTION, true),
+            'redirect_attachment_pages' => (bool) get_option(self::ATTACHMENT_REDIRECT_OPTION, false),
+            'conflict_mode'            => $stored,
+            // A filter changed the behaviour the stored value asks for.
+            'conflict_mode_overridden' => ConflictGuard::mode() !== $stored,
+            'detected_plugins'         => array_values(ConflictGuard::detected()),
+        ];
+    }
+
+    /**
+     * Saves the keys present in $changes; invalid values are ignored.
+     *
+     * @param array<string,mixed> $changes
+     * @return array<string,mixed> The preferences after saving.
+     */
+    public static function update(array $changes): array
+    {
+        if (array_key_exists('delete_data_on_uninstall', $changes) && !defined('SEOPULSE_REMOVE_DATA')) {
+            $enabled = filter_var($changes['delete_data_on_uninstall'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+            if (null !== $enabled) {
+                // Not autoloaded: only read when the plugin is deleted.
+                update_option(self::DELETE_DATA_OPTION, $enabled, false);
+            }
+        }
+
+        if (array_key_exists('auto_redirect_slug_change', $changes)) {
+            $enabled = filter_var($changes['auto_redirect_slug_change'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+            if (null !== $enabled) {
+                // Autoloaded: read whenever published content is saved.
+                update_option(self::AUTO_REDIRECT_SLUG_OPTION, $enabled, true);
+            }
+        }
+
+        if (array_key_exists('redirect_attachment_pages', $changes)) {
+            $enabled = filter_var($changes['redirect_attachment_pages'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+            if (null !== $enabled) {
+                // Autoloaded: read on every front request that lands on an attachment page.
+                update_option(self::ATTACHMENT_REDIRECT_OPTION, $enabled, true);
+            }
+        }
+
+        if (
+            array_key_exists('conflict_mode', $changes)
+            && in_array($changes['conflict_mode'], [ConflictGuard::MODE_DEFER, ConflictGuard::MODE_FORCE], true)
+        ) {
+            // Autoloaded: read on every front request while another SEO plugin is active.
+            update_option(ConflictGuard::MODE_OPTION, $changes['conflict_mode'], true);
+        }
+
+        return self::get();
+    }
+
+    private static function storedConflictMode(): string
+    {
+        return ConflictGuard::MODE_FORCE === get_option(ConflictGuard::MODE_OPTION, ConflictGuard::MODE_DEFER)
+            ? ConflictGuard::MODE_FORCE
+            : ConflictGuard::MODE_DEFER;
+    }
+}

@@ -543,7 +543,7 @@ final class DashboardSummary
      * dashboard quick wins and editorial recommendations share a
      * unified contract.
      *
-     * @return list<array{type: string, label: string, description: string, action_url: string, priority: string, category: string, estimated_impact: int, difficulty: string, icon: string, pro_only: bool}>
+     * @return list<array{key: string, type: string, label: string, description: string, action_url: string, priority: string, category: string, estimated_impact: int, difficulty: string, icon: string, pro_only: bool}>
      */
     private function build_quick_wins(
         bool $wizard_complete,
@@ -556,6 +556,7 @@ final class DashboardSummary
 
         if (!$wizard_complete) {
             $wins[] = [
+                'key'              => 'setup_incomplete',
                 'type'             => 'setup',
                 'label'            => __('Complete the setup wizard', 'seopulse'),
                 'description'      => __('Configure SEOPulse to unlock its full potential.', 'seopulse'),
@@ -571,6 +572,7 @@ final class DashboardSummary
 
         if (!$https_ok) {
             $wins[] = [
+                'key'              => 'no_https',
                 'type'             => 'technical',
                 'label'            => __('Switch your site to HTTPS', 'seopulse'),
                 'description'      => __('Search engines penalize non-secure sites.', 'seopulse'),
@@ -586,6 +588,7 @@ final class DashboardSummary
 
         if (!$sitemap_status['configured']) {
             $wins[] = [
+                'key'              => 'sitemap_not_configured',
                 'type'             => 'technical',
                 'label'            => __('Configure your XML sitemap', 'seopulse'),
                 'description'      => __('Help search engines discover all your pages.', 'seopulse'),
@@ -601,6 +604,7 @@ final class DashboardSummary
 
         if ($content_stats['missing_meta'] > 0) {
             $wins[] = [
+                'key'              => 'missing_meta_desc',
                 'type'             => 'content',
                 'label'            => sprintf(
                     /* translators: %d: number of posts missing meta descriptions */
@@ -625,6 +629,7 @@ final class DashboardSummary
 
         if ($content_stats['needs_improvement'] > 0) {
             $wins[] = [
+                'key'              => 'needs_improvement',
                 'type'             => 'content',
                 'label'            => sprintf(
                     /* translators: %d: number of posts with low SEO scores */
@@ -649,6 +654,7 @@ final class DashboardSummary
 
         if ($content_stats['analyzed_count'] === 0) {
             $wins[] = [
+                'key'              => 'first_analysis',
                 'type'             => 'content',
                 'label'            => __('Run your first SEO analysis', 'seopulse'),
                 'description'      => __('Edit a post and click "Analyze" to see optimization tips.', 'seopulse'),
@@ -665,6 +671,7 @@ final class DashboardSummary
         // Image SEO quick wins
         if ($content_stats['missing_alt'] > 0) {
             $wins[] = [
+                'key'              => 'image_seo_missing_alt',
                 'type'             => 'image_seo',
                 'label'            => sprintf(
                     /* translators: %d: number of posts with images missing alt text */
@@ -689,6 +696,7 @@ final class DashboardSummary
 
         if ($content_stats['missing_featured_image'] > 0) {
             $wins[] = [
+                'key'              => 'missing_featured_image',
                 'type'             => 'image_seo',
                 'label'            => sprintf(
                     /* translators: %d: number of posts missing a featured image */
@@ -714,6 +722,7 @@ final class DashboardSummary
         $recurring_404s = $tracking_status['recurring_count'] ?? 0;
         if ($recurring_404s > 0) {
             $wins[] = [
+                'key'              => 'recurring_404',
                 'type'             => 'technical',
                 'label'            => sprintf(
                     /* translators: %d: number of recurring 404 URLs */
@@ -736,7 +745,34 @@ final class DashboardSummary
             ];
         }
 
-        return array_slice($wins, 0, 5);
+        $wins = array_slice($wins, 0, 5);
+
+        /**
+         * Filters the dashboard quick wins, e.g. so an add-on can contribute its own.
+         *
+         * Same shape as the core entries (key, type, label, description, action_url, priority
+         * 'critical'|'high'|'medium'|'low', category, estimated_impact, difficulty, icon without the
+         * "dashicons-" prefix, pro_only). When an add-on adds entries the list is ordered by
+         * priority (core entries keep their relative order) and capped at 10.
+         *
+         * @since 1.10.0
+         * @param array<int, array<string, mixed>> $wins Quick wins (at most 5 core entries).
+         */
+        $filtered = apply_filters('seopulse_dashboard_quick_wins', $wins);
+
+        if (!is_array($filtered) || count($filtered) === count($wins)) {
+            return $wins;
+        }
+
+        $weights = ['critical' => 0, 'high' => 1, 'medium' => 2, 'low' => 3];
+        $indexed = [];
+        foreach (array_values(array_filter($filtered, 'is_array')) as $i => $win) {
+            $indexed[] = [$weights[(string) ($win['priority'] ?? '')] ?? 4, $i, $win];
+        }
+        // Stable: equal priorities keep their original order.
+        usort($indexed, static fn (array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+
+        return array_slice(array_column($indexed, 2), 0, 10);
     }
 
     /**

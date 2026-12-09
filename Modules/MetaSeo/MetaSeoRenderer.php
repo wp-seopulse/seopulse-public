@@ -14,8 +14,12 @@ declare(strict_types=1);
 
 namespace SEOPulse\Modules\MetaSeo;
 
+use SEOPulse\Core\Compat\ConflictGuard;
 use SEOPulse\Modules\MetaSeo\Engine\MetaEngine;
 use SEOPulse\Modules\MetaSeo\Engine\MetaOutput;
+use SEOPulse\Modules\MetaSeo\Head\HeadImage;
+use SEOPulse\Modules\MetaSeo\Head\HeadModel;
+use SEOPulse\Modules\MetaSeo\Head\VerificationTags;
 
 /**
  * MetaSeoRenderer class
@@ -33,33 +37,59 @@ class MetaSeoRenderer
     private ?MetaOutput $resolvedMeta = null;
 
     /**
+     * Cached head model for the current request.
+     *
+     * @var array<string,mixed>|null
+     */
+    private ?array $headModel = null;
+
+    /**
      * Renders all meta tags
      *
      * @return void
      */
     public function render_all_tags(): void
     {
-        $output = $this->getResolvedMeta();
+        // COMP-01: another SEO plugin owns these families, SEOPulse stays out of them.
+        $description = !ConflictGuard::defers('description');
+        $opengraph   = !ConflictGuard::defers('opengraph');
+        $twitter     = !ConflictGuard::defers('twitter');
+        $canonical   = !ConflictGuard::defers('canonical');
 
-        $this->render_basic_meta_tags($output);
-        $this->render_open_graph_tags($output);
-        $this->render_twitter_cards($output);
-        $this->render_canonical($output);
+        // The head model is only built when at least one model-driven family is printed.
+        $model = ($description || $opengraph || $twitter || $canonical) ? $this->getHeadModel() : null;
+
+        $this->render_basic_meta_tags($model, $description);
+
+        if ($model !== null && $opengraph) {
+            $this->render_open_graph_tags($model);
+            $this->render_article_tags($model);
+        }
+        if ($model !== null && $twitter) {
+            $this->render_twitter_cards($model);
+        }
+        if ($model !== null && $canonical) {
+            $this->render_canonical($model);
+        }
+
+        // Ownership codes are entered in SEOPulse on purpose: they print in every mode.
+        $this->render_verification_tags();
     }
 
     /**
      * Renders basic meta tags
      *
-     * @param MetaOutput $output Resolved meta
+     * @param array<string,mixed>|null $model       Head model (null when no model-driven family is printed)
+     * @param bool                     $description Whether the meta description is printed
      * @return void
      */
-    private function render_basic_meta_tags(MetaOutput $output): void
+    private function render_basic_meta_tags(?array $model, bool $description = true): void
     {
         $meta = $this->get_current_meta();
 
         // Meta description (engine-resolved)
-        if ($output->description !== '') {
-            echo '<meta name="description" content="' . esc_attr($output->description) . '">' . "\n";
+        if ($description && $model !== null && $model['description'] !== '') {
+            echo '<meta name="description" content="' . esc_attr($model['description']) . '">' . "\n";
         }
 
         // Meta author — read from global templates first, then legacy option
@@ -101,63 +131,107 @@ class MetaSeoRenderer
     /**
      * Renders Open Graph tags
      *
-     * @param MetaOutput $output Resolved meta
+     * @param array<string,mixed> $model Head model
      * @return void
      */
-    private function render_open_graph_tags(MetaOutput $output): void
+    private function render_open_graph_tags(array $model): void
     {
+        $og    = $model['og'];
+        $image = is_array($og['image'] ?? null) ? $og['image'] : [];
+
         $og_tags = [
-            'og:url'         => $output->canonical,
-            'og:site_name'   => get_bloginfo('name'),
-            'og:title'       => $output->ogTitle,
-            'og:description' => $output->ogDescription,
-            'og:image'       => $output->ogImage,
-            'og:type'        => $output->ogType,
+            'og:url'          => $og['url'] ?? '',
+            'og:site_name'    => $og['site_name'] ?? '',
+            'og:title'        => $og['title'] ?? '',
+            'og:description'  => $og['description'] ?? '',
+            'og:image'        => $image['url'] ?? '',
+            'og:image:width'  => $image['width'] ?? '',
+            'og:image:height' => $image['height'] ?? '',
+            'og:image:alt'    => $image['alt'] ?? '',
+            'og:type'         => $og['type'] ?? '',
+            'og:locale'       => $og['locale'] ?? '',
         ];
 
-        foreach ($og_tags as $property => $content) {
-            if ($content !== '') {
-                echo '<meta property="' . esc_attr($property) . '" content="' . esc_attr($content) . '">' . "\n";
-            }
+        $this->print_meta('property', $og_tags);
+    }
+
+    /**
+     * Renders the Open Graph article tags (posts only)
+     *
+     * @param array<string,mixed> $model Head model
+     * @return void
+     */
+    private function render_article_tags(array $model): void
+    {
+        if (!is_array($model['article'])) {
+            return;
         }
+
+        $this->print_meta('property', [
+            'article:published_time' => $model['article']['published_time'] ?? '',
+            'article:modified_time'  => $model['article']['modified_time'] ?? '',
+            'article:author'         => $model['article']['author'] ?? '',
+        ]);
     }
 
     /**
      * Renders Twitter Cards tags
      *
-     * @param MetaOutput $output Resolved meta
+     * @param array<string,mixed> $model Head model
      * @return void
      */
-    private function render_twitter_cards(MetaOutput $output): void
+    private function render_twitter_cards(array $model): void
     {
-        $meta = $this->get_current_meta();
+        $tw = $model['twitter'];
 
-        $twitter_tags = [
-            'twitter:card'        => $output->twitterCard,
-            'twitter:site'        => $meta['twitter_site'] ?? '',
-            'twitter:creator'     => $meta['twitter_creator'] ?? '',
-            'twitter:title'       => $output->twitterTitle,
-            'twitter:description' => $output->twitterDescription,
-            'twitter:image'       => $output->twitterImage,
-        ];
-
-        foreach ($twitter_tags as $name => $content) {
-            if ($content !== '') {
-                echo '<meta name="' . esc_attr($name) . '" content="' . esc_attr($content) . '">' . "\n";
-            }
-        }
+        $this->print_meta('name', [
+            'twitter:card'        => $tw['card'] ?? '',
+            'twitter:site'        => $tw['site'] ?? '',
+            'twitter:creator'     => $tw['creator'] ?? '',
+            'twitter:title'       => $tw['title'] ?? '',
+            'twitter:description' => $tw['description'] ?? '',
+            'twitter:image'       => $tw['image'] ?? '',
+        ]);
     }
 
     /**
      * Renders the canonical tag
      *
-     * @param MetaOutput $output Resolved meta
+     * @param array<string,mixed> $model Head model
      * @return void
      */
-    private function render_canonical(MetaOutput $output): void
+    private function render_canonical(array $model): void
     {
-        if ($output->canonical !== '') {
-            echo '<link rel="canonical" href="' . esc_url($output->canonical) . '">' . "\n";
+        if ($model['canonical'] !== '') {
+            echo '<link rel="canonical" href="' . esc_url($model['canonical']) . '">' . "\n";
+        }
+    }
+
+    /**
+     * Renders the site-ownership verification tags (Google, Bing, Yandex...)
+     *
+     * @return void
+     */
+    private function render_verification_tags(): void
+    {
+        $this->print_meta('name', array_column(VerificationTags::fromSettings(), 'content', 'name'));
+    }
+
+    /**
+     * Prints meta tags, skipping empty values.
+     *
+     * @param string               $attribute "name" or "property"
+     * @param array<string,mixed>  $tags      Key => content
+     * @return void
+     */
+    private function print_meta(string $attribute, array $tags): void
+    {
+        foreach ($tags as $key => $content) {
+            if ($content === null || $content === '') {
+                continue;
+            }
+
+            echo '<meta ' . esc_attr($attribute) . '="' . esc_attr((string) $key) . '" content="' . esc_attr((string) $content) . '">' . "\n";
         }
     }
 
@@ -184,6 +258,20 @@ class MetaSeoRenderer
     }
 
     /**
+     * Get the head model of the current page (built once per request, from the values already resolved).
+     *
+     * @return array<string,mixed>
+     */
+    private function getHeadModel(): array
+    {
+        if ($this->headModel === null) {
+            $this->headModel = (new HeadModel(null, new HeadImage(false)))->build($this->getResolvedMeta());
+        }
+
+        return $this->headModel;
+    }
+
+    /**
      * Get the resolved MetaOutput from the engine (cached per-request).
      *
      * @return MetaOutput
@@ -205,7 +293,7 @@ class MetaSeoRenderer
     private function getEngine(): MetaEngine
     {
         if ($this->engine === null) {
-            $this->engine = new MetaEngine();
+            $this->engine = MetaEngine::shared();
         }
 
         return $this->engine;

@@ -50,6 +50,17 @@ class ArchiveSettingsController extends RestController
         $this->manager   = new ArchiveSettingsManager();
     }
 
+    /** ADM-01: delegable with seopulse_manage_metaseo. */
+
+    protected function capabilityArea(): string
+
+    {
+
+        return 'metaseo';
+
+    }
+
+
     /**
      * Register REST routes.
      */
@@ -200,7 +211,7 @@ class ArchiveSettingsController extends RestController
 
             // Flush meta engine cache after settings change
             try {
-                $engine = new \SEOPulse\Modules\MetaSeo\Engine\MetaEngine();
+                $engine = \SEOPulse\Modules\MetaSeo\Engine\MetaEngine::shared();
                 $engine->flushCache();
             } catch (\Throwable $e) {
                 // Non-critical

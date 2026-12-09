@@ -50,6 +50,17 @@ class Monitor404Controller extends RestController
     // Route registration
     // =========================================================================
 
+    /** ADM-01: delegable with seopulse_manage_redirects. */
+
+    protected function capabilityArea(): string
+
+    {
+
+        return 'redirects';
+
+    }
+
+
     public function register_routes(): void
     {
         $ns = $this->namespace;
@@ -627,6 +638,7 @@ class Monitor404Controller extends RestController
             'ignore_static'                 => 'bool',
             'ip_mode'                       => 'string',
             'retention_days'                => 'int',
+            'max_entries'                   => 'int',
             'global_redirect_enabled'       => 'bool',
             'global_redirect_url'           => 'url',
             'global_redirect_url_logged_in' => 'url',

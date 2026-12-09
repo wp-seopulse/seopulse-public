@@ -91,10 +91,9 @@ class AnalyticsModule implements ExecuteHooksFrontend, ModuleInterface
         add_action('wp_enqueue_scripts', [$this, 'enqueueConsentAssets'], 5);
         add_action('wp_footer', [$this->consentBanner, 'render'], 5);
 
-        if (!empty($settings['gcm_v2_enabled'])) {
-            // Must precede any gtag calls / GTM loading.
-            add_action('wp_enqueue_scripts', [$this, 'injectGoogleConsentModeDefaults'], 1);
-        }
+        // Consent active: the denied defaults are mandatory, whatever gcm_v2_enabled says.
+        // Must precede any gtag calls / GTM loading.
+        add_action('wp_enqueue_scripts', [$this, 'injectGoogleConsentModeDefaults'], 1);
     }
 
     /**
@@ -110,63 +109,6 @@ class AnalyticsModule implements ExecuteHooksFrontend, ModuleInterface
         add_action('wp_enqueue_scripts', [$this->tracking, 'inject_analytics'], 20);
         add_action('wp_enqueue_scripts', [$this->tracking, 'inject_matomo'], 21);
         add_action('wp_enqueue_scripts', [$this->tracking, 'inject_clarity'], 22);
-    }
-
-    /**
-     * Intercept and conditionally block tracking scripts.
-     *
-     * If the user has not given consent for the 'statistics' category,
-     * the GTM/GA4 hooks from AnalyticsTracking are removed.
-     * Scripts will be loaded dynamically via JS after consent.
-     *
-     * @return void
-     */
-    public function interceptTrackingScripts(): void
-    {
-        $settings = $this->consentManager->getSettings();
-
-        if (empty($settings['enabled'])) {
-            return;
-        }
-
-        // Check if user has consent via cookie (server-side check)
-        $consent = $this->consentManager->getConsentFromCookie();
-
-        // If no consent given yet, or statistics not accepted → block scripts
-        if ($consent === null || empty($consent['statistics'])) {
-            $this->removeTrackingHooks();
-        }
-
-        // If marketing not accepted → block marketing-related scripts
-        if ($consent === null || empty($consent['marketing'])) {
-            $this->removeMarketingHooks();
-        }
-    }
-
-    /**
-     * Remove tracking hooks from AnalyticsTracking
-     *
-     * @return void
-     */
-    private function removeTrackingHooks(): void
-    {
-        remove_action('wp_enqueue_scripts', [$this->tracking, 'inject_gtm_head'], 5);
-        remove_action('wp_footer', [$this->tracking, 'inject_gtm_noscript'], 10);
-        remove_action('wp_enqueue_scripts', [$this->tracking, 'inject_analytics'], 20);
-        remove_action('wp_enqueue_scripts', [$this->tracking, 'inject_matomo'], 21);
-        remove_action('wp_enqueue_scripts', [$this->tracking, 'inject_clarity'], 22);
-    }
-
-    /**
-     * Remove marketing-related hooks (placeholder for future extension)
-     *
-     * @return void
-     */
-    private function removeMarketingHooks(): void
-    {
-        // Currently, SEOPulse does not have dedicated marketing scripts.
-        // This method is ready for future pixel/remarketing integrations.
-        do_action('seopulse_analytics_remove_marketing_hooks');
     }
 
     /**
@@ -193,7 +135,7 @@ class AnalyticsModule implements ExecuteHooksFrontend, ModuleInterface
         $settings = $this->consentManager->getSettings();
 
         // Guarantee that Consent Mode defaults are loaded before seopulse-consent.js
-        $deps = !empty($settings['gcm_v2_enabled']) ? ['seopulse-gcm-defaults'] : [];
+        $deps = ['seopulse-gcm-defaults'];
 
         wp_enqueue_script(
             'seopulse-consent',
@@ -212,7 +154,8 @@ class AnalyticsModule implements ExecuteHooksFrontend, ModuleInterface
                     'cookieExpiry'  => (int) ($settings['cookie_expiry'] ?? 365),
                     'position'      => $settings['position'] ?? 'bottom',
                     'theme'         => $settings['theme'] ?? 'light',
-                    'gcmV2'         => !empty($settings['gcm_v2_enabled']),
+                    'gcmV2'         => true,
+                    'logUrl'        => !empty($settings['log_consents']) ? esc_url_raw(rest_url('seopulse/v1/analytics/consent')) : '',
                 ],
                 'scripts'  => $this->getScriptsForJs($settings),
                 'i18n'     => [

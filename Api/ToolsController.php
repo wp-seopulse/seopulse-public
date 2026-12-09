@@ -19,6 +19,8 @@ use SEOPulse\Admin\Columns\ColumnHandler;
 use SEOPulse\Core\Abstracts\RestController;
 use SEOPulse\Core\Constants\Options;
 use SEOPulse\Core\Constants\PostMeta;
+use SEOPulse\Core\Security\Capabilities;
+use SEOPulse\Core\Settings\Preferences;
 use SEOPulse\Core\Traits\ExportableConfigTrait;
 use WP_Error;
 use WP_REST_Request;
@@ -32,6 +34,7 @@ use WP_REST_Server;
  *  GET  /seopulse/v1/tools/export — exports all configuration
  *  POST /seopulse/v1/tools/import — imports a JSON configuration
  *  POST /seopulse/v1/tools/reset  — resets all configuration
+ *  GET|POST /seopulse/v1/tools/preferences — uninstall data removal, conflict mode
  *
  * SEO migration endpoints are handled by MigrationController.
  */
@@ -87,6 +90,68 @@ class ToolsController extends RestController
             ],
         );
 
+        // Plugin preferences (uninstall data removal, behaviour next to other SEO plugins)
+        register_rest_route(
+            $this->namespace,
+            '/' . $this->rest_base . '/preferences',
+            [
+                [
+                    'methods'             => WP_REST_Server::READABLE,
+                    'callback'            => [$this, 'get_preferences'],
+                    'permission_callback' => [$this, 'check_admin_permissions'],
+                ],
+                [
+                    'methods'             => WP_REST_Server::CREATABLE,
+                    'callback'            => [$this, 'save_preferences'],
+                    'permission_callback' => [$this, 'check_admin_permissions'],
+                    'args'                => [
+                        'delete_data_on_uninstall' => [
+                            'type'     => 'boolean',
+                            'required' => false,
+                        ],
+                        'auto_redirect_slug_change' => [
+                            'type'     => 'boolean',
+                            'required' => false,
+                        ],
+                        'redirect_attachment_pages' => [
+                            'type'     => 'boolean',
+                            'required' => false,
+                        ],
+                        'conflict_mode'            => [
+                            'type'     => 'string',
+                            'enum'     => ['defer', 'force'],
+                            'required' => false,
+                        ],
+                    ],
+                ],
+            ],
+        );
+
+        // Role manager (ADM-01). Strictly manage_options: it must not be delegable, or a delegated
+        // role could grant itself every other area.
+        register_rest_route(
+            $this->namespace,
+            '/' . $this->rest_base . '/roles',
+            [
+                [
+                    'methods'             => WP_REST_Server::READABLE,
+                    'callback'            => [$this, 'get_roles'],
+                    'permission_callback' => [$this, 'check_role_manager_permissions'],
+                ],
+                [
+                    'methods'             => WP_REST_Server::CREATABLE,
+                    'callback'            => [$this, 'save_roles'],
+                    'permission_callback' => [$this, 'check_role_manager_permissions'],
+                    'args'                => [
+                        'grants' => [
+                            'type'     => 'object',
+                            'required' => true,
+                        ],
+                    ],
+                ],
+            ],
+        );
+
         // Admin columns settings
         register_rest_route(
             $this->namespace,
@@ -104,6 +169,80 @@ class ToolsController extends RestController
                 ],
             ],
         );
+    }
+
+    // ──────────────────────────────────────────────
+    // PREFERENCES
+    // ──────────────────────────────────────────────
+
+    /**
+     * Returns the plugin preferences.
+     *
+     * @param WP_REST_Request $request Request
+     * @return WP_REST_Response
+     */
+    public function get_preferences(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->success(Preferences::get());
+    }
+
+    /**
+     * The role manager is never delegable (manage_options only).
+     *
+     * @param WP_REST_Request $request Request
+     * @return bool|WP_Error
+     */
+    public function check_role_manager_permissions(WP_REST_Request $request)
+    {
+        if (!current_user_can('manage_options')) {
+            return new \WP_Error('rest_forbidden', __('Only administrators can change who manages SEOPulse.', 'seopulse'), ['status' => 403]);
+        }
+
+        return true;
+    }
+
+    /**
+     * GET /tools/roles: which roles can manage which SEOPulse areas.
+     *
+     * @param WP_REST_Request $request Request
+     * @return WP_REST_Response
+     */
+    public function get_roles(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->success(Capabilities::matrix());
+    }
+
+    /**
+     * POST /tools/roles: applies a role × area matrix.
+     *
+     * @param WP_REST_Request $request Request
+     * @return WP_REST_Response
+     */
+    public function save_roles(WP_REST_Request $request): WP_REST_Response
+    {
+        $grants = $request->get_param('grants');
+
+        Capabilities::update(is_array($grants) ? $grants : []);
+
+        return $this->success(Capabilities::matrix());
+    }
+
+    /**
+     * Saves the plugin preferences.
+     *
+     * @param WP_REST_Request $request Request
+     * @return WP_REST_Response
+     */
+    public function save_preferences(WP_REST_Request $request): WP_REST_Response
+    {
+        $changes = [];
+        foreach (['delete_data_on_uninstall', 'auto_redirect_slug_change', 'redirect_attachment_pages', 'conflict_mode'] as $key) {
+            if ($request->has_param($key)) {
+                $changes[ $key ] = $request->get_param($key);
+            }
+        }
+
+        return $this->success(Preferences::update($changes));
     }
 
     // ──────────────────────────────────────────────

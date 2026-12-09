@@ -65,6 +65,12 @@ class Logger
      */
     private ?string $logFile = null;
 
+    /** Whether the legacy log file migration was already attempted in this request. */
+    private bool $legacyChecked = false;
+
+    /** Whether directory protections were already verified in this request. */
+    private bool $dirProtected = false;
+
     /**
      * Minimum level to write (allows filtering noisy levels)
      *
@@ -421,10 +427,57 @@ class Logger
     public function getLogFile(): string
     {
         if ($this->logFile === null) {
-            $this->logFile = $this->getLogDir() . '/seopulse.log';
+            $this->logFile = $this->getLogDir() . '/' . $this->getLogFileName();
+            // Readers (viewer, download) must also see pre-upgrade logs under the new name.
+            $this->migrateLegacyLogFile($this->getLogDir());
         }
 
         return $this->logFile;
+    }
+
+    /**
+     * Unpredictable log file name.
+     *
+     * The previous fixed name (seopulse.log) could be fetched over HTTP on servers that ignore
+     * .htaccess (nginx, some Apache setups). The name is now derived from the site's secret
+     * salts, so it is stable for this site but cannot be guessed by a third party.
+     */
+    private function getLogFileName(): string
+    {
+        if (!function_exists('wp_salt')) {
+            return 'seopulse.log';
+        }
+
+        $token = substr(hash_hmac('sha256', 'seopulse-log-file', wp_salt('auth')), 0, 24);
+
+        return 'seopulse-' . $token . '.log';
+    }
+
+    /**
+     * One-shot move of the legacy predictable log (and its rotations) to the new name,
+     * so old content is no longer reachable at the guessable URL.
+     */
+    private function migrateLegacyLogFile(string $dir): void
+    {
+        $legacy = $dir . '/seopulse.log';
+        $target = $this->getLogFile();
+
+        if ($legacy === $target || $this->legacyChecked) {
+            return;
+        }
+
+        $this->legacyChecked = true;
+
+        // Legacy file name is its own rotation base: seopulse.log, seopulse.log.1, ...
+        foreach (array_merge([''], array_map(static fn (int $i): string => '.' . $i, range(1, 20))) as $suffix) {
+            $old = $legacy . $suffix;
+            $new = $target . $suffix;
+
+            if (is_file($old) && !file_exists($new)) {
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename, WordPress.PHP.NoSilencedErrors.Discouraged -- Low-level log migration; WP_Filesystem not available here.
+                @rename($old, $new);
+            }
+        }
     }
 
     // ──────────────────────────────────────────────
@@ -498,26 +551,32 @@ class Logger
      */
     private function ensureDirectory(string $dir): bool
     {
-        if (is_dir($dir)) {
-            return true;
-        }
-
-        if (!wp_mkdir_p($dir)) {
+        if (!is_dir($dir) && !wp_mkdir_p($dir)) {
             return false;
         }
 
-        // Protect the directory from direct HTTP access
-        $htaccess = $dir . '/.htaccess';
-        if (!file_exists($htaccess)) {
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-            file_put_contents($htaccess, "Deny from all\n");
+        // Verified on every directory (not only on creation) so that a directory created by an
+        // older release, or whose protection files were deleted, gets repaired.
+        if (!$this->dirProtected) {
+            $htaccess = $dir . '/.htaccess';
+            if (!file_exists($htaccess)) {
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+                file_put_contents(
+                    $htaccess,
+                    "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n\tOrder allow,deny\n\tDeny from all\n</IfModule>\n",
+                );
+            }
+
+            $index = $dir . '/index.php';
+            if (!file_exists($index)) {
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+                file_put_contents($index, "<?php\n// Silence is golden.\n");
+            }
+
+            $this->dirProtected = true;
         }
 
-        $index = $dir . '/index.php';
-        if (!file_exists($index)) {
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-            file_put_contents($index, "<?php\n// Silence is golden.\n");
-        }
+        $this->migrateLegacyLogFile($dir);
 
         return true;
     }

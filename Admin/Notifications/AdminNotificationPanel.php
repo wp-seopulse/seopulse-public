@@ -88,6 +88,16 @@ final class AdminNotificationPanel
             return;
         }
 
+        // Never store the dismissal of a critical alert.
+        foreach (self::collect() as $notification) {
+            if (sanitize_key((string) $notification['id']) === $id) {
+                if (self::is_undismissable((string) ($notification['severity'] ?? ''))) {
+                    return;
+                }
+                break;
+            }
+        }
+
         $dismissed = self::get_dismissed();
 
         if (in_array($id, $dismissed, true)) {
@@ -152,6 +162,12 @@ final class AdminNotificationPanel
         // 4. Informational — disabled modules
         $notifications = array_merge($notifications, self::check_modules());
 
+        // 5. Every other dashboard Quick Win (core and add-ons) of priority critical, high or medium
+        $notifications = array_merge($notifications, self::check_quick_wins($notifications));
+
+        // 6. Technical checks of the dashboard in error (fail) or to improve (warn)
+        $notifications = array_merge($notifications, self::check_health_checks($notifications));
+
         /**
          * Filter to add/modify panel notifications.
          *
@@ -160,7 +176,8 @@ final class AdminNotificationPanel
          */
         $notifications = apply_filters('seopulse_panel_notifications', $notifications);
 
-        // Filter out notifications dismissed by the current user
+        // Filter out notifications dismissed by the current user. Critical alerts (blockers) can never
+        // be dismissed: they stay until the underlying problem is fixed.
         $dismissed = self::get_dismissed();
 
         if (!empty($dismissed)) {
@@ -168,7 +185,8 @@ final class AdminNotificationPanel
                 array_filter(
                     $notifications,
                     static function (array $notification) use ($dismissed): bool {
-                        return !in_array($notification['id'], $dismissed, true);
+                        return self::is_undismissable((string) ($notification['severity'] ?? ''))
+                            || !in_array($notification['id'], $dismissed, true);
                     },
                 ),
             );
@@ -186,6 +204,14 @@ final class AdminNotificationPanel
     }
 
     /**
+     * Critical alerts (severity "critical" or "blocker") cannot be dismissed.
+     */
+    private static function is_undismissable(string $severity): bool
+    {
+        return $severity === self::SEVERITY_CRITICAL || $severity === self::SEVERITY_BLOCKER;
+    }
+
+    /**
      * Returns the count of notifications.
      *
      * @return int
@@ -193,6 +219,137 @@ final class AdminNotificationPanel
     public static function count(): int
     {
         return count(self::collect());
+    }
+
+    /**
+     * Notification ids that already cover a core Quick Win (by its `key`): such a Quick Win is not
+     * repeated as a second notification.
+     */
+    private const QUICK_WIN_COVERED_BY = [
+        'setup_incomplete'       => ['setup_incomplete'],
+        'no_https'               => ['no_https'],
+        'sitemap_not_configured' => ['sitemap_disabled', 'sitemap_not_configured'],
+        'missing_meta_desc'      => ['missing_meta_desc'],
+        'needs_improvement'      => ['needs_improvement'],
+        'image_seo_missing_alt'  => ['image_seo_missing_alt', 'image_seo_bulk_alt'],
+    ];
+
+    /**
+     * The dashboard summary (cached by the service), or [] when it cannot be built.
+     *
+     * @return array<string, mixed>
+     */
+    private static function dashboard_summary(): array
+    {
+        try {
+            return (new \SEOPulse\Services\DashboardSummary())->get();
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * Notification ids that already cover a technical check (by its `key`).
+     */
+    private const HEALTH_CHECK_COVERED_BY = [
+        'https'              => ['no_https'],
+        'sitemap'            => ['sitemap_disabled', 'sitemap_not_configured'],
+        'archive_indexation' => ['indexation_archives'],
+    ];
+
+    /**
+     * Turns the failing technical checks of the dashboard into notifications: "fail" is critical,
+     * "warn" is a warning. A check that an existing notification already reports is not repeated.
+     *
+     * @param array<int, array<string, mixed>> $existing Notifications already collected.
+     * @return array<int, array<string, mixed>>
+     */
+    private static function check_health_checks(array $existing): array
+    {
+        $summary  = self::dashboard_summary();
+        $taken    = array_column($existing, 'id');
+        $statuses = ['fail' => self::SEVERITY_CRITICAL, 'warn' => self::SEVERITY_WARNING];
+        $out      = [];
+
+        foreach ((array) ($summary['health_checks'] ?? []) as $check) {
+            if (!is_array($check) || !isset($statuses[(string) ($check['status'] ?? '')])) {
+                continue;
+            }
+
+            $key = sanitize_key((string) ($check['key'] ?? ''));
+            if ($key === '' || array_intersect(self::HEALTH_CHECK_COVERED_BY[$key] ?? [], $taken) !== []) {
+                continue;
+            }
+
+            $notification = [
+                'id'       => 'health_' . $key,
+                'type'     => self::TYPE_INDEXATION,
+                'severity' => $statuses[(string) $check['status']],
+                'title'    => (string) ($check['label'] ?? ''),
+                'message'  => (string) ($check['detail'] ?? ''),
+                'icon'     => (string) ($check['icon'] ?? 'dashicons-admin-tools'),
+            ];
+            if (!empty($check['action_url'])) {
+                $notification['action_url']   = (string) $check['action_url'];
+                $notification['action_label'] = __('View', 'seopulse');
+            }
+            $out[] = $notification;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Turns the dashboard Quick Wins that have no notification yet into notifications.
+     *
+     * Priority → severity: critical → critical, high → warning, medium → quick_win. Quick Wins of
+     * priority "low" stay on the dashboard only. Add-on entries (filter
+     * `seopulse_dashboard_quick_wins`) are included, as is everything the dashboard shows.
+     *
+     * @param array<int, array<string, mixed>> $existing Notifications already collected.
+     * @return array<int, array<string, mixed>>
+     */
+    private static function check_quick_wins(array $existing): array
+    {
+        $summary = self::dashboard_summary();
+
+        $severities = [
+            'critical' => self::SEVERITY_CRITICAL,
+            'high'     => self::SEVERITY_WARNING,
+            'medium'   => self::SEVERITY_QUICK_WIN,
+        ];
+        $taken = array_column($existing, 'id');
+        $out   = [];
+
+        foreach ((array) ($summary['top_quick_wins'] ?? []) as $win) {
+            if (!is_array($win) || !isset($severities[(string) ($win['priority'] ?? '')])) {
+                continue;
+            }
+
+            $key = sanitize_key((string) ($win['key'] ?? ''));
+            if ($key === '') {
+                $key = substr(md5((string) ($win['label'] ?? '')), 0, 12);
+            }
+            if (array_intersect(self::QUICK_WIN_COVERED_BY[$key] ?? [], $taken) !== []) {
+                continue;
+            }
+
+            $notification = [
+                'id'       => 'quick_win_' . $key,
+                'type'     => self::TYPE_CONTENT,
+                'severity' => $severities[(string) $win['priority']],
+                'title'    => (string) ($win['label'] ?? ''),
+                'message'  => (string) ($win['description'] ?? ''),
+                'icon'     => 'dashicons-' . preg_replace('/^dashicons-/', '', (string) ($win['icon'] ?? 'lightbulb')),
+            ];
+            if (!empty($win['action_url'])) {
+                $notification['action_url']   = (string) $win['action_url'];
+                $notification['action_label'] = __('View', 'seopulse');
+            }
+            $out[] = $notification;
+        }
+
+        return $out;
     }
 
     /**

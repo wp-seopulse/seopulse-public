@@ -37,12 +37,18 @@ use WP_Post;
 )]
 class SitemapModule extends Module implements ModuleInterface
 {
+    /** Markers delimit the portion of robots.txt managed by SEOPulse. */
+    private const ROBOTS_BEGIN_MARKER = '# BEGIN SEOPULSE MANAGED ROBOTS';
+    private const ROBOTS_END_MARKER   = '# END SEOPULSE MANAGED ROBOTS';
+
     /**
      * Sitemap generator
      *
      * @var SitemapGenerator
      */
     private SitemapGenerator $generator;
+
+    private SitemapIndexability $indexability;
 
     /**
      * Settings handler
@@ -82,17 +88,19 @@ class SitemapModule extends Module implements ModuleInterface
 
         // Load dependencies
         require_once __DIR__ . '/SitemapMedia.php';
+        require_once __DIR__ . '/SitemapIndexability.php';
         require_once __DIR__ . '/SitemapGenerator.php';
         require_once __DIR__ . '/SitemapSettings.php';
         require_once __DIR__ . '/SitemapNews.php';
         require_once __DIR__ . '/SitemapBulkActions.php';
         require_once __DIR__ . '/HtmlSitemap.php';
 
-        $this->generator    = new SitemapGenerator();
+        $this->indexability = new SitemapIndexability();
+        $this->generator    = new SitemapGenerator($this->indexability);
         $this->settings     = new SitemapSettings();
-        $this->news         = new SitemapNews();
+        $this->news         = new SitemapNews($this->indexability);
         $this->bulk_actions = new SitemapBulkActions();
-        $this->html_sitemap = new HtmlSitemap();
+        $this->html_sitemap = new HtmlSitemap($this->indexability);
 
         // Disable WordPress core sitemaps
         $options = get_option('seopulse_sitemap_settings', []);
@@ -118,8 +126,22 @@ class SitemapModule extends Module implements ModuleInterface
         add_filter('wp_sitemaps_posts_query_args', [$this, 'exclude_woocommerce_pages'], 10, 2);
 
         // Cache management
-        add_action('save_post', [$this->generator, 'clear_cache']);
-        add_action('deleted_post', [$this->generator, 'clear_cache']);
+        add_action('save_post', [$this, 'clear_sitemap_caches'], 10, 0);
+        add_action('deleted_post', [$this, 'clear_sitemap_caches'], 10, 0);
+        add_action('created_term', [$this, 'clear_sitemap_caches'], 10, 0);
+        add_action('edited_term', [$this, 'clear_sitemap_caches'], 10, 0);
+        add_action('delete_term', [$this, 'clear_sitemap_caches'], 10, 0);
+        add_action('set_object_terms', [$this, 'clear_sitemap_caches'], 10, 0);
+        add_action('deleted_term_relationships', [$this, 'clear_sitemap_caches'], 10, 0);
+        add_action('added_post_meta', [$this, 'maybe_clear_cache_on_post_meta'], 10, 3);
+        add_action('updated_post_meta', [$this, 'maybe_clear_cache_on_post_meta'], 10, 3);
+        add_action('deleted_post_meta', [$this, 'maybe_clear_cache_on_post_meta'], 10, 3);
+        add_action('added_term_meta', [$this, 'maybe_clear_cache_on_term_meta'], 10, 3);
+        add_action('updated_term_meta', [$this, 'maybe_clear_cache_on_term_meta'], 10, 3);
+        add_action('deleted_term_meta', [$this, 'maybe_clear_cache_on_term_meta'], 10, 3);
+        add_action('updated_option', [$this, 'maybe_clear_cache_on_option'], 10, 1);
+        add_action('added_option', [$this, 'maybe_clear_cache_on_option'], 10, 1);
+        add_action('deleted_option', [$this, 'maybe_clear_cache_on_option'], 10, 1);
         add_action('update_option_seopulse_sitemap_settings', [$this, 'handle_settings_update'], 10, 3);
 
         // Regenerate physical robots.txt when archive settings change
@@ -147,7 +169,6 @@ class SitemapModule extends Module implements ModuleInterface
             // Admin actions
             add_action('admin_post_seopulse_clear_sitemap_cache', [$this, 'manual_clear_cache']);
             add_action('admin_post_seopulse_regenerate_sitemap', [$this, 'regenerate_sitemap']);
-            add_action('admin_post_seopulse_ping_search_engines', [$this, 'ping_search_engines']);
         }
 
     }
@@ -273,6 +294,66 @@ class SitemapModule extends Module implements ModuleInterface
         ];
     }
 
+    /** Clear XML, News and HTML sitemap caches plus request-local decisions. */
+    public function clear_sitemap_caches(): void
+    {
+        $this->indexability->clear();
+        $this->generator->clear_cache();
+        $this->html_sitemap->invalidate();
+    }
+
+    /** Invalidate sitemap output when post-level SEO directives change. */
+    public function maybe_clear_cache_on_post_meta($meta_id, $object_id, $meta_key): void
+    {
+        $keys = [
+            '_seopulse_meta_seo',
+            '_seopulse_exclude_sitemap',
+            '_seopulse_sitemap_priority',
+            '_seopulse_sitemap_changefreq',
+            '_thumbnail_id',
+            '_product_image_gallery',
+            '_wp_attached_file',
+            '_wp_attachment_metadata',
+            '_wp_attachment_image_alt',
+        ];
+
+        if (in_array((string) $meta_key, $keys, true)) {
+            $this->clear_sitemap_caches();
+        }
+    }
+
+    /** Invalidate sitemap output when taxonomy SEO directives change. */
+    public function maybe_clear_cache_on_term_meta($meta_id, $object_id, $meta_key): void
+    {
+        if ((string) $meta_key === '_seopulse_term_meta_seo') {
+            $this->clear_sitemap_caches();
+        }
+    }
+
+    /** Invalidate sitemap output when global SEO or visibility settings change. */
+    public function maybe_clear_cache_on_option($option_name): void
+    {
+        $option_name = (string) $option_name;
+        $relevant_options = [
+            'seopulse_meta_seo_global',
+            'seopulse_taxonomy_settings',
+            'seopulse_archive_settings',
+            'seopulse_sitemap_settings',
+            'woocommerce_shop_page_id',
+            'woocommerce_cart_page_id',
+            'woocommerce_checkout_page_id',
+            'woocommerce_myaccount_page_id',
+            'woocommerce_terms_page_id',
+        ];
+
+        if (
+            in_array($option_name, $relevant_options, true)
+            || str_starts_with($option_name, 'seopulse_meta_templates')
+        ) {
+            $this->clear_sitemap_caches();
+        }
+    }
+
     /**
      * Handles settings update
      *
@@ -283,8 +364,8 @@ class SitemapModule extends Module implements ModuleInterface
      */
     public function handle_settings_update($old_value, $value, string $option): void
     {
-        // Clear cache
-        $this->generator->clear_cache();
+        // Clear all sitemap representations after settings changes.
+        $this->clear_sitemap_caches();
 
         // Check if disable_wp_core_sitemaps changed
         $old_disable = isset($old_value['disable_wp_core_sitemaps']) ? $old_value['disable_wp_core_sitemaps'] : 0;
@@ -308,59 +389,141 @@ class SitemapModule extends Module implements ModuleInterface
      */
     private function handle_physical_robots_update(array $old_value, array $value): void
     {
-        $old_physical = isset($old_value['create_physical_robots']) ? $old_value['create_physical_robots'] : 0;
-        $new_physical = isset($value['create_physical_robots']) ? $value['create_physical_robots'] : 0;
-
-        if ($old_physical === $new_physical && !$new_physical) {
+        if (!SitemapGenerator::physical_robots_allowed()) {
             return;
         }
 
-        $file = ABSPATH . 'robots.txt';
+        $old_physical = !empty($old_value['create_physical_robots']);
+        $new_physical = !empty($value['create_physical_robots']);
+        $file         = ABSPATH . 'robots.txt';
 
         if ($new_physical) {
             $this->write_physical_robots($file);
-        } elseif (file_exists($file)) {
-            wp_delete_file($file);
+
+            return;
+        }
+
+        if ($old_physical) {
+            $this->remove_managed_robots($file);
         }
     }
 
     /**
-     * Writes the physical robots.txt file via WP_Filesystem
+     * Writes or refreshes only the SEOPulse-managed block in robots.txt.
+     * Existing files without our explicit markers are never overwritten.
      *
-     * @param string $file Absolute file path
+     * @param string $file Absolute file path.
      * @return void
      */
     private function write_physical_robots(string $file): void
     {
-        $content = $this->generator->generate_robots_txt();
+        $filesystem = $this->get_filesystem();
+        if (!$filesystem) {
+            return;
+        }
 
-        // Load WP_Filesystem if not available (REST API context)
+        $generated = trim($this->generator->generate_robots_txt());
+        $block     = self::ROBOTS_BEGIN_MARKER . "\n" . $generated . "\n" . self::ROBOTS_END_MARKER;
+        $existing  = '';
+
+        if ($filesystem->exists($file)) {
+            $existing = $filesystem->get_contents($file);
+            if (!is_string($existing)) {
+                return;
+            }
+
+            $begin = strpos($existing, self::ROBOTS_BEGIN_MARKER);
+            $end   = strpos($existing, self::ROBOTS_END_MARKER);
+
+            // Never replace a robots.txt file that SEOPulse cannot identify as managed.
+            if ($begin === false || $end === false || $end < $begin) {
+                return;
+            }
+
+            $end += strlen(self::ROBOTS_END_MARKER);
+            $content = substr($existing, 0, $begin) . $block . substr($existing, $end);
+        } else {
+            $content = $block . "\n";
+        }
+
+        $filesystem->put_contents($file, $content, FS_CHMOD_FILE);
+    }
+
+    /**
+     * Removes only the SEOPulse-managed block, preserving all other directives.
+     *
+     * @param string $file Absolute file path.
+     * @return void
+     */
+    private function remove_managed_robots(string $file): void
+    {
+        $filesystem = $this->get_filesystem();
+        if (!$filesystem || !$filesystem->exists($file)) {
+            return;
+        }
+
+        $existing = $filesystem->get_contents($file);
+        if (!is_string($existing)) {
+            return;
+        }
+
+        $begin = strpos($existing, self::ROBOTS_BEGIN_MARKER);
+        $end   = strpos($existing, self::ROBOTS_END_MARKER);
+
+        if ($begin === false || $end === false || $end < $begin) {
+            return;
+        }
+
+        $end     += strlen(self::ROBOTS_END_MARKER);
+        $content  = substr($existing, 0, $begin) . substr($existing, $end);
+        $content  = trim($content);
+
+        if ($content === '') {
+            $filesystem->delete($file);
+
+            return;
+        }
+
+        $filesystem->put_contents($file, $content . "\n", FS_CHMOD_FILE);
+    }
+
+    /**
+     * Initializes and returns the WordPress filesystem.
+     *
+     * @return object|null
+     */
+    private function get_filesystem(): ?object
+    {
         if (!function_exists('WP_Filesystem')) {
             require_once ABSPATH . 'wp-admin/includes/file.php';
         }
 
         global $wp_filesystem;
 
-        if (WP_Filesystem()) {
-            $wp_filesystem->put_contents($file, $content, FS_CHMOD_FILE);
+        if (!WP_Filesystem() || !is_object($wp_filesystem)) {
+            return null;
         }
+
+        return $wp_filesystem;
     }
 
     /**
-     * Regenerate the physical robots.txt if it currently exists.
+     * Refresh the physical robots.txt when the feature is enabled.
      *
      * Called when archive settings change so that block_robots_txt
-     * rules are reflected in the physical file.
+     * rules are reflected in the SEOPulse-managed block.
      *
      * @return void
      */
     public function maybeRefreshPhysicalRobots(): void
     {
-        $file = ABSPATH . 'robots.txt';
-
-        if (file_exists($file)) {
-            $this->write_physical_robots($file);
+        $options = get_option('seopulse_sitemap_settings', []);
+        if (empty($options['create_physical_robots']) || !SitemapGenerator::physical_robots_allowed()) {
+            return;
         }
+
+        $file = ABSPATH . 'robots.txt';
+        $this->write_physical_robots($file);
     }
 
     /**
@@ -372,7 +535,7 @@ class SitemapModule extends Module implements ModuleInterface
     {
         check_admin_referer('seopulse_clear_cache');
 
-        $this->generator->clear_cache();
+        $this->clear_sitemap_caches();
 
         \SEOPulse\Admin\Notifications\AdminNotification::success(
             __('Sitemap cache cleared successfully!', 'seopulse'),
@@ -391,7 +554,7 @@ class SitemapModule extends Module implements ModuleInterface
     {
         check_admin_referer('seopulse_regenerate_sitemap');
 
-        $this->generator->clear_cache();
+        $this->clear_sitemap_caches();
 
         // Force regeneration
         $this->generator->generate_sitemap_index();
@@ -399,74 +562,6 @@ class SitemapModule extends Module implements ModuleInterface
         \SEOPulse\Admin\Notifications\AdminNotification::success(
             __('Sitemap regenerated successfully!', 'seopulse'),
         );
-
-        wp_safe_redirect(admin_url('admin.php?page=seopulse-sitemap'));
-        exit;
-    }
-
-    /**
-     * Search engine notification (admin action)
-     *
-     * @return void
-     */
-    public function ping_search_engines(): void
-    {
-        check_admin_referer('seopulse_ping_engines');
-
-        if (!current_user_can('manage_options')) {
-            wp_die(esc_html__('You do not have permission to perform this action.', 'seopulse'));
-        }
-
-        $sitemap_url = home_url('/sitemap.xml');
-        $options     = get_option('seopulse_sitemap_settings', []);
-
-        if (empty($options['disable_wp_core_sitemaps'])) {
-            $sitemap_url = home_url('/wp-sitemap.xml');
-        }
-
-        $encoded_url = rawurlencode($sitemap_url);
-        $errors      = [];
-
-        // Ping Google (via Search Console API endpoint)
-        $google_response = wp_remote_get(
-            'https://www.google.com/ping?sitemap=' . $encoded_url,
-            [
-                'timeout'   => 10,
-                'sslverify' => true,
-            ],
-        );
-
-        if (is_wp_error($google_response)) {
-            $errors[] = 'Google: ' . $google_response->get_error_message();
-        } elseif (wp_remote_retrieve_response_code($google_response) >= 400) {
-            $errors[] = 'Google: HTTP ' . wp_remote_retrieve_response_code($google_response);
-        }
-
-        // Ping Bing
-        $bing_response = wp_remote_get(
-            'https://www.bing.com/ping?sitemap=' . $encoded_url,
-            [
-                'timeout'   => 10,
-                'sslverify' => true,
-            ],
-        );
-
-        if (is_wp_error($bing_response)) {
-            $errors[] = 'Bing: ' . $bing_response->get_error_message();
-        } elseif (wp_remote_retrieve_response_code($bing_response) >= 400) {
-            $errors[] = 'Bing: HTTP ' . wp_remote_retrieve_response_code($bing_response);
-        }
-
-        if (!empty($errors)) {
-            \SEOPulse\Admin\Notifications\AdminNotification::warning(
-                /* translators: %s: comma-separated list of error messages */
-                sprintf(__('Some engines could not be notified: %s', 'seopulse'), implode(', ', $errors)),
-            );
-        } else {
-            \SEOPulse\Admin\Notifications\AdminNotification::success(
-                __('Search engines notified successfully!', 'seopulse'),
-            );
-        }
 
         wp_safe_redirect(admin_url('admin.php?page=seopulse-sitemap'));
         exit;

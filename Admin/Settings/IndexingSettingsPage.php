@@ -21,6 +21,7 @@ if (!defined('ABSPATH')) {
 use SEOPulse\Admin\AdminPageContent;
 use SEOPulse\Core\Constants\Options;
 use SEOPulse\Core\Contracts\ExecuteHooksAdmin;
+use SEOPulse\Services\Indexing\GoogleIndexingSubmitter;
 use SEOPulse\Services\IndexingLogger;
 
 class IndexingSettingsPage implements ExecuteHooksAdmin
@@ -53,7 +54,7 @@ class IndexingSettingsPage implements ExecuteHooksAdmin
             'seopulse',
             __('Instant Indexing', 'seopulse'),
             AdminPageContent::menuLabel('indexing', __('Instant Indexing', 'seopulse')),
-            'manage_options',
+            \SEOPulse\Core\Security\Capabilities::cap('sitemap'),
             $this->page_slug,
             [$this, 'render_settings_page'],
         );
@@ -73,6 +74,12 @@ class IndexingSettingsPage implements ExecuteHooksAdmin
     public function enqueue_assets(string $hook): void
     {
         if (!str_contains($hook, $this->page_slug)) {
+            return;
+        }
+
+        // Module off: do not load the settings app. It would mount into the disabled notice
+        // wrapper (same root id) and replace it, which looked like the module was re-enabled.
+        if (!\SEOPulse\Core\Module\ModuleManager::instance()->isModuleEnabled('indexing')) {
             return;
         }
 
@@ -121,7 +128,7 @@ class IndexingSettingsPage implements ExecuteHooksAdmin
                     'indexnow_enabled'        => !empty($settings['indexnow_enabled']),
                     'indexnow_key'            => $settings['indexnow_key'] ?? '',
                     'google_indexing_enabled' => !empty($settings['google_indexing_enabled']),
-                    'google_credentials_set'  => !empty($settings['google_indexing_credentials']['client_email']),
+                    'google_credentials_set'  => (new GoogleIndexingSubmitter())->hasValidCredentials(),
                     'auto_submit_on_publish'  => $settings['auto_submit_on_publish'] ?? true,
                 ],
                 'recentLogs' => IndexingLogger::getRecent(20),
@@ -136,12 +143,15 @@ class IndexingSettingsPage implements ExecuteHooksAdmin
      */
     public function render_settings_page(): void
     {
-        if (!current_user_can('manage_options')) {
+        if (!\SEOPulse\Core\Security\Capabilities::can('sitemap')) {
             return;
         }
 
         AdminPageContent::begin('indexing', __('Instant Indexing', 'seopulse'));
-        echo '<div id="seopulse-settings-root"></div>';
+        // Mount the settings app only while the module is on, otherwise it would replace the disabled notice.
+        if (\SEOPulse\Core\Module\ModuleManager::instance()->isModuleEnabled('indexing')) {
+            echo '<div id="seopulse-settings-root"></div>';
+        }
         AdminPageContent::end();
     }
 }

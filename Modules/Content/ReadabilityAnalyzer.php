@@ -16,6 +16,8 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content;
 
 use SEOPulse\Core\Abstracts\Module;
+use SEOPulse\Core\Text\Words;
+use SEOPulse\Modules\I18n\LanguageDetector;
 use SEOPulse\Modules\Content\Checks\AnalysisContext;
 
 /**
@@ -26,8 +28,8 @@ class ReadabilityAnalyzer extends Module
     /**
      * Check visibility tiers for Phase 1 surface
      *
-     * core      â€” always visible in the metabox
-     * secondary â€” visible in expanded "Detailed Checks" view
+     * core      — always visible in the metabox
+     * secondary — visible in expanded "Detailed Checks" view
      */
     public const CHECK_TIERS = [
         'flesch_score'          => 'core',
@@ -82,28 +84,28 @@ class ReadabilityAnalyzer extends Module
         'ensuite',
         'enfin',
         'cependant',
-        'nÃ©anmoins',
+        'néanmoins',
         'toutefois',
         'pourtant',
         'en effet',
-        'par consÃ©quent',
+        'par conséquent',
         'autrement dit',
         'en outre',
         'de plus',
-        'Ã©galement',
+        'également',
         'aussi',
         'd\'ailleurs',
         'par ailleurs',
-        'premiÃ¨rement',
-        'deuxiÃ¨mement',
+        'premièrement',
+        'deuxièmement',
         'finalement',
         'en conclusion',
         'bref',
         'en somme',
-        'en rÃ©sumÃ©',
+        'en résumé',
         'notamment',
         'par exemple',
-        'c\'est-Ã -dire',
+        'c\'est-à-dire',
 
         // English
         'however',
@@ -134,6 +136,11 @@ class ReadabilityAnalyzer extends Module
         'certainly',
         'obviously',
     ];
+
+    /**
+     * Language of the text being analysed ("fr", "en"...), set by analyze().
+     */
+    private string $language = 'en';
 
     /**
      * Constructor
@@ -168,6 +175,19 @@ class ReadabilityAnalyzer extends Module
      */
     public function analyze(\WP_Post $post): array
     {
+        /**
+         * Filters the language used for readability (syllable rules and Flesch formula).
+         *
+         * @since 1.10.0
+         * @param string   $language Two-letter code, from the post language.
+         * @param \WP_Post $post     The post.
+         */
+        $this->language = (string) apply_filters(
+            'seopulse_readability_language',
+            strtolower(substr(LanguageDetector::locale($post->ID), 0, 2)),
+            $post,
+        );
+
         $score           = 100;
         $issues          = [];
         $recommendations = [];
@@ -178,7 +198,7 @@ class ReadabilityAnalyzer extends Module
         $content      = wp_strip_all_tags($html_content);
 
         // Check if the content is sufficient for analysis
-        if (str_word_count($content) < 100) {
+        if (Words::count($content) < 100) {
             return [
                 'score'           => 100, // No penalty for short content
                 'issues'          => [],
@@ -275,7 +295,7 @@ class ReadabilityAnalyzer extends Module
     /**
      * Calculates the Flesch Reading Ease score
      *
-     * Formula: 206.835 - 1.015 Ã— (total words / total sentences) - 84.6 Ã— (total syllables / total words)
+     * Formula: 206.835 - 1.015 × (total words / total sentences) - 84.6 × (total syllables / total words)
      * Score: 0-100 (higher = easier to read)
      *
      * @param string $text Text to analyze
@@ -287,7 +307,7 @@ class ReadabilityAnalyzer extends Module
             return 0.0;
         }
 
-        $total_words = str_word_count($text);
+        $total_words = Words::count($text);
         if ($total_words === 0) {
             return 0.0;
         }
@@ -302,7 +322,10 @@ class ReadabilityAnalyzer extends Module
         $asl = $total_words / $total_sentences; // Average Sentence Length
         $asw = $total_syllables / $total_words; // Average Syllables per Word
 
-        $score = 206.835 - (1.015 * $asl) - (84.6 * $asw);
+        // English: Flesch. French: Kandel & Moles adaptation (syllables weigh less in French).
+        $score = 'fr' === $this->language
+            ? 207.0 - (1.015 * $asl) - (73.6 * $asw)
+            : 206.835 - (1.015 * $asl) - (84.6 * $asw);
 
         return max(0.0, min(100.0, $score));
     }
@@ -329,7 +352,7 @@ class ReadabilityAnalyzer extends Module
      */
     private function count_syllables(string $text): int
     {
-        $words           = str_word_count(strtolower($text), 1);
+        $words           = Words::list(mb_strtolower($text));
         $total_syllables = 0;
 
         foreach ($words as $word) {
@@ -348,21 +371,36 @@ class ReadabilityAnalyzer extends Module
      */
     private function count_word_syllables(string $word): int
     {
-        $word = strtolower(trim($word));
+        $word = mb_strtolower(trim($word));
 
-        if (strlen($word) <= 3) {
+        // Hyphens and apostrophes join words ("c'est-à-dire"): each part has its own syllables.
+        if (preg_match('/[\'’\-]/u', $word)) {
+            $total = 0;
+
+            foreach (preg_split('/[\'’\-]+/u', $word, -1, PREG_SPLIT_NO_EMPTY) as $part) {
+                $total += $this->count_word_syllables($part);
+            }
+
+            return max(1, $total);
+        }
+
+        if (mb_strlen($word) <= 3) {
             return 1;
         }
 
-        // Remove silent final 'e' (English)
-        $word = preg_replace('/(?:[^laeiouy]es|ed|[^laeiouy]e)$/', '', $word);
-        $word = preg_replace('/^y/', '', $word);
+        if ('fr' === $this->language) {
+            // Silent endings: -e, -es and the verb ending -ent ("mangent").
+            $word = (string) preg_replace('/(?:es|e|ent)$/u', '', $word);
+        } else {
+            // Remove silent final 'e' (English)
+            $word = (string) preg_replace('/(?:[^laeiouy]es|ed|[^laeiouy]e)$/u', '', $word);
+            $word = (string) preg_replace('/^y/u', '', $word);
+        }
 
-        // Count vowel groups
-        preg_match_all('/[aeiouy]{1,2}/', $word, $matches);
-        $syllables = count($matches[0]);
+        // Count vowel groups, accented vowels included
+        preg_match_all('/[aeiouyàâäéèêëîïôöùûüÿœæ]{1,2}/u', $word, $matches);
 
-        return max(1, $syllables);
+        return max(1, count($matches[0]));
     }
 
     /**
@@ -550,7 +588,7 @@ class ReadabilityAnalyzer extends Module
         $short_sentences     = 0;
 
         foreach ($sentences as $sentence) {
-            $word_count         = str_word_count(trim($sentence));
+            $word_count         = Words::count(trim($sentence));
             $sentence_lengths[] = $word_count;
 
             if ($word_count > $this->config['long_sentence_threshold']) {
@@ -677,7 +715,7 @@ class ReadabilityAnalyzer extends Module
         $recommendations = [];
         $checks          = [];
 
-        $words         = str_word_count(strtolower($text), 1);
+        $words         = Words::list(mb_strtolower($text));
         $complex_words = 0;
 
         foreach ($words as $word) {
@@ -756,7 +794,7 @@ class ReadabilityAnalyzer extends Module
 
         foreach ($paragraphs as $paragraph) {
             $text       = wp_strip_all_tags($paragraph);
-            $word_count = str_word_count($text);
+            $word_count = Words::count($text);
 
             // Ignore empty or very short paragraphs
             if ($word_count < 5) {
@@ -887,7 +925,8 @@ class ReadabilityAnalyzer extends Module
             $sentence_lower = mb_strtolower($sentence);
 
             foreach ($this->transition_words as $transition) {
-                if (strpos($sentence_lower, $transition) !== false) {
+                // Whole words only: "thus" is not in "enthusiasm", "bref" is not in "brefs".
+                if (1 === preg_match('/(?<![\p{L}\p{N}])' . preg_quote($transition, '/') . '(?![\p{L}\p{N}])/u', $sentence_lower)) {
                     ++$sentences_with_transitions;
                     break; // One transition per sentence is enough
                 }
@@ -961,10 +1000,14 @@ class ReadabilityAnalyzer extends Module
 
         // Patterns to detect passive voice (approximation)
         // English: is/was/being/been + past participle
-        // French: Ãªtre + past participle
+        // French: être + past participle
         $passive_patterns = [
-            '/\b(is|are|was|were|be|being|been)\s+\w+(ed|en)\b/i', // English
-            '/\b(est|sont|Ã©tait|Ã©taient|Ãªtre|Ã©tÃ©)\s+\w+(Ã©|Ã©e|Ã©s|Ã©es|i|ie|is|ies|u|ue|us|ues)\b/i', // French
+            '/\b(is|are|was|were|be|being|been)\s+\w+(ed|en)\b/iu', // English
+            // French: être (present, imperfect, future, compound "a été") + past participle (-é, -i, -u, -it, -is, -ert...).
+            // Words that end like a participle but are not ("aussi", "plus", "ainsi"...) are excluded.
+            '/\b(?:est|sont|était|étaient|sera|seront|serait|serait|été|être|étant)\s+(?:(?:très|bien|déjà|souvent|toujours|également|ensuite)\s+)?'
+            . '(?!(?:aussi|ainsi|parmi|celui|plus|puis|jamais|surtout|depuis|ensuite|ici)\b)'
+            . '\p{L}{2,}(?:é|ée|és|ées|ie|ies|ues?|us|ite|its|ites|ertes?|erts?|is|it|i|u)\b/iu', // French
         ];
 
         foreach ($sentences as $sentence) {
@@ -1041,7 +1084,7 @@ class ReadabilityAnalyzer extends Module
 
         foreach ($sentences as $sentence) {
             $sentence_trimmed = trim($sentence);
-            $words            = str_word_count($sentence_trimmed, 1);
+            $words            = Words::list($sentence_trimmed);
 
             if (empty($words)) {
                 continue;

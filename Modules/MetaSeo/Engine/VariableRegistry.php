@@ -152,5 +152,18 @@ final class VariableRegistry
          * @param VariableRegistry $registry
          */
         do_action('seopulse/meta_engine/register_providers', $this);
+
+        /**
+         * Same extension point under the plugin-wide naming (underscores).
+         *
+         * Call $registry->registerProvider('acme', new AcmeProvider()) to expose
+         * the variables of that namespace as %%acme.name%%. Both actions fire,
+         * once per engine, on first use.
+         *
+         * @since 1.9.5
+         *
+         * @param VariableRegistry $registry
+         */
+        do_action('seopulse_register_variable_providers', $this);
     }
 }

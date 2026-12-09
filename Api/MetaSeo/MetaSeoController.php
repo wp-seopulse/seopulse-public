@@ -15,6 +15,7 @@ use SEOPulse\Core\Abstracts\RestController;
 use SEOPulse\Core\Constants\PostMeta;
 use SEOPulse\Modules\MetaSeo\Engine\ContextBag;
 use SEOPulse\Modules\MetaSeo\Engine\MetaEngine;
+use SEOPulse\Modules\MetaSeo\Head\VerificationTags;
 use SEOPulse\Modules\MetaSeo\MetaSeoDefaults;
 use WP_Error;
 use WP_REST_Request;
@@ -32,6 +33,17 @@ class MetaSeoController extends RestController
     {
         $this->rest_base = 'meta-seo';
     }
+
+    /** ADM-01: delegable with seopulse_manage_metaseo. */
+
+    protected function capabilityArea(): string
+
+    {
+
+        return 'metaseo';
+
+    }
+
 
     /**
      * Registers routes
@@ -188,6 +200,13 @@ class MetaSeoController extends RestController
             }
         }
 
+        // Site-ownership verification codes (a pasted <meta> tag is reduced to its code)
+        foreach (array_keys(VerificationTags::SERVICES) as $field) {
+            if (isset($data[ $field ])) {
+                $sanitized[ $field ] = VerificationTags::normalize((string) $data[ $field ]);
+            }
+        }
+
         // Textarea fields
         $textarea_fields = ['description', 'og_description', 'twitter_description', 'schema_description', 'llms_txt_details'];
         foreach ($textarea_fields as $field) {
@@ -316,7 +335,7 @@ class MetaSeoController extends RestController
         }
 
         if ($hasTemplates) {
-            $engine  = new MetaEngine();
+            $engine  = MetaEngine::shared();
             $context = ContextBag::fromArray(
                 [
                     'post_id' => $post_id,

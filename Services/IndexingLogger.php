@@ -47,6 +47,63 @@ class IndexingLogger
     }
 
     /**
+     * Redact sensitive query parameters and URL user-info before logging/display.
+     */
+    public static function sanitizeUrl(string $url): string
+    {
+        return self::redactUrlComponents(substr($url, 0, 2048));
+    }
+
+    /** Apply URL redaction patterns to a URL or a diagnostic containing URLs. */
+    private static function redactUrlComponents(string $value): string
+    {
+        $value = preg_replace(
+            '/([?&](?:access_token|refresh_token|oauth[_-]?token|api[_-]?key|apikey|token|secret|password|passwd|'
+                . 'authorization|signature|jwt|assertion|client_secret|key|code|auth|session|sid)=)[^&#\s]*/i',
+            '$1[redacted]',
+            $value,
+        ) ?? $value;
+
+        return preg_replace(
+            '~(https?://)[^/@\s]+@~i',
+            '$1[redacted]@',
+            $value,
+        ) ?? $value;
+    }
+
+    /**
+     * Redact common secret formats from provider diagnostics before storage or REST output.
+     */
+    public static function sanitizeMessage(string $message): string
+    {
+        // Bound diagnostic processing and output size; redaction runs before
+        // the final truncation so credentials near the start are still caught.
+        $message = substr($message, 0, 10000);
+        $message = preg_replace(
+            '/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----/s',
+            '[REDACTED PRIVATE KEY]',
+            $message,
+        ) ?? $message;
+
+        $message = preg_replace('/\bBearer\s+[A-Za-z0-9._~+\/=-]+/i', 'Bearer [REDACTED]', $message) ?? $message;
+        $message = preg_replace(
+            '/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/',
+            '[REDACTED JWT]',
+            $message,
+        ) ?? $message;
+        $message = preg_replace('/\bya29\.[A-Za-z0-9._-]+/i', '[REDACTED ACCESS TOKEN]', $message) ?? $message;
+        $message = preg_replace(
+            '/(["\']?(?:private[_-]?key|access[_-]?token|refresh[_-]?token|oauth[_-]?token|client[_-]?secret|'
+                . 'api[_-]?key|authorization|assertion|password|passwd|secret|token|jwt|key|auth|session|sid)'
+                . '["\']?\s*[:=]\s*["\']?)[^"\'\s,;&]+/i',
+            '$1[REDACTED]',
+            $message,
+        ) ?? $message;
+
+        return substr(self::redactUrlComponents($message), 0, 3000);
+    }
+
+    /**
      * Log a submission result.
      *
      * @param string $url Submitted URL.
@@ -63,10 +120,10 @@ class IndexingLogger
         $inserted = $wpdb->insert(
             self::tableName(),
             [
-                'url'       => $url,
+                'url'       => self::sanitizeUrl($url),
                 'service'   => $service,
                 'status'    => $status,
-                'error_msg' => $message,
+                'error_msg' => self::sanitizeMessage($message),
                 'timestamp' => current_time('mysql', true),
             ],
             ['%s', '%s', '%s', '%s', '%s'],
@@ -79,9 +136,9 @@ class IndexingLogger
             error_log(
                 sprintf(
                     '[SEOPulse] Failed to write indexing log entry for %s (%s): %s',
-                    $url,
+                    self::sanitizeUrl($url),
                     $service,
-                    $wpdb->last_error,
+                    self::sanitizeMessage((string) $wpdb->last_error),
                 ),
             );
         }
@@ -103,13 +160,15 @@ class IndexingLogger
     {
         global $wpdb;
 
+        $url   = self::sanitizeUrl($url);
         $table = self::tableName();
         $since = gmdate('Y-m-d H:i:s', time() - self::COOLDOWN);
 
         if ($service !== '') {
             $row = $wpdb->get_var(
                 $wpdb->prepare(
-                    "SELECT COUNT(*) FROM %i WHERE url = %s AND service = %s AND status = 'success' AND timestamp >= %s",
+                    'SELECT COUNT(*) FROM %i WHERE url = %s AND service = %s '
+                        . "AND status = 'success' AND timestamp >= %s",
                     $table,
                     $url,
                     $service,
@@ -166,6 +225,8 @@ class IndexingLogger
             );
         }
 
+        $rows = is_array($rows) ? $rows : [];
+
         // $wpdb returns every column as a string by default (mysqli driver
         // behaviour), even for the bigint `id` column. Left uncast, the
         // REST response serializes it as a JSON string ("42") instead of a
@@ -173,6 +234,29 @@ class IndexingLogger
         // the React app relies on.
         foreach ($rows as $row) {
             $row->id = (int) $row->id;
+
+            $stored_url = (string) ($row->url ?? '');
+            $stored_message = (string) ($row->error_msg ?? '');
+            $safe_url = self::sanitizeUrl($stored_url);
+            $safe_message = self::sanitizeMessage($stored_message);
+
+            // Lazily scrub legacy rows as they are read, so old diagnostics do
+            // not remain exposed in the database after an admin views the log.
+            if ($safe_url !== $stored_url || $safe_message !== $stored_message) {
+                $wpdb->update(
+                    $table,
+                    [
+                        'url'       => $safe_url,
+                        'error_msg' => $safe_message,
+                    ],
+                    ['id' => $row->id],
+                    ['%s', '%s'],
+                    ['%d'],
+                );
+            }
+
+            $row->url = $safe_url;
+            $row->error_msg = $safe_message;
         }
 
         return $rows;

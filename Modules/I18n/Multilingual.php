@@ -23,6 +23,9 @@ final class Multilingual
     public const POLYLANG = 'polylang';
     public const WPML     = 'wpml';
 
+    /** Temporary language context used while resolving language-specific templates. */
+    private static ?string $languageOverride = null;
+
     /**
      * Active multilingual plugin.
      *
@@ -108,6 +111,10 @@ final class Multilingual
      */
     public static function current_language(): string
     {
+        if (self::$languageOverride !== null) {
+            return self::$languageOverride;
+        }
+
         if (self::POLYLANG === self::provider() && function_exists('pll_current_language')) {
             return (string) pll_current_language('slug');
         }
@@ -261,7 +268,9 @@ final class Multilingual
     }
 
     /**
-     * Runs a callback with the given language active, then restores the previous one.
+     * Runs a callback with the given language context, then restores the previous one.
+     * Polylang uses an internal override so language-specific templates resolve
+     * correctly without mutating the plugin's global language state.
      *
      * @param string $lang Language slug.
      * @param callable $callback Callback.
@@ -269,7 +278,22 @@ final class Multilingual
      */
     public static function with_language(string $lang, callable $callback): mixed
     {
-        if (self::WPML !== self::provider() || '' === $lang) {
+        if ('' === $lang || self::current_language() === $lang) {
+            return $callback();
+        }
+
+        if (self::POLYLANG === self::provider()) {
+            $previous = self::$languageOverride;
+            self::$languageOverride = $lang;
+
+            try {
+                return $callback();
+            } finally {
+                self::$languageOverride = $previous;
+            }
+        }
+
+        if (self::WPML !== self::provider()) {
             return $callback();
         }
 
@@ -282,6 +306,12 @@ final class Multilingual
         } finally {
             do_action('wpml_switch_language', $previous);
         }
+    }
+
+    /** Returns the temporary language context, if one is active. */
+    public static function current_language_override(): ?string
+    {
+        return self::$languageOverride;
     }
 
     /**

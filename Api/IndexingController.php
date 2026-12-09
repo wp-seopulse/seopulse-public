@@ -44,6 +44,17 @@ class IndexingController extends RestController
         $this->registry = new IndexingServiceRegistry();
     }
 
+    /** ADM-01: delegable with seopulse_manage_sitemap. */
+
+    protected function capabilityArea(): string
+
+    {
+
+        return 'sitemap';
+
+    }
+
+
     public function register_routes(): void
     {
         // GET /indexing/settings
@@ -188,7 +199,7 @@ class IndexingController extends RestController
                 'indexnow_enabled'        => !empty($settings['indexnow_enabled']),
                 'indexnow_key'            => $settings['indexnow_key'] ?? '',
                 'google_indexing_enabled' => !empty($settings['google_indexing_enabled']),
-                'google_credentials_set'  => !empty($settings['google_indexing_credentials']['client_email']),
+                'google_credentials_set'  => (new GoogleIndexingSubmitter())->hasValidCredentials(),
                 'auto_submit_on_publish'  => $settings['auto_submit_on_publish'] ?? true,
             ],
         );
@@ -251,12 +262,20 @@ class IndexingController extends RestController
         $url    = (string) $request->get_param('url');
         $action = (string) $request->get_param('action');
 
-        // Cooldown is now checked per-provider inside the registry, so a
-        // provider that has never successfully submitted this URL (e.g.
-        // Google, if IndexNow already succeeded) still gets a chance.
-        $results = $this->registry->submitAllRespectingCooldown($url, $action);
+        // Resolve local post context so Google is called only for supported
+        // structured-data types. IndexNow remains available for ordinary URLs.
+        $post_id = url_to_postid($url);
+        $post = $post_id > 0 ? get_post($post_id) : null;
+        $context = [
+            'post_id'                   => (int) $post_id,
+            'google_indexing_eligible' => $post instanceof \WP_Post && GoogleIndexingSubmitter::isPostEligible($post),
+        ];
 
-        foreach ($results as $serviceId => $result) {
+        // Cooldown is checked per provider; Google applies its own eligibility guard.
+        $results = $this->registry->submitAllRespectingCooldown($url, $action, $context);
+
+        foreach ($results as $serviceId => &$result) {
+            $result['message'] = IndexingLogger::sanitizeMessage((string) ($result['message'] ?? ''));
             $status = 'error';
 
             if (!empty($result['skipped'])) {
@@ -267,6 +286,7 @@ class IndexingController extends RestController
 
             IndexingLogger::log($url, $serviceId, $status, $result['message']);
         }
+        unset($result);
 
         return $this->success(
             [
@@ -280,11 +300,14 @@ class IndexingController extends RestController
      */
     public function test_connections(WP_REST_Request $request): WP_REST_Response
     {
-        return $this->success(
-            [
-                'results' => $this->registry->testAll(),
-            ],
-        );
+        $results = $this->registry->testAll();
+
+        foreach ($results as &$result) {
+            $result['message'] = IndexingLogger::sanitizeMessage((string) ($result['message'] ?? ''));
+        }
+        unset($result);
+
+        return $this->success(['results' => $results]);
     }
 
     /**
@@ -331,7 +354,14 @@ class IndexingController extends RestController
         }
 
         $submitter = new GoogleIndexingSubmitter();
-        $submitter->saveCredentials($json);
+        if (!$submitter->saveCredentials($json)) {
+            return $this->error(
+                __('Secure storage failed: enable libsodium or OpenSSL AES-256-GCM.', 'seopulse'),
+                503,
+                [],
+                'google_credentials_encryption_failed',
+            );
+        }
 
         // Test immediately.
         $test = $submitter->testConnection();

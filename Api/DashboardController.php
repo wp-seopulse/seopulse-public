@@ -49,6 +49,9 @@ class DashboardController extends RestController
         'modules-panel',
     ];
 
+    /** Upper bound of dashboard blocks an add-on may contribute. */
+    private const EXTENSION_MAX_WIDGETS = 24;
+
     /** Upper bound for stored visibility keys (protects user meta from abuse). */
     private const LAYOUT_MAX_VISIBILITY_KEYS = 64;
 
@@ -343,8 +346,18 @@ class DashboardController extends RestController
     public static function sanitize_block_order($value): array
     {
         $value = is_array($value) ? $value : [];
-        $known = array_merge(self::LAYOUT_LEFT_BLOCKS, self::LAYOUT_RIGHT_BLOCKS);
-        $seen  = [];
+
+        $left_defaults = self::LAYOUT_LEFT_BLOCKS;
+        $known         = array_merge(self::LAYOUT_LEFT_BLOCKS, self::LAYOUT_RIGHT_BLOCKS);
+
+        foreach (self::get_extension_widgets() as $widget) {
+            $known[] = $widget['id'];
+            if ('left' === $widget['column']) {
+                $left_defaults[] = $widget['id'];
+            }
+        }
+
+        $seen = [];
 
         $clean = static function ($ids) use ($known, &$seen): array {
             $out = [];
@@ -368,7 +381,7 @@ class DashboardController extends RestController
             if (isset($seen[$id])) {
                 continue;
             }
-            if (in_array($id, self::LAYOUT_LEFT_BLOCKS, true)) {
+            if (in_array($id, $left_defaults, true)) {
                 $left[] = $id;
             } else {
                 $right[] = $id;
@@ -376,6 +389,115 @@ class DashboardController extends RestController
         }
 
         return ['left' => $left, 'right' => $right];
+    }
+
+    /**
+     * Absolute URLs are kept as URLs; anything else is a path relative to the Core assets folder.
+     * (esc_url_raw() would turn "images/logo.svg" into "http://images/logo.svg".)
+     */
+    private static function sanitize_suite_icon(string $icon): string
+    {
+        if (preg_match('#^(https?:)?//#i', $icon)) {
+            return esc_url_raw($icon);
+        }
+
+        return ltrim(preg_replace('#[^A-Za-z0-9_./-]#', '', $icon) ?? '', '/');
+    }
+
+    /**
+     * Suite plugins listed in the "SEOPulse Suite" card (filter `seopulse_suite_plugins`).
+     *
+     * The Core plugin itself is always listed by the React card; add-ons append their own entry.
+     *
+     * @return array<int, array{name: string, description: string, icon: string, badge: string, badgeClass: string, active: bool}>
+     */
+    public static function get_suite_plugins(): array
+    {
+        $plugins = apply_filters('seopulse_suite_plugins', []);
+        if (!is_array($plugins)) {
+            return [];
+        }
+
+        $out = [];
+        foreach (array_slice($plugins, 0, 12) as $plugin) {
+            if (!is_array($plugin) || empty($plugin['name'])) {
+                continue;
+            }
+            $badge_class = sanitize_html_class((string) ($plugin['badgeClass'] ?? $plugin['badge_class'] ?? ''));
+            $out[] = [
+                'name'        => sanitize_text_field((string) $plugin['name']),
+                'description' => sanitize_text_field((string) ($plugin['description'] ?? '')),
+                // Absolute URL, or a path relative to the Core assets folder.
+                'icon'        => self::sanitize_suite_icon((string) ($plugin['icon'] ?? '')),
+                'badge'       => sanitize_text_field((string) ($plugin['badge'] ?? '')),
+                'badgeClass'  => '' !== $badge_class ? $badge_class : 'seopulse-plugin-badge--addon',
+                'active'      => !isset($plugin['active']) || (bool) $plugin['active'],
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Dashboard blocks contributed by add-ons, sanitised.
+     *
+     * An add-on declares its blocks with the `seopulse_dashboard_widgets` filter and renders them
+     * from its own script (see `window.seopulseDashboardWidgets` in the dashboard app). The filter
+     * must be registered on every request type (REST included), because the saved layout is
+     * validated against this list.
+     *
+     * @return array<int, array{id: string, label: string, icon: string, column: string, visibilityKey: string}>
+     */
+    public static function get_extension_widgets(): array
+    {
+        /**
+         * Filters the dashboard blocks contributed by add-ons.
+         *
+         * Each entry: `id` (lowercase letters, digits and hyphens, up to 48 characters, must not
+         * collide with a core block), `label` (shown in the drag overlay and in the
+         * "Dashboard sections visibility" panel), `icon` (a dashicons class) and `column`
+         * ('left' or 'right', the default column). Return nothing for users who must not see them.
+         *
+         * @since 1.10.0
+         * @param array<int, array<string, string>> $widgets Block definitions.
+         */
+        $raw = apply_filters('seopulse_dashboard_widgets', []);
+        if (!is_array($raw)) {
+            return [];
+        }
+
+        $core = array_merge(self::LAYOUT_LEFT_BLOCKS, self::LAYOUT_RIGHT_BLOCKS);
+        $out  = [];
+        $seen = [];
+
+        foreach ($raw as $def) {
+            if (count($out) >= self::EXTENSION_MAX_WIDGETS) {
+                break;
+            }
+            if (!is_array($def) || !isset($def['id']) || !is_string($def['id'])) {
+                continue;
+            }
+
+            $id = $def['id'];
+            if (1 !== preg_match('/^[a-z0-9][a-z0-9-]{0,47}$/', $id) || in_array($id, $core, true) || isset($seen[$id])) {
+                continue;
+            }
+            $seen[$id] = true;
+
+            $icon = isset($def['icon']) && is_string($def['icon']) && 1 === preg_match('/^dashicons-[a-z0-9-]+$/', $def['icon'])
+                ? $def['icon']
+                : 'dashicons-admin-plugins';
+
+            $out[] = [
+                'id'            => $id,
+                'label'         => sanitize_text_field(is_string($def['label'] ?? null) ? $def['label'] : $id),
+                'icon'          => $icon,
+                'column'        => ($def['column'] ?? 'right') === 'left' ? 'left' : 'right',
+                'visibilityKey' => 'seopulse-widget-' . $id,
+            ];
+        }
+
+        return $out;
     }
 
     /**

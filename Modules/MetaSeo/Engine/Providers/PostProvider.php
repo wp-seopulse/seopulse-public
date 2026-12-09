@@ -81,10 +81,10 @@ final class PostProvider implements VariableProviderInterface
             'status'        => $post->post_status,
             'thumbnail'     => (string) get_the_post_thumbnail_url($post, 'large'),
             'thumbnail_alt' => $this->getThumbnailAlt($post),
-            'word_count'    => (string) str_word_count(wp_strip_all_tags($post->post_content)),
+            'word_count'    => (string) \SEOPulse\Core\Text\Words::count(wp_strip_all_tags($post->post_content)),
             'reading_time'  => $this->getReadingTime($post),
             'comment_count' => (string) ($post->comment_count ?? 0),
-            'category'      => $this->getFirstTerm($post->ID, 'category'),
+            'category'      => \SEOPulse\Modules\MetaSeo\PrimaryCategory::forPost($post->ID)?->name ?? '',
             'categories'    => $this->getTermList($post->ID, 'category'),
             'tag'           => $this->getFirstTerm($post->ID, 'post_tag'),
             'tags'          => $this->getTermList($post->ID, 'post_tag'),
@@ -148,7 +148,7 @@ final class PostProvider implements VariableProviderInterface
 
     private function getReadingTime(WP_Post $post): string
     {
-        $words   = str_word_count(wp_strip_all_tags($post->post_content));
+        $words   = \SEOPulse\Core\Text\Words::count(wp_strip_all_tags($post->post_content));
         $minutes = max(1, (int) ceil($words / 200));
 
         return sprintf(

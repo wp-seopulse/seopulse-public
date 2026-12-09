@@ -36,7 +36,8 @@ class SchemaInjector
             function_exists('yoast_json_ld') ||
             function_exists('rank_math_the_schema') ||
             class_exists('AIOSEO\\Core\\Schema\\Schema') ||
-            defined('SEOPRESS_VERSION')
+            defined('SEOPRESS_VERSION') ||
+            defined('THE_SEO_FRAMEWORK_VERSION')
         );
     }
 
@@ -354,6 +355,7 @@ class SchemaInjector
             'rank_math' => defined('RANK_MATH_VERSION') || function_exists('rank_math_the_schema'),
             'aioseo'    => defined('AIOSEO_VERSION') || class_exists('AIOSEO\\Core\\Schema\\Schema'),
             'seopress'  => defined('SEOPRESS_VERSION'),
+            'tsf'       => defined('THE_SEO_FRAMEWORK_VERSION'),
         ];
     }
 }

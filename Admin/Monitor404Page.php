@@ -37,7 +37,7 @@ class Monitor404Page implements ExecuteHooksAdmin
             'seopulse',
             __('404 Monitor', 'seopulse'),
             AdminPageContent::menuLabel('monitor_404', __('404 Monitor', 'seopulse')),
-            'manage_options',
+            \SEOPulse\Core\Security\Capabilities::cap('redirects'),
             $this->page_slug,
             [$this, 'render_page'],
         );

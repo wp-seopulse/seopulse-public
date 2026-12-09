@@ -32,6 +32,17 @@ class SitemapController extends RestController
         $this->rest_base = 'sitemap';
     }
 
+    /** ADM-01: delegable with seopulse_manage_sitemap. */
+
+    protected function capabilityArea(): string
+
+    {
+
+        return 'sitemap';
+
+    }
+
+
     /**
      * Registers REST API routes
      *
@@ -467,7 +478,7 @@ class SitemapController extends RestController
                 $url,
                 [
                     'timeout'   => 10,
-                    'sslverify' => false,
+                    'sslverify' => (bool) apply_filters('https_local_ssl_verify', true),
                 ],
             );
 
@@ -478,7 +489,9 @@ class SitemapController extends RestController
             $results[] = [
                 'url'     => $url,
                 'status'  => $status,
-                'message' => is_wp_error($response) ? $response->get_error_message() : '',
+                'message' => is_wp_error($response)
+                    ? __('Request failed. Verify the sitemap URL and its TLS certificate.', 'seopulse')
+                    : '',
             ];
         }
 

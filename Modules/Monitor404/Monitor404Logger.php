@@ -17,6 +17,8 @@ declare(strict_types=1);
 
 namespace SEOPulse\Modules\Monitor404;
 
+use SEOPulse\Core\Cache\ObjectCache;
+
 if (!defined('ABSPATH')) {
     exit;
 }
@@ -88,6 +90,15 @@ class Monitor404Logger
     /** TTL for rate-limit transient (seconds) */
     private const RATE_LIMIT_TTL = 60;
 
+    /** Max log entries per IP per minute for crawlers (their User-Agent is trivially spoofed). */
+    private const RATE_LIMIT_MAX_BOT = 60;
+
+    /** Default ceiling on stored URLs (PERF-03); 0 disables the cap. */
+    public const DEFAULT_MAX_ENTRIES = 5000;
+
+    /** How long the cached row count is trusted (seconds). */
+    private const COUNT_TTL = 300;
+
     private string $table;
 
     private ?Monitor404Repository $repo = null;
@@ -140,8 +151,9 @@ class Monitor404Logger
             return;
         }
 
-        // Per-IP rate limiting (applies to humans only)
-        if (!$botInfo['is_bot'] && !$this->passRateLimit()) {
+        // Per-IP rate limiting. SEO crawlers get a higher ceiling, not a free pass: a spoofed
+        // "Googlebot" User-Agent used to bypass the limiter entirely.
+        if (!$this->passRateLimit($botInfo['is_bot'])) {
             return;
         }
 
@@ -217,6 +229,11 @@ class Monitor404Logger
 
         $existing = $repo->findTrackedByUrl($url);
 
+        // PERF-03: known URLs keep counting hits, but no new row once the cap is reached.
+        if (!$existing && !$this->hasRoomForNewRow($repo)) {
+            return 0;
+        }
+
         if ($existing) {
             $repo->updateHit(
                 (int) $existing->id,
@@ -236,7 +253,7 @@ class Monitor404Logger
             return 0;
         }
 
-        return $repo->insertHit(
+        $insertedId = $repo->insertHit(
             [
                 'url'            => $url,
                 'referrer'       => $referrer,
@@ -252,6 +269,51 @@ class Monitor404Logger
             ],
             ['%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%d', '%s', '%d'],
         );
+
+        if ($insertedId > 0) {
+            $this->bumpRowCount();
+        }
+
+        return $insertedId;
+    }
+
+    /**
+     * Normalises the configured ceiling (0 = unlimited).
+     *
+     * @param mixed $configured Raw setting value.
+     */
+    public static function maxEntries(mixed $configured): int
+    {
+        /**
+         * Filters the maximum number of URLs kept by the 404 monitor.
+         *
+         * @since 1.9.5
+         * @param int $max Ceiling; 0 disables the cap.
+         */
+        return max(0, (int) apply_filters('seopulse_404_max_entries', (int) $configured));
+    }
+
+    /** Whether one more distinct URL may be stored. The count is cached to avoid a COUNT per 404. */
+    private function hasRoomForNewRow(Monitor404Repository $repo): bool
+    {
+        $max = self::maxEntries($this->getOptions()['max_entries'] ?? self::DEFAULT_MAX_ENTRIES);
+
+        if ($max === 0) {
+            return true;
+        }
+
+        $count = ObjectCache::remember('row_count', '404', self::COUNT_TTL, static fn (): int => $repo->countAll());
+
+        return (int) $count < $max;
+    }
+
+    private function bumpRowCount(): void
+    {
+        $count = ObjectCache::get('row_count', '404', $found);
+
+        if ($found) {
+            ObjectCache::set('row_count', (int) $count + 1, '404', self::COUNT_TTL);
+        }
     }
 
     /**
@@ -265,14 +327,15 @@ class Monitor404Logger
     /**
      * Checks if the current IP is within the configured rate limit.
      */
-    private function passRateLimit(): bool
+    private function passRateLimit(bool $isBot = false): bool
     {
-        $ip  = sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+        $ip  = $this->resolveClientIp() ?: 'unknown';
         $key = self::RATE_LIMIT_PREFIX . md5($ip);
+        $max = $isBot ? self::RATE_LIMIT_MAX_BOT : self::RATE_LIMIT_MAX;
 
         $count = (int) get_transient($key);
 
-        if ($count >= self::RATE_LIMIT_MAX) {
+        if ($count >= $max) {
             return false;
         }
 
@@ -342,15 +405,7 @@ class Monitor404Logger
             return '';
         }
 
-        $raw = '';
-        if (!empty($_SERVER['HTTP_CLIENT_IP'])) {
-            $raw = sanitize_text_field(wp_unslash($_SERVER['HTTP_CLIENT_IP']));
-        } elseif (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            $parts = explode(',', sanitize_text_field(wp_unslash($_SERVER['HTTP_X_FORWARDED_FOR'])));
-            $raw   = trim($parts[0]);
-        } else {
-            $raw = sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'] ?? ''));
-        }
+        $raw = $this->resolveClientIp();
 
         if (empty($raw)) {
             return '';
@@ -375,6 +430,52 @@ class Monitor404Logger
             default:
                 return hash('sha256', $raw . wp_salt('auth'));
         }
+    }
+
+    /**
+     * Client IP, safe against header spoofing (SEC-04).
+     *
+     * Only REMOTE_ADDR is trusted by default. Forwarded headers are read only when REMOTE_ADDR is
+     * a proxy declared through the `seopulse_trusted_proxies` filter (exact IPs); X-Forwarded-For is
+     * then walked from the right, skipping trusted proxies, so a client-supplied left-most value
+     * cannot override the real address. HTTP_CLIENT_IP is never used: any client can send it.
+     */
+    public function resolveClientIp(): string
+    {
+        $remote = $this->validIp(sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'] ?? '')));
+
+        if ($remote === '') {
+            return '';
+        }
+
+        /**
+         * Declares the reverse proxies / load balancers in front of the site.
+         *
+         * @since 1.9.5
+         * @param string[] $proxies Exact proxy IP addresses. Empty by default.
+         */
+        $trusted = array_map('strval', (array) apply_filters('seopulse_trusted_proxies', []));
+
+        if ($trusted === [] || !in_array($remote, $trusted, true) || empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+            return $remote;
+        }
+
+        $chain = array_reverse(array_map('trim', explode(',', sanitize_text_field(wp_unslash($_SERVER['HTTP_X_FORWARDED_FOR'])))));
+
+        foreach ($chain as $candidate) {
+            $ip = $this->validIp($candidate);
+
+            if ($ip !== '' && !in_array($ip, $trusted, true)) {
+                return $ip;
+            }
+        }
+
+        return $remote;
+    }
+
+    private function validIp(string $value): string
+    {
+        return filter_var($value, FILTER_VALIDATE_IP) !== false ? $value : '';
     }
 
     /**

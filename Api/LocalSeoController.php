@@ -37,6 +37,17 @@ class LocalSeoController extends RestController
         $this->rest_base = 'local-seo';
     }
 
+    /** ADM-01: delegable with seopulse_manage_metaseo. */
+
+    protected function capabilityArea(): string
+
+    {
+
+        return 'metaseo';
+
+    }
+
+
     /**
      * Registers routes
      *
@@ -225,7 +236,7 @@ class LocalSeoController extends RestController
                 'redirection'         => 3,
                 'limit_response_size' => 2 * MB_IN_BYTES,
                 'user-agent'          => 'SEOPulse/' . SEOPULSE_VERSION,
-                'sslverify'           => $same_host ? (bool) apply_filters('https_local_ssl_verify', false) : true,
+                'sslverify'           => $same_host ? (bool) apply_filters('https_local_ssl_verify', true) : true,
             ],
         );
 

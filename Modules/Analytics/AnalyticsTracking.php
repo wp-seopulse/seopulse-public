@@ -189,6 +189,7 @@ class AnalyticsTracking
 (function(){
     var cfg = window.seopulseEvents || {};
     var siteHost = window.location.hostname;
+    function strip(h){ return h.replace(/^www\./i, ''); }
     var dlRe = (cfg.downloads && cfg.extensions.length)
         ? new RegExp('\\.(' + cfg.extensions.join('|') + ')$', 'i') : null;
 
@@ -223,8 +224,8 @@ class AnalyticsTracking
         if (cfg.outbound) {
             try {
                 var host = new URL(href, window.location.href).hostname;
-                if (host && host !== siteHost) {
-                    send('seopulse_outbound_click', 'click', {
+                if (host && strip(host) !== strip(siteHost)) {
+                    send('seopulse_outbound_click', 'outbound_click', {
                         event_category: 'outbound',
                         event_label: href,
                         transport_type: 'beacon',

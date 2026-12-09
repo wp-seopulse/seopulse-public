@@ -87,6 +87,17 @@ class MetaEngineController extends RestController
         $this->rest_base = 'meta-engine';
     }
 
+    /** ADM-01: delegable with seopulse_manage_metaseo. */
+
+    protected function capabilityArea(): string
+
+    {
+
+        return 'metaseo';
+
+    }
+
+
     /**
      * Registers REST routes.
      */
@@ -442,7 +453,7 @@ class MetaEngineController extends RestController
         static $engine = null;
 
         if ($engine === null) {
-            $engine = new MetaEngine();
+            $engine = MetaEngine::shared();
         }
 
         return $engine;

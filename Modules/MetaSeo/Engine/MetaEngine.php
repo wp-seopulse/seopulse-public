@@ -25,6 +25,9 @@ final class MetaEngine
     /** @var string Service identifier for the Container. */
     public const NAME_SERVICE = 'MetaEngine';
 
+    /** @var self|null Instance shared by every caller of the request. */
+    private static ?self $shared = null;
+
     private VariableRegistry $registry;
     private TemplateParser $parser;
     private ContextResolver $contextResolver;
@@ -54,6 +57,41 @@ final class MetaEngine
         $this->registerCoreProviders();
     }
 
+    /**
+     * The engine every caller of the request should use.
+     *
+     * It is the Container service "MetaEngine" when the Kernel provides one, so
+     * external code and the plugin see the same instance: variable providers and
+     * functions registered once are visible everywhere. Outside the Kernel (tests,
+     * CLI without a booted container) it falls back to a private instance.
+     */
+    public static function shared(): self
+    {
+        if (self::$shared instanceof self) {
+            return self::$shared;
+        }
+
+        $service = null;
+
+        try {
+            $service = \SEOPulse\Core\Kernel::getContainer()->getServiceByName(self::NAME_SERVICE);
+        } catch (\Throwable $e) {
+            $service = null;
+        }
+
+        self::$shared = $service instanceof self ? $service : new self();
+
+        return self::$shared;
+    }
+
+    /**
+     * Forgets the shared instance (tests).
+     */
+    public static function resetShared(): void
+    {
+        self::$shared = null;
+    }
+
     // ------------------------------------------------------------------
     // Public API — resolution
     // ------------------------------------------------------------------
@@ -64,10 +102,15 @@ final class MetaEngine
      * @param string $template e.g. "%%post.title%% %%sep%% %%site.name%%"
      * @param ContextBag|null $context Null = auto-detect from current WP query.
      * @param string $escaping Output escaping context (attr, html, url, json, raw).
+     * @param bool $useCache Whether to use the persistent resolution cache.
      * @return string Resolved and escaped output.
      */
-    public function resolve(string $template, ?ContextBag $context = null, string $escaping = 'attr'): string
-    {
+    public function resolve(
+        string $template,
+        ?ContextBag $context = null,
+        string $escaping = 'attr',
+        bool $useCache = true,
+    ): string {
         if ($template === '') {
             return '';
         }
@@ -79,12 +122,15 @@ final class MetaEngine
 
         $context ??= $this->contextResolver->detect();
 
-        // L2 cache check
-        $cacheKey = CacheLayer::key($template, $context);
-        $cached   = $this->cache->get($cacheKey);
+        // L2 cache check. Sitemap generation can opt out because it resolves
+        // many different URLs in one request and must not persist per-URL data.
+        $cacheKey = $useCache ? CacheLayer::key($template, $context) : '';
+        if ($useCache) {
+            $cached = $this->cache->get($cacheKey);
 
-        if (is_string($cached)) {
-            return $cached;
+            if (is_string($cached)) {
+                return $cached;
+            }
         }
 
         // Parse (or use L0 AST cache)
@@ -96,8 +142,10 @@ final class MetaEngine
         // Sanitise
         $result = $this->security->sanitize($result, $escaping);
 
-        // Store in L2 cache
-        $this->cache->set($cacheKey, $result, postId: $context->getPost()?->ID);
+        // Store in L2 cache only when requested.
+        if ($useCache) {
+            $this->cache->set($cacheKey, $result, postId: $context->getPost()?->ID);
+        }
 
         return $result;
     }
@@ -115,7 +163,7 @@ final class MetaEngine
         $context ??= $this->contextResolver->detect();
         $templates = $this->templateStore->getTemplatesForContext($context);
 
-        return new MetaOutput(
+        $output = new MetaOutput(
             title:              $this->resolveField($templates, 'title', $context),
             description:        $this->resolveField($templates, 'description', $context),
             ogTitle:            $this->resolveField($templates, 'og_title', $context, $templates['title'] ?? ''),
@@ -129,6 +177,9 @@ final class MetaEngine
             canonical:          $this->resolveField($templates, 'canonical', $context, '', 'url'),
             robots:             $templates['robots'] ?? 'index,follow',
         );
+
+        // Extension point: add-ons and themes may adjust the final values (validated, immutable).
+        return MetaOutputFilter::apply($output, $context);
     }
 
     /**

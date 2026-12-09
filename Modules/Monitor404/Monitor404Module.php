@@ -128,6 +128,9 @@ class Monitor404Module extends Module implements ExecuteHooksFrontend, ModuleInt
         );
 
         $this->repo->deleteOlderThan($days);
+
+        // PERF-03: the table is also bounded by size, not only by age.
+        $this->repo->trimToLimit(Monitor404Logger::maxEntries($this->getOption('max_entries', Monitor404Logger::DEFAULT_MAX_ENTRIES)));
     }
 
     private function scheduleCleanupCron(): void

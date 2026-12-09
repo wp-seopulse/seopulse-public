@@ -19,6 +19,8 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Redirections;
 
 use SEOPulse\Core\Database\UrlHash;
+use SEOPulse\Core\Cache\ObjectCache;
+use SEOPulse\Core\Csv\CsvEscaper;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -217,6 +219,33 @@ class RedirectRepository
     }
 
     /**
+     * Finds redirects whose destination is one of the given URLs (chain flattening).
+     *
+     * @param list<string> $targets Destination URLs or paths.
+     * @return array[]
+     */
+    public function findByTarget(array $targets): array
+    {
+        global $wpdb;
+
+        $targets = array_values(array_unique(array_filter($targets, 'is_string')));
+
+        if ([] === $targets) {
+            return [];
+        }
+
+        $placeholders = implode(', ', array_fill(0, count($targets), '%s'));
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $rows = $wpdb->get_results(
+            $wpdb->prepare("SELECT * FROM `{$wpdb->seopulse_redirects}` WHERE target_url IN ({$placeholders})", ...$targets), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+            ARRAY_A,
+        );
+
+        return $rows ?: [];
+    }
+
+    /**
      * Finds the active exact-match rule for a request path (runtime hot path).
      *
      * Case-sensitive match first, then the ignore_case fallback. Both go
@@ -225,6 +254,11 @@ class RedirectRepository
     public function findActiveExact(string $path): ?object
     {
         global $wpdb;
+
+        // PERF-01: no active exact rule => no query at all.
+        if (!RedirectState::hasExact()) {
+            return null;
+        }
 
         $hashed = UrlHash::isReady();
         $hash   = UrlHash::of($path);
@@ -245,6 +279,11 @@ class RedirectRepository
 
         if ($row) {
             return $row;
+        }
+
+        // The case-insensitive fallback only matters when such a rule exists.
+        if (!RedirectState::hasIgnoreCase()) {
+            return null;
         }
 
         $nocase_sql = $hashed
@@ -271,19 +310,33 @@ class RedirectRepository
      */
     public function findActivePatternRules(): array
     {
-        global $wpdb;
+        // PERF-01: nothing to load when the snapshot says there is no pattern rule.
+        if (RedirectState::patternCount() === 0) {
+            return [];
+        }
 
-        $rows = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT * FROM `{$wpdb->seopulse_redirects}`
-                 WHERE match_type IN ('contains','starts_with','ends_with','regex')
-                   AND status = %s
-                 ORDER BY match_type ASC, id ASC",
-                'active',
-            ),
+        $rules = ObjectCache::remember(
+            'pattern_rules',
+            'redirects',
+            HOUR_IN_SECONDS,
+            function (): array {
+                global $wpdb;
+
+                $rows = $wpdb->get_results(
+                    $wpdb->prepare(
+                        "SELECT * FROM `{$wpdb->seopulse_redirects}`
+                         WHERE match_type IN ('contains','starts_with','ends_with','regex')
+                           AND status = %s
+                         ORDER BY match_type ASC, id ASC",
+                        'active',
+                    ),
+                );
+
+                return is_array($rows) ? $rows : [];
+            },
         );
 
-        return is_array($rows) ? $rows : [];
+        return is_array($rules) ? $rules : [];
     }
 
     /**
@@ -451,6 +504,35 @@ class RedirectRepository
     }
 
     // =========================================================================
+    // REGEX VALIDATION
+    // =========================================================================
+
+    /**
+     * Validate the effective rule before it is persisted.
+     *
+     * When updating, omitted fields are read from the existing row so changing
+     * only the source of an existing regex rule cannot bypass validation.
+     *
+     * @param array $data Incoming writable fields.
+     * @param int|null $id Existing redirect ID when updating.
+     * @return true|\WP_Error
+     */
+    public function validateRule(array $data, ?int $id = null)
+    {
+        $existing = $id !== null ? $this->getById($id) : null;
+        $effective = array_merge($existing ?: [], $data);
+        $match_type = sanitize_key((string) ($effective['match_type'] ?? 'exact'));
+
+        if ($match_type !== 'regex') {
+            return true;
+        }
+
+        $source = sanitize_text_field((string) ($effective['source_url'] ?? ''));
+
+        return RegexRedirectEngine::validate($source);
+    }
+
+    // =========================================================================
     // CREATE
     // =========================================================================
 
@@ -478,8 +560,17 @@ class RedirectRepository
             $maintenance_code = null;
         }
 
+        $source_url = sanitize_text_field((string) ($data['source_url'] ?? ''));
+        $validation = $this->validateRule(
+            array_merge($data, ['source_url' => $source_url, 'match_type' => $match_type]),
+        );
+
+        if (is_wp_error($validation)) {
+            return false;
+        }
+
         $insert = [
-            'source_url'        => sanitize_text_field($data['source_url']),
+            'source_url'        => $source_url,
             'target_url'        => $maintenance_code ? '' : esc_url_raw($data['target_url'] ?? ''),
             'redirect_type'     => (int) ($data['redirect_type'] ?? 301),
             'regex'             => $match_type === 'regex' ? 1 : (int) (bool) ($data['regex'] ?? false),
@@ -498,6 +589,10 @@ class RedirectRepository
         [$insert, $formats] = UrlHash::withHash($insert, $formats, $insert['source_url']);
 
         $result = $wpdb->insert($this->table, $insert, $formats);
+
+        if ($result) {
+            RedirectState::invalidate();
+        }
 
         return $result ? (int) $wpdb->insert_id : false;
     }
@@ -591,11 +686,20 @@ class RedirectRepository
             return false;
         }
 
+        $validation = $this->validateRule($update_data, $id);
+        if (is_wp_error($validation)) {
+            return false;
+        }
+
         if (isset($update_data['source_url'])) {
             [$update_data, $formats] = UrlHash::withHash($update_data, $formats, (string) $update_data['source_url']);
         }
 
         $result = $wpdb->update($this->table, $update_data, ['id' => $id], $formats, ['%d']);
+
+        if ($result !== false) {
+            RedirectState::invalidate();
+        }
 
         return $result !== false;
     }
@@ -611,7 +715,13 @@ class RedirectRepository
     {
         global $wpdb;
 
-        return (bool) $wpdb->delete($this->table, ['id' => $id], ['%d']);
+        $deleted = (bool) $wpdb->delete($this->table, ['id' => $id], ['%d']);
+
+        if ($deleted) {
+            RedirectState::invalidate();
+        }
+
+        return $deleted;
     }
 
     /**
@@ -632,9 +742,15 @@ class RedirectRepository
         $placeholders = implode(',', array_fill(0, count($ids), '%d'));
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        return (int) $wpdb->query(
+        $deleted = (int) $wpdb->query(
             $wpdb->prepare("DELETE FROM `{$wpdb->seopulse_redirects}` WHERE id IN ({$placeholders})", ...$ids),
         );
+
+        if ($deleted > 0) {
+            RedirectState::invalidate();
+        }
+
+        return $deleted;
     }
 
     /**
@@ -660,7 +776,7 @@ class RedirectRepository
         $placeholders = implode(',', array_fill(0, count($ids), '%d'));
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        return (int) $wpdb->query(
+        $updated = (int) $wpdb->query(
             $wpdb->prepare(
                 "UPDATE `{$wpdb->seopulse_redirects}` SET status = %s, updated_at = %s WHERE id IN ({$placeholders})",
                 $status,
@@ -668,6 +784,12 @@ class RedirectRepository
                 ...$ids,
             ),
         );
+
+        if ($updated > 0) {
+            RedirectState::invalidate();
+        }
+
+        return $updated;
     }
 
     // =========================================================================
@@ -743,8 +865,11 @@ class RedirectRepository
 
             if (!empty($existing)) {
                 // Update the first match.
-                $this->update((int) $existing[0]['id'], $rule);
-                ++$stats['updated'];
+                if ($this->update((int) $existing[0]['id'], $rule)) {
+                    ++$stats['updated'];
+                } else {
+                    ++$stats['skipped'];
+                }
             } else {
                 if (empty($rule['target_url']) && empty($rule['maintenance_code'])) {
                     ++$stats['skipped'];
@@ -810,7 +935,7 @@ class RedirectRepository
             $line = [];
             foreach ($headers as $h) {
                 $val    = $row[ $h ] ?? '';
-                $line[] = '"' . str_replace('"', '""', (string) $val) . '"';
+                $line[] = '"' . str_replace('"', '""', CsvEscaper::cell($val)) . '"';
             }
             $csv .= implode(',', $line) . "\n";
         }
@@ -921,8 +1046,11 @@ class RedirectRepository
             if ($id_idx !== false && !empty($cols[ $id_idx ]) && is_numeric($cols[ $id_idx ])) {
                 $existing = $this->getById((int) $cols[ $id_idx ]);
                 if ($existing) {
-                    $this->update((int) $cols[ $id_idx ], $row_data);
-                    ++$stats['updated'];
+                    if ($this->update((int) $cols[ $id_idx ], $row_data)) {
+                        ++$stats['updated'];
+                    } else {
+                        ++$stats['skipped'];
+                    }
                     continue;
                 }
             }
@@ -930,8 +1058,11 @@ class RedirectRepository
             // Check for existing source.
             $existing = $this->findBySource($source);
             if (!empty($existing)) {
-                $this->update((int) $existing[0]['id'], $row_data);
-                ++$stats['updated'];
+                if ($this->update((int) $existing[0]['id'], $row_data)) {
+                    ++$stats['updated'];
+                } else {
+                    ++$stats['skipped'];
+                }
             } else {
                 if ($target === '' && empty($row_data['maintenance_code'])) {
                     ++$stats['skipped'];

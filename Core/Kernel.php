@@ -54,6 +54,11 @@ abstract class Kernel
     private static array $scanned = [];
 
     /**
+     * Set when a class could not be loaded during a scan: an incomplete classmap must not be persisted.
+     */
+    private static bool $scanFailed = false;
+
+    /**
      * Plugin configuration data
      *
      * @var array{file: string, slug: string, main_file: string, root: string}
@@ -94,6 +99,9 @@ abstract class Kernel
      */
     public static function buildContainer(): void
     {
+        // Registered first so that failures met while scanning can be logged
+        self::getContainer()->setService(Logger::class);
+
         $classmap = self::loadClassmap();
 
         if ($classmap !== null) {
@@ -101,13 +109,15 @@ abstract class Kernel
                 self::register($type, $className);
             }
         } else {
-            self::$scanned = [];
+            self::$scanned    = [];
+            self::$scanFailed = false;
             self::scanContainer();
-            self::saveClassmap(self::$scanned);
-        }
 
-        // Register the centralized logger as a service (not an action)
-        self::getContainer()->setService(Logger::class);
+            // A scan that met an error is incomplete: persisting it would hide classes until the next flush.
+            if (!self::$scanFailed) {
+                self::saveClassmap(self::$scanned);
+            }
+        }
 
         // Register WP-CLI commands when running in CLI context
         if (defined('WP_CLI') && \WP_CLI) {
@@ -223,6 +233,7 @@ abstract class Kernel
         self::buildClasses($root . '/Modules/Sitemap', 'actions', 'Modules\\Sitemap\\');
         self::buildClasses($root . '/Modules/Content', 'actions', 'Modules\\Content\\');
         self::buildClasses($root . '/Modules/Analytics', 'actions', 'Modules\\Analytics\\');
+        self::buildClasses($root . '/Modules/Indexing', 'actions', 'Modules\\Indexing\\');
         self::buildClasses($root . '/Modules/LocalSeo', 'actions', 'Modules\\LocalSeo\\');
         self::buildClasses($root . '/Modules/I18n', 'actions', 'Modules\\I18n\\');
         self::buildClasses($root . '/Modules/Monitor404', 'actions', 'Modules\\Monitor404\\');
@@ -282,25 +293,33 @@ abstract class Kernel
             return;
         }
 
-        try {
-            $files = array_diff(scandir($path), ['..', '.']);
+        $files = scandir($path);
 
-            foreach ($files as $filename) {
-                $fullPath = $path . '/' . $filename;
+        if ($files === false) {
+            self::$scanFailed = true;
+            self::reportThrowable('Class scan failed', new \RuntimeException('Directory is not readable'), ['namespace' => $namespace]);
 
-                // Ignore subdirectories to avoid duplicates
-                // (subdirectories are registered explicitly in buildContainer)
-                if (is_dir($fullPath)) {
-                    continue;
-                }
+            return;
+        }
 
-                $pathInfo = pathinfo($filename);
-                if (!isset($pathInfo['extension']) || $pathInfo['extension'] !== 'php') {
-                    continue;
-                }
+        foreach (array_diff($files, ['..', '.']) as $filename) {
+            $fullPath = $path . '/' . $filename;
 
-                $className = '\\SEOPulse\\' . $namespace . str_replace('.php', '', $filename);
+            // Ignore subdirectories to avoid duplicates
+            // (subdirectories are registered explicitly in buildContainer)
+            if (is_dir($fullPath)) {
+                continue;
+            }
 
+            $pathInfo = pathinfo($filename);
+            if (!isset($pathInfo['extension']) || $pathInfo['extension'] !== 'php') {
+                continue;
+            }
+
+            $className = '\\SEOPulse\\' . $namespace . str_replace('.php', '', $filename);
+
+            // One broken class must not hide the other classes of the directory
+            try {
                 // Check that the class exists and is instantiable
                 if (!class_exists($className)) {
                     continue;
@@ -313,9 +332,60 @@ abstract class Kernel
 
                 self::register($type, $className);
                 self::$scanned[] = [$type, $className];
+            } catch (\Throwable $e) {
+                self::$scanFailed = true;
+                self::reportThrowable('Class scan failed', $e, ['class' => $className]);
             }
-        } catch (\Throwable $e) {
-            // Silently ignore scan errors
+        }
+    }
+
+    // ---------------------------------------------------------------
+    // Error reporting
+    // ---------------------------------------------------------------
+
+    /**
+     * Records a failure that the bootstrap deliberately survives (the plugin keeps running).
+     *
+     * Written to the SEOPulse log at the error level; when the logger is not available the
+     * failure goes to the PHP error log in debug mode only. Logging never throws, and an
+     * identical failure is written once per request.
+     *
+     * @internal Used by the Kernel and the ModuleManager.
+     *
+     * @param string               $message Short description of what failed.
+     * @param \Throwable           $e       The caught error.
+     * @param array<string, mixed> $context Extra data (class, module, ...).
+     * @return void
+     */
+    public static function reportThrowable(string $message, \Throwable $e, array $context = []): void
+    {
+        static $seen = [];
+
+        $key = $message . '|' . wp_json_encode($context) . '|' . $e->getMessage();
+        if (isset($seen[ $key ])) {
+            return;
+        }
+        $seen[ $key ] = true;
+
+        $context['error'] = $e->getMessage();
+        $context['where'] = basename($e->getFile()) . ':' . $e->getLine();
+
+        try {
+            $logger = self::getContainer()->getServiceByName(Logger::NAME_SERVICE);
+
+            if ($logger instanceof Logger) {
+                $logger->error($message, $context);
+
+                return;
+            }
+        } catch (\Throwable $loggerFailure) {
+            // The logger itself is failing: fall back to the PHP error log below
+            unset($loggerFailure);
+        }
+
+        if (defined('WP_DEBUG') && WP_DEBUG) {
+            // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+            error_log('[SEOPulse] ' . $message . ': ' . wp_json_encode($context));
         }
     }
 
@@ -367,6 +437,7 @@ abstract class Kernel
                 'Admin\\Monitor404Page'                    => null,
                 // Admin components scoped to their module
                 'Admin\\MetaBox\\MetaBoxAnalysis'          => 'content_analysis',
+                'Admin\\IndexingHooks'                    => 'indexing',
                 // Associated API controllers
                 'Api\\MetaSeo\\MetaSeoController'          => 'meta_seo',
                 'Api\\MetaSeo\\MetaEngineController'       => 'meta_seo',
@@ -424,6 +495,9 @@ abstract class Kernel
         // Phase 3: Register namespace mappings for Admin/Api routing
         self::registerNamespaceMappings();
 
+        // ADM-01: SEOPulse capabilities (administrators hold them all, other roles via the role manager).
+        \SEOPulse\Core\Security\Capabilities::register();
+
         /**
          * Fires after the core container and module registry are built.
          *
@@ -434,6 +508,16 @@ abstract class Kernel
          * @param ModuleManager $moduleManager The module manager instance.
          */
         do_action('seopulse_container_built', self::getContainer(), ModuleManager::instance());
+
+        /**
+         * Add-on contract v1: add-ons declare themselves here (see Core/Addon/AddonRegistry).
+         *
+         * Add-ons loaded after this point register straight away with AddonRegistry::instance().
+         *
+         * @since 1.10.0
+         * @param \SEOPulse\Core\Addon\AddonRegistry $registry The add-on registry.
+         */
+        do_action('seopulse_register_addons', \SEOPulse\Core\Addon\AddonRegistry::instance());
 
         // Phase 4: Hook into WordPress lifecycle
         add_action('plugins_loaded', [self::class, 'onPluginsLoaded'], 20);
@@ -455,6 +539,24 @@ abstract class Kernel
 
         // Dispatch non-module container actions (admin pages, API controllers, etc.)
         self::dispatchNonModuleActions();
+    }
+
+    /**
+     * Tells whether a class implements at least one of the given interfaces, without instantiating it.
+     *
+     * @param string       $className  Class FQCN
+     * @param list<string> $interfaces Interface names
+     * @return bool
+     */
+    public static function implementsAny(string $className, array $interfaces): bool
+    {
+        foreach ($interfaces as $interface) {
+            if (is_a($className, $interface, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -497,6 +599,12 @@ abstract class Kernel
                 }
 
                 if (!is_object($className)) {
+                    // Only classes that declare hooks are built: value objects, helpers and
+                    // singletons found by the directory scan must never be instantiated here.
+                    if (!self::implementsAny($className, [ExecuteHooks::class, ExecuteHooksAdmin::class, ExecuteHooksFrontend::class])) {
+                        continue;
+                    }
+
                     $instance = new $className();
                 }
 
@@ -513,7 +621,12 @@ abstract class Kernel
                     $instance->hooks();
                 }
             } catch (\Throwable $e) {
-                // Continue silently
+                // One failing class must not stop the others: record it and carry on
+                self::reportThrowable(
+                    'Action dispatch failed',
+                    $e,
+                    ['class' => is_object($className) ? get_class($className) : (is_string($className) ? $className : '')],
+                );
             }
         }
     }
@@ -529,7 +642,7 @@ abstract class Kernel
 
         foreach (self::getContainer()->getActions() as $className) {
             try {
-                if (!is_string($className) || !class_exists($className)) {
+                if (!is_string($className) || !class_exists($className) || !self::implementsAny($className, [ActivationHook::class])) {
                     continue;
                 }
                 $instance = new $className();
@@ -537,7 +650,7 @@ abstract class Kernel
                     $instance->activate();
                 }
             } catch (\Throwable $e) {
-                // Continue silently
+                self::reportThrowable('Activation hook failed', $e, ['class' => is_string($className) ? $className : '']);
             }
         }
     }
@@ -551,7 +664,7 @@ abstract class Kernel
     {
         foreach (self::getContainer()->getActions() as $className) {
             try {
-                if (!is_string($className) || !class_exists($className)) {
+                if (!is_string($className) || !class_exists($className) || !self::implementsAny($className, [DeactivationHook::class])) {
                     continue;
                 }
                 $instance = new $className();
@@ -559,7 +672,7 @@ abstract class Kernel
                     $instance->deactivate();
                 }
             } catch (\Throwable $e) {
-                // Continue silently
+                self::reportThrowable('Deactivation hook failed', $e, ['class' => is_string($className) ? $className : '']);
             }
         }
     }

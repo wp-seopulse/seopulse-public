@@ -3,8 +3,7 @@
 /**
  * Regex Redirect Engine
  *
- * Provides centralized regex matching with capture-group replacement.
- * Capture-group replacement ($0, $1…) is gated behind Pro.
+ * Provides bounded regex matching with capture-group replacement.
  *
  * @package SEOPulse\Modules\Redirections
  * @since 1.0.0
@@ -20,27 +19,39 @@ if (!defined('ABSPATH')) {
 
 class RegexRedirectEngine
 {
-    /**
-     * Maximum allowed regex pattern length to prevent ReDoS.
-     */
+    /** Maximum allowed regex pattern length (characters, or bytes without mbstring). */
     private const MAX_PATTERN_LENGTH = 500;
 
+    /** Maximum subject length evaluated by a redirect regex. */
+    private const MAX_SUBJECT_LENGTH = 8192;
+
+    /** PCRE limits applied to every redirect match. */
+    private const PCRE_MATCH_LIMIT = 10000;
+    private const PCRE_DEPTH_LIMIT = 1000;
+
+    /** @var array<string, true|\WP_Error> */
+    private static array $validation_cache = [];
+
+    /** @var array<string, true> */
+    private static array $reported_patterns = [];
+
     /**
-     * Validate a regex pattern for safety and correctness.
+     * Validate a raw regex pattern (without delimiters).
      *
-     * @param string $pattern Raw regex pattern (without delimiters).
-     * @return true|\WP_Error True when valid, WP_Error otherwise.
+     * @param string $pattern Raw regex pattern.
+     * @return true|\WP_Error
      */
     public static function validate(string $pattern)
     {
         if ($pattern === '') {
-            return new \WP_Error(
-                'regex_empty',
-                __('Regex pattern cannot be empty.', 'seopulse'),
-            );
+            return new \WP_Error('regex_empty', __('Regex pattern cannot be empty.', 'seopulse'));
         }
 
-        if (mb_strlen($pattern) > self::MAX_PATTERN_LENGTH) {
+        $pattern_length = function_exists('mb_strlen')
+            ? mb_strlen($pattern, 'UTF-8')
+            : strlen($pattern);
+
+        if ($pattern_length > self::MAX_PATTERN_LENGTH) {
             return new \WP_Error(
                 'regex_too_long',
                 sprintf(
@@ -51,18 +62,16 @@ class RegexRedirectEngine
             );
         }
 
-        // Block known catastrophic back-tracking patterns.
-        if (self::is_dangerous($pattern)) {
+        if (self::isDangerous($pattern)) {
             return new \WP_Error(
                 'regex_dangerous',
                 __('This regex pattern could cause excessive processing and has been rejected.', 'seopulse'),
             );
         }
 
-        // Attempt a test match to catch syntax errors.
-        $delimited = self::delimit($pattern);
+        $compiled = self::compile($pattern, true);
         // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-        $result = @preg_match($delimited, '');
+        $result = @preg_match($compiled, '');
 
         if ($result === false) {
             return new \WP_Error(
@@ -77,32 +86,45 @@ class RegexRedirectEngine
     /**
      * Test whether a URI matches a regex pattern.
      *
-     * @param string $pattern Raw regex pattern (without delimiters).
-     * @param string $uri Request URI to test against.
-     * @return bool
+     * Invalid legacy rules and PCRE failures are treated as non-matches.
      */
-    public static function matches(string $pattern, string $uri): bool
+    public static function matches(string $pattern, string $uri, bool $case_insensitive = true): bool
     {
-        $delimited = self::delimit($pattern);
-
-        // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-        return (bool) @preg_match($delimited, $uri);
+        return self::match($pattern, $uri, $case_insensitive)['matched'];
     }
 
     /**
      * Match a URI and return captured groups.
      *
-     * @param string $pattern Raw regex pattern (without delimiters).
+     * @param string $pattern Raw regex pattern.
      * @param string $uri Request URI.
-     * @return array{matched: bool, captures: string[]}
+     * @return array{matched: bool, captures: array<int|string, string>}
      */
-    public static function match(string $pattern, string $uri): array
+    public static function match(string $pattern, string $uri, bool $case_insensitive = true): array
     {
-        $delimited = self::delimit($pattern);
-        $matches   = [];
+        $validation = self::getValidation($pattern);
 
+        if (is_wp_error($validation)) {
+            self::reportFailure($pattern, $validation->get_error_code());
+
+            return ['matched' => false, 'captures' => []];
+        }
+
+        if (strlen($uri) > self::MAX_SUBJECT_LENGTH) {
+            self::reportFailure($pattern, 'regex_subject_too_long');
+
+            return ['matched' => false, 'captures' => []];
+        }
+
+        $matches = [];
         // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-        $result = @preg_match($delimited, $uri, $matches);
+        $result = @preg_match(self::compile($pattern, $case_insensitive), $uri, $matches);
+
+        if ($result === false) {
+            self::reportFailure($pattern, 'regex_execution_error_' . preg_last_error());
+
+            return ['matched' => false, 'captures' => []];
+        }
 
         return [
             'matched'  => $result === 1,
@@ -113,60 +135,186 @@ class RegexRedirectEngine
     /**
      * Apply capture-group replacement to a target URL.
      *
-     * Replaces $0, $1, $2… in the target with matched groups.
-     *
      * @param string $target Target URL template with $N placeholders.
-     * @param string[] $captures Captured groups from match().
-     * @return string Resolved target URL.
+     * @param array<int|string, string> $captures Captured groups from match().
      */
     public static function applyCaptures(string $target, array $captures): string
     {
-        foreach ($captures as $index => $value) {
-            $target = str_replace('$' . $index, $value, $target);
-        }
+        // Single pass: a captured value is never re-scanned, so a request URL that itself
+        // contains "$1" cannot be expanded again, and "$10" is not mistaken for "$1" + "0".
+        $result = preg_replace_callback(
+            '/\$\{(\d{1,2})\}|\$(\d{1,2})/',
+            static function (array $m) use ($captures): string {
+                if (isset($m[2]) && $m[2] !== '') {
+                    $digits = $m[2];
 
-        return $target;
+                    // Two digits: prefer the two-digit group, else group N followed by a literal digit.
+                    if (strlen($digits) === 2 && !array_key_exists((int) $digits, $captures)) {
+                        $first = (int) $digits[0];
+
+                        return array_key_exists($first, $captures)
+                            ? (string) $captures[ $first ] . $digits[1]
+                            : $m[0];
+                    }
+                } else {
+                    $digits = $m[1];
+                }
+
+                $index = (int) $digits;
+
+                return array_key_exists($index, $captures) ? (string) $captures[ $index ] : $m[0];
+            },
+            $target,
+        );
+
+        return $result ?? $target;
     }
 
-    /**
-     * Whether regex redirects are available.
-     *
-     * @return bool
-     */
+    /** Whether regex redirects are available. */
     public static function isAvailable(): bool
     {
-        return true;
+        return function_exists('preg_match');
     }
 
     /**
-     * Wrap a raw pattern with delimiters and a case-insensitive flag.
+     * Return a cached validation result.
      *
-     * @param string $pattern Raw regex.
-     * @return string Delimited regex ready for preg_match().
+     * @return true|\WP_Error
      */
-    private static function delimit(string $pattern): string
+    private static function getValidation(string $pattern)
     {
-        return '@' . str_replace('@', '\\@', $pattern) . '@i';
-    }
+        $key = hash('sha256', $pattern);
 
-    /**
-     * Detect patterns likely to cause catastrophic back-tracking.
-     *
-     * @param string $pattern Raw regex.
-     * @return bool
-     */
-    private static function is_dangerous(string $pattern): bool
-    {
-        // Nested quantifiers: (a+)+ , (a*)*  , (a+)*  etc.
-        if (preg_match('/\([^)]*[+*][^)]*\)[+*]/', $pattern)) {
-            return true;
+        if (!array_key_exists($key, self::$validation_cache)) {
+            self::$validation_cache[$key] = self::validate($pattern);
         }
 
-        // Overlapping alternatives inside repetition: (a|a)+
-        if (preg_match('/\(([^|)]+)\|\1\)[+*]/', $pattern)) {
-            return true;
+        return self::$validation_cache[$key];
+    }
+
+    /**
+     * Compile a raw pattern with bounded PCRE resource limits.
+     *
+     * The chosen delimiter is escaped only when it is not already escaped.
+     */
+    private static function compile(string $pattern, bool $case_insensitive): string
+    {
+        $delimiter = '~';
+        $escaped   = '';
+        $slashes   = 0;
+        $length    = strlen($pattern);
+
+        for ($i = 0; $i < $length; ++$i) {
+            $char = $pattern[$i];
+
+            if ($char === $delimiter && ($slashes % 2) === 0) {
+                $escaped .= '\\';
+            }
+
+            $escaped .= $char;
+            $slashes = $char === '\\' ? $slashes + 1 : 0;
+        }
+
+        return $delimiter
+            . '(*LIMIT_MATCH=' . self::PCRE_MATCH_LIMIT . ')'
+            . '(*LIMIT_DEPTH=' . self::PCRE_DEPTH_LIMIT . ')'
+            . $escaped
+            . $delimiter
+            . ($case_insensitive ? 'i' : '');
+    }
+
+    /**
+     * Conservative detection of nested or ambiguous quantified groups.
+     *
+     * This supplements (but does not replace) the PCRE runtime limits.
+     */
+    private static function isDangerous(string $pattern): bool
+    {
+        // A quantified group containing another quantifier can backtrack
+        // exponentially, e.g. (a+)+, (.*)* or (a{1,})+.
+        if (preg_match('/\((?:\?:)?([^()]*)\)(?:[+*]|\{\d+(?:,\d*)?\})/', $pattern, $group)) {
+            $has_inner_quantifier = preg_match('/[+*]|\{\d+(?:,\d*)?\}/', $group[1]) === 1;
+            $has_alternatives = strpos($group[1], '|') !== false;
+
+            if ($has_inner_quantifier && (!$has_alternatives || self::hasOverlappingAlternatives($group[1]))) {
+                return true;
+            }
+
+            // Repeated groups with overlapping alternatives can have many
+            // equivalent paths, e.g. (a|aa)+ or (foo|foobar)*.
+            if (self::hasOverlappingAlternatives($group[1])) {
+                return true;
+            }
         }
 
         return false;
+    }
+
+    /**
+     * Detect alternatives with a common literal prefix inside a repeated group.
+     */
+    private static function hasOverlappingAlternatives(string $group): bool
+    {
+        $alternatives = explode('|', $group);
+        $count = count($alternatives);
+
+        if ($count < 2) {
+            return false;
+        }
+
+        for ($i = 0; $i < $count; ++$i) {
+            $left = $alternatives[$i];
+
+            for ($j = $i + 1; $j < $count; ++$j) {
+                $right   = $alternatives[$j];
+                $shorter = strlen($left) <= strlen($right) ? $left : $right;
+                $longer  = strlen($left) > strlen($right) ? $left : $right;
+
+                if ($shorter === '' || str_starts_with($longer, $shorter)) {
+                    return true;
+                }
+
+                // Same initial literal can still force backtracking even when
+                // neither complete alternative is a prefix of the other.
+                if ($left !== '' && $right !== '' && $left[0] === $right[0]
+                    && !in_array($left[0], ['\\', '^', '$', '[', '(', '.', '?', '*', '+', '{'], true)
+                ) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** Report a broken stored rule once per pattern per request. */
+    private static function reportFailure(string $pattern, string $code): void
+    {
+        $key = hash('sha256', $pattern);
+
+        if (isset(self::$reported_patterns[$key])) {
+            return;
+        }
+
+        self::$reported_patterns[$key] = true;
+
+        try {
+            if (function_exists('\SEOPulse\seopulse_get_service')) {
+                $logger = \SEOPulse\seopulse_get_service('Logger');
+                if (is_object($logger) && method_exists($logger, 'warning')) {
+                    $logger->warning(
+                        __('An invalid or unsafe regex redirect rule was skipped.', 'seopulse'),
+                        [
+                            'code'         => $code,
+                            'pattern_hash' => $key,
+                        ],
+                    );
+                }
+            }
+        } catch (\Throwable $exception) {
+            // Diagnostics must never interrupt frontend redirect processing.
+        }
+
+        do_action('seopulse_regex_redirect_skipped', $code, $key);
     }
 }

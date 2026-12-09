@@ -155,7 +155,7 @@ final class ImageSeoRenderer
             return '';
         }
 
-        $this->engine ??= new MetaEngine();
+        $this->engine ??= MetaEngine::shared();
 
         return trim(sanitize_text_field($this->engine->resolve($format, $context, 'raw')));
     }

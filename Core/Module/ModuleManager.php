@@ -24,6 +24,7 @@ use SEOPulse\Core\Constants\Options;
 use SEOPulse\Core\Contracts\ExecuteHooksAdmin;
 use SEOPulse\Core\Contracts\ExecuteHooksFrontend;
 use SEOPulse\Core\Contracts\ModuleInterface;
+use SEOPulse\Core\Kernel;
 
 /**
  * ModuleManager — Singleton orchestrator.
@@ -138,7 +139,7 @@ final class ModuleManager
             }
 
             // Gate Pro add-on modules behind the license checker
-            if ($definition->pro && !$this->isProLicensed()) {
+            if ($definition->pro && !$this->isProActive()) {
                 continue;
             }
 
@@ -232,7 +233,7 @@ final class ModuleManager
                 'enabled'     => $enabled,
                 'effective'   => $enabled
                     && $this->areDependenciesMet($def, $enabledStates)
-                    && (!$def->pro || $this->isProLicensed()),
+                    && (!$def->pro || $this->isProActive()),
                 'requires'    => $def->requires,
             ];
         }
@@ -274,6 +275,8 @@ final class ModuleManager
 
             return new $className();
         } catch (\Throwable $e) {
+            Kernel::reportThrowable('Module instantiation failed', $e, ['module' => $key]);
+
             return null;
         }
     }
@@ -298,14 +301,20 @@ final class ModuleManager
             return false;
         }
 
-        $def = $this->definitions[ $key ];
+        $def     = $this->definitions[ $key ];
+        $enabled = $this->getEnabledStates();
 
-        // Block enabling add-on Pro modules without a registered checker
-        if ($def->pro && !$this->isProLicensed()) {
+        // A module must not be enabled while one of its dependencies is
+        // missing, disabled, or part of a dependency cycle.
+        if (!$this->areDependenciesMet($def, $enabled)) {
             return false;
         }
 
-        $enabled         = $this->getEnabledStates();
+        // Block enabling add-on Pro modules without a valid license.
+        if ($def->pro && !$this->isProActive()) {
+            return false;
+        }
+
         $enabled[ $key ] = true;
         update_option(Options::MODULES_ENABLED, $enabled);
 
@@ -335,12 +344,26 @@ final class ModuleManager
         $enabled         = $this->getEnabledStates();
         $enabled[ $key ] = false;
 
-        // Cascade: disable modules that require this one
-        foreach ($this->definitions as $depKey => $depDef) {
-            if (in_array($key, $depDef->requires, true)) {
-                $enabled[ $depKey ] = false;
+        // Disable all transitive dependants, not only direct dependants.
+        $disabled = [$key => true];
+        do {
+            $changed = false;
+
+            foreach ($this->definitions as $depKey => $depDef) {
+                if (isset($disabled[ $depKey ])) {
+                    continue;
+                }
+
+                foreach ($depDef->requires as $requiredKey) {
+                    if (isset($disabled[ $requiredKey ])) {
+                        $enabled[ $depKey ]  = false;
+                        $disabled[ $depKey ] = true;
+                        $changed              = true;
+                        break;
+                    }
+                }
             }
-        }
+        } while ($changed);
 
         update_option(Options::MODULES_ENABLED, $enabled);
 
@@ -378,7 +401,7 @@ final class ModuleManager
                 }
 
                 return $this->isEnabled($moduleKey, $enabledStates)
-                    && (!($this->definitions[ $moduleKey ]->pro ?? false) || $this->isProLicensed());
+                    && (!($this->definitions[ $moduleKey ]->pro ?? false) || $this->isProActive());
             }
         }
 
@@ -386,7 +409,7 @@ final class ModuleManager
         foreach ($this->definitions as $def) {
             if ($def->namespace !== null && str_starts_with($normalized, ltrim($def->namespace, '\\'))) {
                 return $this->isEnabled($def->key, $enabledStates)
-                    && (!$def->pro || $this->isProLicensed());
+                    && (!$def->pro || $this->isProActive());
             }
         }
 
@@ -430,8 +453,13 @@ final class ModuleManager
      */
     private function isEnabled(string $key, array $enabledStates): bool
     {
-        if (!isset($enabledStates[ $key ])) {
-            return $this->definitions[ $key ]->default ?? true;
+        // Unknown dependencies must fail closed instead of being treated as enabled.
+        if (!isset($this->definitions[ $key ])) {
+            return false;
+        }
+
+        if (!array_key_exists($key, $enabledStates)) {
+            return $this->definitions[ $key ]->default;
         }
 
         return (bool) $enabledStates[ $key ];
@@ -444,7 +472,7 @@ final class ModuleManager
      * are never blocked. An external add-on plugin may override this
      * via setLicenseChecker() for its own Pro modules.
      */
-    private function isProLicensed(): bool
+    private function isProActive(): bool
     {
         if ($this->licenseChecker === null) {
             return true;
@@ -456,10 +484,29 @@ final class ModuleManager
     /**
      * Checks that all required modules are enabled.
      */
-    private function areDependenciesMet(ModuleDefinition $def, array $enabledStates): bool
-    {
+    private function areDependenciesMet(
+        ModuleDefinition $def,
+        array $enabledStates,
+        array $visiting = [],
+    ): bool {
+        if (isset($visiting[ $def->key ])) {
+            return false;
+        }
+
+        $visiting[ $def->key ] = true;
+
         foreach ($def->requires as $reqKey) {
-            if (!$this->isEnabled($reqKey, $enabledStates)) {
+            $dependency = $this->definitions[ $reqKey ] ?? null;
+
+            if (
+                $dependency === null
+                || !$this->isEnabled($reqKey, $enabledStates)
+                || ($dependency->pro && !$this->isProActive())
+            ) {
+                return false;
+            }
+
+            if (!$this->areDependenciesMet($dependency, $enabledStates, $visiting)) {
                 return false;
             }
         }
@@ -511,11 +558,12 @@ final class ModuleManager
             }
         }
 
-        // Append any remaining (circular dependency fallback)
-        foreach (array_keys($this->definitions) as $key) {
-            if (!in_array($key, $sorted, true)) {
-                $sorted[] = $key;
-            }
+        // Do not boot modules left out by Kahn's algorithm: they are part of
+        // a dependency cycle or depend on a module in that cycle.
+        if (count($sorted) !== count($this->definitions)) {
+            $unresolved = array_values(array_diff(array_keys($this->definitions), $sorted));
+
+            do_action('seopulse_module_dependency_cycle', $unresolved, $this->definitions);
         }
 
         return $sorted;

@@ -209,9 +209,22 @@ class Assets implements ExecuteHooks
      */
     private function is_seopulse_page(string $hook): bool
     {
-        return $hook === 'toplevel_page_seopulse'
+        $is_page = $hook === 'toplevel_page_seopulse'
             || str_starts_with($hook, 'seopulse_page_')
             || str_starts_with($hook, 'admin_page_seopulse');
+
+        /**
+         * Filters whether the current admin screen belongs to SEOPulse.
+         *
+         * Add-ons (SEOPulse PRO) use it to flag screens that are not registered
+         * as sub-menus of the `seopulse` parent page, so they still receive the
+         * admin header and the global admin assets.
+         *
+         * @since 1.9.5
+         * @param bool $is_page Whether the screen belongs to SEOPulse.
+         * @param string $hook Current admin page hook.
+         */
+        return (bool) apply_filters('seopulse_is_admin_page', $is_page, $hook);
     }
 
     /**
@@ -481,11 +494,17 @@ class Assets implements ExecuteHooks
 
         // Admin Page Header SPA — on all pages
         if ($this->is_seopulse_page($hook)) {
-            $this->enqueue_adminpageheader_assets();
+            $this->enqueue_adminpageheader_assets($hook);
         }
     }
 
-    private function enqueue_adminpageheader_assets(): void
+    /**
+     * Enqueues the admin page header SPA (breadcrumb, score, command palette, panels).
+     *
+     * @param string $hook Current admin page hook.
+     * @return void
+     */
+    private function enqueue_adminpageheader_assets(string $hook): void
     {
         $asset_path = SEOPULSE_PLUGIN_DIR . 'assets/build/admin-page-header.asset.php';
 
@@ -505,14 +524,81 @@ class Assets implements ExecuteHooks
 
         wp_set_script_translations('seopulse-admin-page-header', 'seopulse', SEOPULSE_PLUGIN_DIR . 'languages');
 
-        wp_localize_script(
-            'seopulse-admin-page-header',
-            'seopulseAdminHeader',
-            [
-                'restUrl'  => rest_url('seopulse/v1'),
-                'nonce'    => wp_create_nonce('wp_rest'),
-            ],
-        );
+        /**
+         * Filters the data exposed to the admin header SPA (window.seopulseAdminHeader).
+         *
+         * Public API shared with add-ons: do not rename keys without a deprecation cycle.
+         * `commands` lists the command palette entries (same shape as
+         * `seopulse_command_palette_items`), `isProActive` is switched on by SEOPulse PRO,
+         * `brandName` (optional) is shown in the breadcrumb between the home icon and the page title, e.g. a white label name.
+         *
+         * @since 1.9.5
+         * @param array<string, mixed> $data Header data.
+         * @param string $hook Current admin page hook.
+         */
+        $data = apply_filters('seopulse_admin_header_data', [
+            'restUrl'  => rest_url('seopulse/v1'),
+            'nonce'    => wp_create_nonce('wp_rest'),
+            'isProActive'    => false,
+            'brandName' => '',
+            'commands' => $this->get_command_palette_items(),
+        ], $hook);
+
+        // Normalise what add-ons returned. The brand name is only honoured for add-ons
+        // that declare themselves (`isPro`); it is ignored otherwise.
+        // Dashboard blocks of add-ons, listed in the "Dashboard sections visibility" panel.
+        $data['dashboardWidgets'] = \SEOPulse\Api\DashboardController::get_extension_widgets();
+
+        $data['isProActive']     = !empty($data['isProActive']);
+        $data['brandName'] = $data['isProActive'] && is_string($data['brandName'] ?? null)
+            ? sanitize_text_field($data['brandName'])
+            : '';
+
+        wp_localize_script('seopulse-admin-page-header', 'seopulseAdminHeader', $data);
+
+        /**
+         * Fires once the admin header bundle is enqueued.
+         *
+         * Add-ons hook here to enqueue scripts depending on `seopulse-admin-page-header`
+         * (the handle is guaranteed to be registered at this point).
+         *
+         * @since 1.9.5
+         * @param string $hook Current admin page hook.
+         */
+        do_action('seopulse_admin_header_enqueued', $hook);
+    }
+
+    /**
+     * Returns the command palette entries, shared by the admin header and the dashboard.
+     *
+     * Each entry: `label`, `icon` (dashicons slug), then either `url` or
+     * `type` = 'action' + `action`; `desc` is optional.
+     *
+     * @return array<int, array<string, string>>
+     */
+    private function get_command_palette_items(): array
+    {
+        $commands = [
+            ['label' => __('Dashboard', 'seopulse'), 'icon' => 'admin-home', 'url' => admin_url('admin.php?page=seopulse')],
+            ['label' => __('Setup Wizard', 'seopulse'), 'icon' => 'admin-generic', 'url' => admin_url('admin.php?page=seopulse-setup-wizard')],
+            ['label' => __('Meta SEO', 'seopulse'), 'icon' => 'tag', 'url' => admin_url('admin.php?page=seopulse-meta-seo')],
+            ['label' => __('Sitemap', 'seopulse'), 'icon' => 'networking', 'url' => admin_url('admin.php?page=seopulse-sitemap')],
+            ['label' => __('Redirections', 'seopulse'), 'icon' => 'randomize', 'url' => admin_url('admin.php?page=seopulse-redirections')],
+            ['label' => __('404 Monitor', 'seopulse'), 'icon' => 'warning', 'url' => admin_url('admin.php?page=seopulse-404-monitor')],
+            ['label' => __('Indexation', 'seopulse'), 'icon' => 'upload', 'url' => admin_url('admin.php?page=seopulse-indexing')],
+            ['label' => __('Analytics', 'seopulse'), 'icon' => 'chart-line', 'url' => admin_url('admin.php?page=seopulse-analytics')],
+            ['label' => __('Image Diagnostic', 'seopulse'), 'icon' => 'format-image', 'url' => admin_url('admin.php?page=seopulse-meta-seo#tab=image-diagnostic')],
+            ['label' => __('Logs', 'seopulse'), 'icon' => 'list-view', 'url' => admin_url('admin.php?page=seopulse-logs')],
+            ['label' => __('Refresh KPI data', 'seopulse'), 'icon' => 'update', 'type' => 'action', 'action' => 'refresh-kpis'],
+        ];
+
+        /**
+         * Filters the command palette entries (admin header and dashboard).
+         *
+         * @since 1.9.5
+         * @param array<int, array<string, string>> $commands Palette entries.
+         */
+        return apply_filters('seopulse_command_palette_items', $commands);
     }
 
     /**
@@ -542,32 +628,33 @@ class Assets implements ExecuteHooks
 
         wp_set_script_translations('seopulse-dashboard', 'seopulse', SEOPULSE_PLUGIN_DIR . 'languages');
 
-        wp_localize_script(
-            'seopulse-dashboard',
-            'seopulseDashboard',
-            [
-                'restUrl'   => rest_url('seopulse/v1/'),
-                'nonce'     => wp_create_nonce('wp_rest'),
-                'version'   => SEOPULSE_VERSION,
-                'assetsUrl' => SEOPULSE_ASSETS_URL,
-                'adminUrl'  => admin_url(),
-                'commands'  => [
-                    ['label' => __('Dashboard', 'seopulse'),         'icon' => 'admin-home',    'url' => admin_url('admin.php?page=seopulse')],
-                    ['label' => __('Setup Wizard', 'seopulse'),      'icon' => 'admin-generic', 'url' => admin_url('admin.php?page=seopulse-setup-wizard')],
-                    ['label' => __('Meta SEO', 'seopulse'),          'icon' => 'tag',           'url' => admin_url('admin.php?page=seopulse-meta-seo')],
-                    ['label' => __('Sitemap', 'seopulse'),           'icon' => 'networking',    'url' => admin_url('admin.php?page=seopulse-sitemap')],
-                    ['label' => __('Redirections', 'seopulse'),      'icon' => 'randomize',     'url' => admin_url('admin.php?page=seopulse-redirections')],
-                    ['label' => __('404 Monitor', 'seopulse'),       'icon' => 'warning',       'url' => admin_url('admin.php?page=seopulse-404-monitor')],
-                    ['label' => __('Indexation', 'seopulse'),        'icon' => 'upload',        'url' => admin_url('admin.php?page=seopulse-indexing')],
-                    ['label' => __('Analytics', 'seopulse'),         'icon' => 'chart-line',    'url' => admin_url('admin.php?page=seopulse-analytics')],
-                    ['label' => __('Image Diagnostic', 'seopulse'),  'icon' => 'format-image',  'url' => admin_url('admin.php?page=seopulse-meta-seo#tab=image-diagnostic')],
-                    ['label' => __('Logs', 'seopulse'),              'icon' => 'list-view',     'url' => admin_url('admin.php?page=seopulse-logs')],
-                    ['label' => __('Refresh KPI data', 'seopulse'),  'icon' => 'update',        'type' => 'action', 'action' => 'refresh-kpis'],
-                    // Per-user dashboard layout (block order + section visibility), saved in user meta.
-                    'layout'    => \SEOPulse\Api\DashboardController::get_layout(get_current_user_id()),
-                ],
-            ],
-        );
+        $config = [
+            'restUrl'   => rest_url('seopulse/v1/'),
+            'nonce'     => wp_create_nonce('wp_rest'),
+            'version'   => SEOPULSE_VERSION,
+            'assetsUrl' => SEOPULSE_ASSETS_URL,
+            'adminUrl'  => admin_url(),
+            'commands'  => $this->get_command_palette_items(),
+            // Per-user dashboard layout (block order + section visibility), saved in user meta.
+            'layout'    => \SEOPulse\Api\DashboardController::get_layout(get_current_user_id()),
+            // Blocks contributed by add-ons (filter `seopulse_dashboard_widgets`).
+            'widgets'   => \SEOPulse\Api\DashboardController::get_extension_widgets(),
+            // Add-ons listed in the "SEOPulse Suite" card (filter `seopulse_suite_plugins`).
+            'suitePlugins' => \SEOPulse\Api\DashboardController::get_suite_plugins(),
+        ];
+
+        /**
+         * Filters the data localised to the dashboard app (window.seopulseDashboard).
+         *
+         * Add-ons use it to expose their own data, e.g. a `pro` key that the dashboard
+         * reads to display add-on blocks (only present when the add-on is licensed).
+         *
+         * @since 1.9.3
+         * @param array<string, mixed> $config Dashboard configuration.
+         */
+        $config = apply_filters('seopulse_dashboard_config', $config);
+
+        wp_localize_script('seopulse-dashboard', 'seopulseDashboard', $config);
     }
 
     /**

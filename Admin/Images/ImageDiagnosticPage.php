@@ -66,7 +66,7 @@ class ImageDiagnosticPage implements ExecuteHooksAdmin
             'seopulse',
             __('Image Diagnostic', 'seopulse'),
             AdminPageContent::menuLabel('meta_seo', __('Image Diagnostic', 'seopulse')),
-            'manage_options',
+            \SEOPulse\Core\Security\Capabilities::cap('metaseo'),
             $this->page_slug,
             [$this, 'render_page'],
         );

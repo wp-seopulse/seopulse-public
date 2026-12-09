@@ -649,36 +649,12 @@ class BreadcrumbRenderer implements ExecuteHooks
     }
 
     /**
-     * Picks the primary category for a post.
-     *
-     * Respects Yoast/RankMath primary category meta if present,
-     * otherwise returns the first category.
+     * Picks the primary category for a post (see PrimaryCategory).
      *
      * @param \WP_Term[] $categories
      */
     private function get_primary_category(array $categories, int $post_id): \WP_Term
     {
-        // Check SEOPulse own primary category meta (future-proof)
-        $primary_id = (int) get_post_meta($post_id, '_seopulse_primary_category', true);
-
-        // Fallback to Yoast primary category
-        if ($primary_id === 0) {
-            $primary_id = (int) get_post_meta($post_id, '_yoast_wpseo_primary_category', true);
-        }
-
-        // Fallback to RankMath primary category
-        if ($primary_id === 0) {
-            $primary_id = (int) get_post_meta($post_id, 'rank_math_primary_category', true);
-        }
-
-        if ($primary_id > 0) {
-            foreach ($categories as $cat) {
-                if ($cat->term_id === $primary_id) {
-                    return $cat;
-                }
-            }
-        }
-
-        return $categories[0];
+        return PrimaryCategory::resolve($categories, $post_id) ?? $categories[0];
     }
 }

@@ -30,6 +30,34 @@ if (!defined('ABSPATH')) {
 	</p>
 </div>
 
+<?php
+// SEO-04: primary category, only when the post has several to choose from.
+$seopulse_categories = is_object_in_taxonomy(get_post_type($post), 'category') ? get_the_category($post->ID) : [];
+if (is_array($seopulse_categories) && count($seopulse_categories) > 1) :
+    $seopulse_primary = \SEOPulse\Modules\MetaSeo\PrimaryCategory::resolve(array_values($seopulse_categories), $post->ID);
+    $seopulse_chosen  = (int) get_post_meta($post->ID, \SEOPulse\Modules\MetaSeo\PrimaryCategory::META, true);
+    ?>
+<div class="seopulse-meta-input-group">
+	<label for="seopulse_primary_category"><?php esc_html_e('Primary category', 'seopulse'); ?></label>
+	<select name="seopulse_primary_category" id="seopulse_primary_category" class="widefat">
+		<option value="0">
+			<?php
+            /* translators: %s: category name */
+            echo esc_html(sprintf(__('Automatic (%s)', 'seopulse'), $seopulse_primary ? $seopulse_primary->name : ''));
+            ?>
+		</option>
+		<?php foreach ($seopulse_categories as $seopulse_category) : ?>
+			<option value="<?php echo esc_attr((string) $seopulse_category->term_id); ?>" <?php selected($seopulse_chosen, (int) $seopulse_category->term_id); ?>>
+				<?php echo esc_html($seopulse_category->name); ?>
+			</option>
+		<?php endforeach; ?>
+	</select>
+	<p class="description">
+		<?php esc_html_e('The category used in the breadcrumb, in the address when it contains the category, and for the {category} variable. Save the post after changing its categories to see them here.', 'seopulse'); ?>
+	</p>
+</div>
+<?php endif; ?>
+
 <div class="seopulse-meta-input-group">
 	<label
 		for="seopulse_meta_title"><?php esc_html_e('Meta Title', 'seopulse'); ?></label>

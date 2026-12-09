@@ -61,7 +61,7 @@ class MetaSeoSettings implements ExecuteHooksAdmin
             'seopulse',
             __('Titles & Metas', 'seopulse'),
             AdminPageContent::menuLabel('meta_seo', __('Titles & Metas', 'seopulse')),
-            'manage_options',
+            \SEOPulse\Core\Security\Capabilities::cap('metaseo'),
             $this->page_slug,
             [$this, 'render_settings_page'],
         );
@@ -277,7 +277,7 @@ class MetaSeoSettings implements ExecuteHooksAdmin
      */
     public function render_settings_page(): void
     {
-        if (!current_user_can('manage_options')) {
+        if (!\SEOPulse\Core\Security\Capabilities::can('metaseo')) {
             return;
         }
 

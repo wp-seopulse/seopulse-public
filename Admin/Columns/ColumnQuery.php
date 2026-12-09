@@ -138,7 +138,7 @@ final class ColumnQuery
                 author: ($author instanceof \WP_User) ? $author : null,
             );
 
-            return (new MetaEngine())->resolve($value, $context, 'raw');
+            return MetaEngine::shared()->resolve($value, $context, 'raw');
         } catch (\Throwable $e) {
             return $value;
         }

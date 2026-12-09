@@ -75,7 +75,7 @@ class RedirectionsSettings implements ExecuteHooksAdmin
             'seopulse',
             __('Redirects Manager', 'seopulse'),
             AdminPageContent::menuLabel('redirections', __('Redirects Manager', 'seopulse')),
-            'manage_options',
+            \SEOPulse\Core\Security\Capabilities::cap('redirects'),
             $this->page_slug,
             [$this, 'render_settings_page'],
         );
@@ -152,7 +152,7 @@ class RedirectionsSettings implements ExecuteHooksAdmin
      */
     public function render_settings_page(): void
     {
-        if (!current_user_can('manage_options')) {
+        if (!\SEOPulse\Core\Security\Capabilities::can('redirects')) {
             return;
         }
 

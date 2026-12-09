@@ -59,7 +59,7 @@ class AnalyticsSettings implements ExecuteHooksAdmin
             'seopulse',
             __('Analytics & Cookies', 'seopulse'),
             AdminPageContent::menuLabel('analytics', __('Analytics', 'seopulse')),
-            'manage_options',
+            \SEOPulse\Core\Security\Capabilities::cap('analytics'),
             $this->page_slug,
             [$this, 'render_settings_page'],
         );
@@ -166,7 +166,7 @@ class AnalyticsSettings implements ExecuteHooksAdmin
      */
     public function render_settings_page(): void
     {
-        if (!current_user_can('manage_options')) {
+        if (!\SEOPulse\Core\Security\Capabilities::can('analytics')) {
             return;
         }
 

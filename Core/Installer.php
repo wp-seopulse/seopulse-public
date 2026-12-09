@@ -15,6 +15,7 @@ use SEOPulse\Core\Constants\Options;
 use SEOPulse\Core\Contracts\ActivationHook;
 use SEOPulse\Core\Contracts\DeactivationHook;
 use SEOPulse\Core\Database\UrlHash;
+use SEOPulse\Core\Migration\MigrationRunner;
 use SEOPulse\Core\Database\UrlHashSchema;
 
 /**
@@ -53,20 +54,16 @@ class Installer implements ActivationHook, DeactivationHook
      */
     public static function doActivate(): void
     {
-        // Create shared SQL tables for redirections (compatible with SEOPulse Pro)
-        self::createRedirectionTables();
-
-        // Create indexing log table
-        \SEOPulse\Services\IndexingLogger::createTable();
-
         // Create default options
         self::create_default_options();
+
+        // Tables, schema upgrades and legacy imports: same numbered steps as an update.
+        // The runner stamps Options::VERSION itself, and only once every step is done.
+        MigrationRunner::default()->run();
 
         // Flush rewrite rules if we add CPTs/taxonomies
         flush_rewrite_rules();
 
-        // Register the version
-        update_option(Options::VERSION, SEOPULSE_VERSION);
         update_option(Options::ACTIVATED_TIME, time());
 
         // Flag for auto-redirect to setup wizard on first activation
@@ -76,25 +73,28 @@ class Installer implements ActivationHook, DeactivationHook
     }
 
     /**
-     * Run upgrade routines on plugin update (called via admin_init)
+     * Creates or completes the SQL tables (idempotent). Used by upgrade step 1.
      *
-     * Compares stored version with current version and runs
-     * necessary migration routines.
+     * @since 1.9.5
+     * @return void
+     */
+    public static function ensureTables(): void
+    {
+        // Shared SQL tables for redirections (compatible with SEOPulse Pro)
+        self::createRedirectionTables();
+
+        // Indexing log table
+        \SEOPulse\Services\IndexingLogger::createTable();
+    }
+
+    /**
+     * Plays the pending upgrade steps (hooked on plugins_loaded, any request type).
      *
      * @return void
      */
     public static function maybe_upgrade(): void
     {
-        // Cheap when done: two autoloaded option reads.
-        UrlHashSchema::maybe_migrate();
-
-        $stored_version = get_option(Options::VERSION, '0.0.0');
-
-        if (version_compare($stored_version, SEOPULSE_VERSION, '>=')) {
-            return;
-        }
-
-        update_option(Options::VERSION, SEOPULSE_VERSION);
+        MigrationRunner::maybeRun();
     }
 
     /**
@@ -233,6 +233,8 @@ class Installer implements ActivationHook, DeactivationHook
         ) {$charset_collate};";
 
         dbDelta($sql_redirects);
+        // PERF-01: the front-end snapshot must notice the table now exists.
+        \SEOPulse\Modules\Redirections\RedirectState::invalidate();
 
         // ── 404 logs table ─────────────────────────────────────────────────
         $table_404 = $wpdb->prefix . 'seopulse_404_logs';

@@ -22,6 +22,7 @@ if (!defined('ABSPATH')) {
 
 use SEOPulse\Core\Constants\Options;
 use SEOPulse\Core\Contracts\ExecuteHooks;
+use SEOPulse\Services\Indexing\GoogleIndexingSubmitter;
 use SEOPulse\Services\IndexingLogger;
 use SEOPulse\Services\IndexingServiceRegistry;
 
@@ -55,7 +56,7 @@ class IndexingHooks implements ExecuteHooks
 
         // Background job that actually performs the (blocking) HTTP
         // submissions, decoupled from the post-save request.
-        add_action(self::PROCESS_HOOK, [$this, 'process_submission'], 10, 2);
+        add_action(self::PROCESS_HOOK, [$this, 'process_submission'], 10, 3);
 
         // Daily cron for log purge and health checks.
         add_action(self::CRON_HOOK, [$this, 'run_health_check']);
@@ -67,10 +68,9 @@ class IndexingHooks implements ExecuteHooks
     }
 
     /**
-     * Auto-submit when a post transitions to 'publish'.
+     * Schedule indexing when a post becomes public or stops being public.
      *
-     * Fires on new publish and on updates (publish → publish). Does NOT
-     * perform the actual HTTP submissions itself — it only schedules a
+     * Does NOT perform HTTP submissions itself — it only schedules a
      * background job, so publishing/saving a post is never slowed down by
      * external API calls.
      *
@@ -82,8 +82,10 @@ class IndexingHooks implements ExecuteHooks
      */
     public function on_post_transition(string $new_status, string $old_status, \WP_Post $post): void
     {
-        // Only process transitions to 'publish'.
-        if ($new_status !== 'publish') {
+        // A previously public page that becomes non-public needs a removal
+        // notification as well as a newly published/updated page needing an update.
+        $is_removal = $old_status === 'publish' && $new_status !== 'publish';
+        if ($new_status !== 'publish' && !$is_removal) {
             return;
         }
 
@@ -106,7 +108,16 @@ class IndexingHooks implements ExecuteHooks
             return;
         }
 
-        $this->scheduleSubmission($url, 'updated');
+        $this->scheduleSubmission(
+            $url,
+            $is_removal ? 'deleted' : 'updated',
+            [
+                'post_id'                   => (int) $post->ID,
+                'google_indexing_eligible' => $is_removal
+                    ? GoogleIndexingSubmitter::hasSupportedSchema($post)
+                    : GoogleIndexingSubmitter::isPostEligible($post),
+            ],
+        );
     }
 
     /**
@@ -142,7 +153,14 @@ class IndexingHooks implements ExecuteHooks
             return;
         }
 
-        $this->scheduleSubmission($url, 'deleted');
+        $this->scheduleSubmission(
+            $url,
+            'deleted',
+            [
+                'post_id'                   => $post_id,
+                'google_indexing_eligible' => GoogleIndexingSubmitter::isPostEligible($post),
+            ],
+        );
     }
 
     /**
@@ -151,12 +169,13 @@ class IndexingHooks implements ExecuteHooks
      *
      * @param string $url URL to submit.
      * @param string $action 'updated' | 'deleted'.
+     * @param array<string, mixed> $context Trusted eligibility context captured before scheduling.
      *
      * @return void
      */
-    public function process_submission(string $url, string $action): void
+    public function process_submission(string $url, string $action, array $context = []): void
     {
-        $results = $this->registry->submitAllRespectingCooldown($url, $action);
+        $results = $this->registry->submitAllRespectingCooldown($url, $action, $context);
 
         foreach ($results as $serviceId => $result) {
             $status = 'error';
@@ -188,12 +207,13 @@ class IndexingHooks implements ExecuteHooks
      *
      * @param string $url URL to submit.
      * @param string $action 'updated' | 'deleted'.
+     * @param array<string, mixed> $context Trusted eligibility context.
      *
      * @return void
      */
-    private function scheduleSubmission(string $url, string $action): void
+    private function scheduleSubmission(string $url, string $action, array $context = []): void
     {
-        $args = [$url, $action];
+        $args = [$url, $action, $context];
 
         if (wp_next_scheduled(self::PROCESS_HOOK, $args)) {
             return;

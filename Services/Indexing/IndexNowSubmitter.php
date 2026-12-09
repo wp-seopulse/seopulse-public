@@ -1,7 +1,7 @@
 <?php
 
 /**
- * IndexNow submitter — zero-friction URL indexing for Bing / Yandex / others.
+ * IndexNow submitter — URL-change notifications for participating search engines.
  *
  * Generates and stores an API key automatically on first use.
  * Submits single URLs to the IndexNow endpoint.
@@ -19,6 +19,7 @@ if (!defined('ABSPATH')) {
 }
 
 use SEOPulse\Core\Constants\Options;
+use SEOPulse\Services\IndexingLogger;
 
 class IndexNowSubmitter implements IndexingServiceInterface
 {
@@ -46,7 +47,7 @@ class IndexNowSubmitter implements IndexingServiceInterface
     }
 
     /**
-     * Submit a URL to IndexNow.
+     * Send a URL-change notification to IndexNow.
      *
      * @param string $url Canonical URL.
      * @param string $action 'updated' or 'deleted' (IndexNow treats both the same).
@@ -81,7 +82,7 @@ class IndexNowSubmitter implements IndexingServiceInterface
         if (is_wp_error($response)) {
             return [
                 'success' => false,
-                'message' => $response->get_error_message(),
+                'message' => IndexingLogger::sanitizeMessage($response->get_error_message()),
             ];
         }
 

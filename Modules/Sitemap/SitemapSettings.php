@@ -260,7 +260,9 @@ class SitemapSettings
 
         // Flush des rewrite rules si le réglage a changé
         $old_disabled = !empty($old_options['disable_wp_core_sitemaps']);
-        $new_disabled = !empty($sanitized['disable_wp_core_sitemaps']);
+        $new_disabled = array_key_exists('disable_wp_core_sitemaps', $input)
+            ? !empty($input['disable_wp_core_sitemaps'])
+            : $old_disabled;
 
         if ($old_disabled !== $new_disabled) {
             add_action('shutdown', 'flush_rewrite_rules');
@@ -274,6 +276,7 @@ class SitemapSettings
             'enable_post_tag',
             'enable_images',
             'enable_videos',
+            'enable_authors',
             'include_images',
             'disable_wp_core_sitemaps',
             'enable_news_sitemap',
@@ -282,7 +285,9 @@ class SitemapSettings
 
         foreach ($bool_fields as $field) {
             if (array_key_exists($field, $input)) {
-                $sanitized[ $field ] = !empty($input[ $field ]) ? 1 : 0;
+                $sanitized[$field] = !empty($input[$field]) ? 1 : 0;
+            } elseif (array_key_exists($field, $old_options)) {
+                $sanitized[$field] = !empty($old_options[$field]) ? 1 : 0;
             }
         }
 
@@ -296,29 +301,29 @@ class SitemapSettings
 
         foreach ($text_fields as $field => $allowed_values) {
             if (array_key_exists($field, $input)) {
-                $value               = sanitize_text_field($input[ $field ]);
-                $sanitized[ $field ] = in_array($value, $allowed_values, true) ? $value : $allowed_values[0];
+                $value = sanitize_text_field($input[$field]);
+            } elseif (array_key_exists($field, $old_options)) {
+                $value = sanitize_text_field($old_options[$field]);
+            } else {
+                continue;
             }
+
+            $sanitized[$field] = in_array($value, $allowed_values, true) ? $value : $allowed_values[0];
         }
 
-        // Textarea fields
-        if (isset($input['excluded_urls'])) {
-            $sanitized['excluded_urls'] = sanitize_textarea_field($input['excluded_urls']);
-        }
+        // Textarea and News fields also retain their stored values on partial updates.
+        $excluded_urls = $input['excluded_urls'] ?? $old_options['excluded_urls'] ?? '';
+        $sanitized['excluded_urls'] = sanitize_textarea_field((string) $excluded_urls);
 
-        if (isset($input['custom_robots'])) {
-            $sanitized['custom_robots'] = sanitize_textarea_field($input['custom_robots']);
-        }
+        $custom_robots = $input['custom_robots'] ?? $old_options['custom_robots'] ?? '';
+        $sanitized['custom_robots'] = sanitize_textarea_field((string) $custom_robots);
 
-        if (isset($input['news_publication_name'])) {
-            $sanitized['news_publication_name'] = sanitize_text_field($input['news_publication_name']);
-        }
+        $publication_name = $input['news_publication_name'] ?? $old_options['news_publication_name'] ?? '';
+        $sanitized['news_publication_name'] = sanitize_text_field((string) $publication_name);
 
-        if (isset($input['news_sitemap_days'])) {
-            $days                           = absint($input['news_sitemap_days']);
-            $allowed_days                   = [1, 2, 3, 7, 14, 30];
-            $sanitized['news_sitemap_days'] = in_array($days, $allowed_days, true) ? $days : 2;
-        }
+        $days = absint($input['news_sitemap_days'] ?? $old_options['news_sitemap_days'] ?? 2);
+        $allowed_days = [1, 2, 3, 7, 14, 30];
+        $sanitized['news_sitemap_days'] = in_array($days, $allowed_days, true) ? $days : 2;
 
         // Custom post types
         $post_types = get_post_types(
@@ -330,19 +335,56 @@ class SitemapSettings
         foreach ($post_types as $pt) {
             $pt_key = sanitize_key($pt);
 
-            $sanitized[ "enable_{$pt_key}" ] = !empty($input[ "enable_{$pt_key}" ]) ? 1 : 0;
+            $enable_key = "enable_{$pt_key}";
+            $sanitized[$enable_key] = array_key_exists($enable_key, $input)
+                ? (!empty($input[$enable_key]) ? 1 : 0)
+                : (!empty($old_options[$enable_key] ?? 1) ? 1 : 0);
 
-            if (isset($input[ "priority_{$pt_key}" ])) {
-                $priority                          = sanitize_text_field($input[ "priority_{$pt_key}" ]);
-                $valid_priorities                  = ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7', '0.8', '0.9', '1.0'];
-                $sanitized[ "priority_{$pt_key}" ] = in_array($priority, $valid_priorities, true) ? $priority : '0.5';
+            $priority_key = "priority_{$pt_key}";
+            $priority_value = $input[$priority_key] ?? $old_options[$priority_key] ?? '0.6';
+            $priority = sanitize_text_field((string) $priority_value);
+            $valid_priorities = ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7', '0.8', '0.9', '1.0'];
+            $sanitized[$priority_key] = in_array($priority, $valid_priorities, true) ? $priority : '0.6';
+
+            $frequency_key = "changefreq_{$pt_key}";
+            $frequency_value = $input[$frequency_key] ?? $old_options[$frequency_key] ?? 'weekly';
+            $changefreq = sanitize_text_field((string) $frequency_value);
+            $valid_freqs = ['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never'];
+            $sanitized[$frequency_key] = in_array($changefreq, $valid_freqs, true) ? $changefreq : 'weekly';
+        }
+
+        // Public custom taxonomies (including WooCommerce product_cat/product_tag).
+        $taxonomies = get_taxonomies(
+            [
+                'public'             => true,
+                'publicly_queryable' => true,
+            ],
+            'names',
+        );
+        foreach ($taxonomies as $taxonomy) {
+            if (in_array($taxonomy, ['category', 'post_tag'], true)) {
+                continue;
             }
 
-            if (isset($input[ "changefreq_{$pt_key}" ])) {
-                $changefreq                          = sanitize_text_field($input[ "changefreq_{$pt_key}" ]);
-                $valid_freqs                         = ['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never'];
-                $sanitized[ "changefreq_{$pt_key}" ] = in_array($changefreq, $valid_freqs, true) ? $changefreq : 'weekly';
-            }
+            $taxonomy_key = sanitize_key($taxonomy);
+            $enable_key = "enable_{$taxonomy_key}";
+            $default_enabled = in_array($taxonomy_key, ['product_cat', 'product_tag'], true) ? 1 : 0;
+            $enabled_value = array_key_exists($enable_key, $input)
+                ? $input[$enable_key]
+                : ($old_options[$enable_key] ?? $default_enabled);
+            $sanitized[$enable_key] = !empty($enabled_value) ? 1 : 0;
+
+            $priority_key = "priority_{$taxonomy_key}";
+            $priority_value = $input[$priority_key] ?? $old_options[$priority_key] ?? '0.4';
+            $priority = sanitize_text_field((string) $priority_value);
+            $valid_priorities = ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7', '0.8', '0.9', '1.0'];
+            $sanitized[$priority_key] = in_array($priority, $valid_priorities, true) ? $priority : '0.4';
+
+            $frequency_key = "changefreq_{$taxonomy_key}";
+            $frequency_value = $input[$frequency_key] ?? $old_options[$frequency_key] ?? 'weekly';
+            $changefreq = sanitize_text_field((string) $frequency_value);
+            $valid_freqs = ['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never'];
+            $sanitized[$frequency_key] = in_array($changefreq, $valid_freqs, true) ? $changefreq : 'weekly';
         }
 
         return $sanitized;

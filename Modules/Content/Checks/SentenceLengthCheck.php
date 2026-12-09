@@ -39,7 +39,7 @@ class SentenceLengthCheck implements ContentCheck
 
         // Split on sentence-ending punctuation
         $sentences = preg_split('/[.!?]+/', $text, -1, PREG_SPLIT_NO_EMPTY);
-        $sentences = array_filter($sentences, fn ($s) => str_word_count(trim($s)) > 2);
+        $sentences = array_filter($sentences, fn ($s) => \SEOPulse\Core\Text\Words::count(trim($s)) > 2);
         $total     = count($sentences);
 
         if ($total === 0) {
@@ -48,7 +48,7 @@ class SentenceLengthCheck implements ContentCheck
 
         $longSentences = 0;
         foreach ($sentences as $sentence) {
-            if (str_word_count(trim($sentence)) > self::MAX_WORDS_PER_SENTENCE) {
+            if (\SEOPulse\Core\Text\Words::count(trim($sentence)) > self::MAX_WORDS_PER_SENTENCE) {
                 ++$longSentences;
             }
         }

@@ -153,7 +153,7 @@ final class AnalysisContext
             self::$contentCache[ $cacheKey ] = [
                 'content'               => $content,
                 'textContent'           => $textContent,
-                'wordCount'             => str_word_count($textContent),
+                'wordCount'             => \SEOPulse\Core\Text\Words::count($textContent),
                 'charCount'             => mb_strlen($textContent),
                 'paragraphCount'        => self::countParagraphs($content, $textContent),
                 'headings'              => self::extractHeadings($content),

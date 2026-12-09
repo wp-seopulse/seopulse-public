@@ -82,6 +82,7 @@ final class HeadTags
                 'twitter:description' => $tw['description'] ?? null,
                 'twitter:image'       => $tw['image'] ?? null,
             ]),
+            self::verification($payload['verification'] ?? null),
             self::links('prev', [$payload['pagination']['prev'] ?? null]),
             self::links('next', [$payload['pagination']['next'] ?? null]),
         );
@@ -105,6 +106,25 @@ final class HeadTags
 
             if (is_string($json)) {
                 $tags[] = ['tag' => 'script', 'attrs' => ['type' => 'application/ld+json'], 'content' => $json];
+            }
+        }
+
+        return $tags;
+    }
+
+    /**
+     * Builds the site-ownership verification tags.
+     *
+     * @param mixed $entries List of {name, content}.
+     * @return array<int, array<string, mixed>>
+     */
+    private static function verification(mixed $entries): array
+    {
+        $tags = [];
+
+        foreach (is_array($entries) ? $entries : [] as $entry) {
+            if (is_array($entry) && self::filled($entry['name'] ?? null) && self::filled($entry['content'] ?? null)) {
+                $tags[] = ['tag' => 'meta', 'attrs' => ['name' => (string) $entry['name'], 'content' => (string) $entry['content']]];
             }
         }
 

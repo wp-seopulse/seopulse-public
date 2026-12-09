@@ -26,7 +26,7 @@ final class ObjectCache
     private const VERSION_KEY = '__version';
 
     /** Groups flushed by flush_all(). */
-    public const GROUPS = ['dashboard', 'analysis', '404', 'google', 'html_sitemap', 'sitemap', 'images'];
+    public const GROUPS = ['dashboard', 'analysis', '404', 'google', 'html_sitemap', 'sitemap', 'images', 'redirects'];
 
     /**
      * Reads a value.

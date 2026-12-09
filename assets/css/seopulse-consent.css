@@ -607,15 +607,15 @@
 		0 3px 8px rgba(0, 0, 0, 0.08);
 }
 
-.seopulse-consent-switch input:checked+.seopulse-consent-switch__slider {
+.seopulse-consent-switch input:checked + .seopulse-consent-switch__slider {
 	background: var(--sp-consent-toggle-on);
 }
 
-.seopulse-consent-switch input:checked+.seopulse-consent-switch__slider::after {
+.seopulse-consent-switch input:checked + .seopulse-consent-switch__slider::after {
 	transform: translateX(20px);
 }
 
-.seopulse-consent-switch input:focus-visible+.seopulse-consent-switch__slider {
+.seopulse-consent-switch input:focus-visible + .seopulse-consent-switch__slider {
 	box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.3);
 }
 

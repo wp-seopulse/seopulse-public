@@ -15,10 +15,10 @@ if (!defined('ABSPATH')) {
 }
 
 use SEOPulse\Core\Constants\Options;
-use SEOPulse\Modules\I18n\LanguageDetector;
 use SEOPulse\Modules\MetaSeo\BreadcrumbRenderer;
 use SEOPulse\Modules\MetaSeo\Engine\MetaEngine;
-use SEOPulse\Modules\MetaSeo\Engine\MetaOutput;
+use SEOPulse\Modules\MetaSeo\Head\HeadImage;
+use SEOPulse\Modules\MetaSeo\Head\HeadModel;
 use SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaFactory;
 use WP_Error;
 use WP_Post;
@@ -44,6 +44,13 @@ final class HeadPayloadGenerator
      * @var MetaEngine|null
      */
     private ?MetaEngine $engine = null;
+
+    /**
+     * Shared head model, created on first use.
+     *
+     * @var HeadModel|null
+     */
+    private ?HeadModel $model = null;
 
     /**
      * Payload cache.
@@ -368,86 +375,32 @@ final class HeadPayloadGenerator
     /**
      * Builds the payload for the current global query.
      *
+     * The SEO values come from HeadModel, the same model the HTML <head> prints;
+     * only what is specific to headless (pagination, breadcrumbs, translations, JSON-LD) is added here.
+     *
      * @return array<string, mixed>
      */
     private function build(): array
     {
-        $meta      = $this->engine()->resolveAll();
-        $canonical = $this->to_url($meta->canonical);
-        $image     = $this->image($meta->ogImage);
-        $object    = get_queried_object();
-        $post      = $object instanceof WP_Post && is_singular() ? $object : null;
+        $head = $this->model()->build();
 
         return [
-            'version'     => self::VERSION,
-            'title'       => $this->to_text($meta->title),
-            'description' => $this->to_text($meta->description),
-            'robots'      => $this->to_text($meta->robots),
-            'canonical'   => $canonical,
-            'og'          => [
-                'title'       => $this->to_text($meta->ogTitle),
-                'description' => $this->to_text($meta->ogDescription),
-                'url'         => $canonical,
-                'site_name'   => $this->to_text(get_bloginfo('name')),
-                'type'        => $this->to_text($meta->ogType),
-                'locale'      => $this->locale($post),
-                'image'       => $image,
-            ],
-            'twitter'     => $this->twitter($meta, $post),
-            'article'     => $this->article($meta, $post),
-            'pagination'  => $this->pagination($canonical),
-            'breadcrumbs' => $this->breadcrumbs(),
-            'alternates'  => $this->alternates->for_current_query(),
-            'schema'      => [
+            'version'      => self::VERSION,
+            'title'        => $head['title'],
+            'description'  => $head['description'],
+            'robots'       => $head['robots'],
+            'canonical'    => $head['canonical'],
+            'og'           => $head['og'],
+            'twitter'      => $head['twitter'],
+            'article'      => $head['article'],
+            'verification' => $head['verification'],
+            'pagination'   => $this->pagination($head['canonical']),
+            'breadcrumbs'  => $this->breadcrumbs(),
+            'alternates'   => $this->alternates->for_current_query(),
+            'schema'       => [
                 '@context' => 'https://schema.org',
                 '@graph'   => $this->schema_graph(),
             ],
-        ];
-    }
-
-    /**
-     * Resolves the Open Graph locale.
-     *
-     * On multilingual sites the language of the page wins over the single global value.
-     *
-     * @param WP_Post|null $post Current post, if any.
-     * @return string|null Locale such as "fr_FR".
-     */
-    private function locale(?WP_Post $post): ?string
-    {
-        $settings = get_option(Options::META_SEO_GLOBAL, []);
-        $setting  = is_array($settings) ? trim((string) ($settings['og_locale'] ?? '')) : '';
-
-        if ('' !== $setting && !LanguageDetector::is_multilingual()) {
-            return $setting;
-        }
-
-        $locale = LanguageDetector::locale($post instanceof WP_Post ? $post->ID : null);
-
-        return '' === $locale ? null : $locale;
-    }
-
-    /**
-     * Builds the Open Graph article block.
-     *
-     * @param MetaOutput $meta Resolved meta.
-     * @param WP_Post|null $post Current post, if any.
-     * @return array{published_time: string|null, modified_time: string|null, author: string|null}|null Null outside articles.
-     */
-    private function article(MetaOutput $meta, ?WP_Post $post): ?array
-    {
-        if (!$post instanceof WP_Post || ('post' !== $post->post_type && 'article' !== $meta->ogType)) {
-            return null;
-        }
-
-        $published = (string) get_post_time('c', true, $post);
-        $modified  = (string) get_post_modified_time('c', true, $post);
-        $author    = (string) get_author_posts_url((int) $post->post_author);
-
-        return [
-            'published_time' => '' === $published ? null : $published,
-            'modified_time'  => '' === $modified ? null : $modified,
-            'author'         => '' === $author ? null : esc_url_raw($author),
         ];
     }
 
@@ -497,123 +450,6 @@ final class HeadPayloadGenerator
             'prev' => $paged > 1 ? $link($paged - 1) : null,
             'next' => $paged < $max_pages ? $link($paged + 1) : null,
         ];
-    }
-
-    /**
-     * Reads a social handle, the post value overriding the global one like the theme output does.
-     *
-     * @param string $field Setting key.
-     * @param WP_Post|null $post Current post, if any.
-     * @return string|null
-     */
-    private function social_handle(string $field, ?WP_Post $post): ?string
-    {
-        $value = '';
-
-        if ($post instanceof WP_Post) {
-            $post_meta = get_post_meta($post->ID, '_seopulse_meta_seo', true);
-            $value     = is_array($post_meta) ? trim((string) ($post_meta[ $field ] ?? '')) : '';
-        }
-
-        if ('' === $value) {
-            $settings = get_option(Options::META_SEO_GLOBAL, []);
-            $value    = is_array($settings) ? trim((string) ($settings[ $field ] ?? '')) : '';
-        }
-
-        return '' === $value ? null : $this->to_text($value);
-    }
-
-    /**
-     * Builds the Twitter Card block.
-     *
-     * @param MetaOutput $meta Resolved meta.
-     * @param WP_Post|null $post Current post, if any.
-     * @return array<string, string|null>
-     */
-    private function twitter(MetaOutput $meta, ?WP_Post $post): array
-    {
-        $image = $this->to_url($meta->twitterImage);
-
-        return [
-            'card'        => $this->to_text($meta->twitterCard),
-            'site'        => $this->social_handle('twitter_site', $post),
-            'creator'     => $this->social_handle('twitter_creator', $post),
-            'title'       => $this->to_text($meta->twitterTitle),
-            'description' => $this->to_text($meta->twitterDescription),
-            'image'       => '' === $image ? null : $image,
-        ];
-    }
-
-    /**
-     * Describes an Open Graph image.
-     *
-     * @param string $raw_url Image URL as resolved by the engine.
-     * @return array{url: string, width: int|null, height: int|null, alt: string}|null
-     */
-    private function image(string $raw_url): ?array
-    {
-        $url = $this->to_url($raw_url);
-
-        if ('' === $url) {
-            return null;
-        }
-
-        $image         = [
-            'url'    => $url,
-            'width'  => null,
-            'height' => null,
-            'alt'    => '',
-        ];
-        $attachment_id = attachment_url_to_postid($url);
-
-        if ($attachment_id > 0) {
-            $size            = $this->attachment_size($attachment_id, $url);
-            $image['width']  = $size[0];
-            $image['height'] = $size[1];
-            $image['alt']    = $this->to_text((string) get_post_meta($attachment_id, '_wp_attachment_image_alt', true));
-        } else {
-            $size            = $this->image_size->lookup($url);
-            $image['width']  = $size[0];
-            $image['height'] = $size[1];
-        }
-
-        return $image;
-    }
-
-    /**
-     * Finds the dimensions of the attachment file that matches a URL.
-     *
-     * @param int $attachment_id Attachment ID.
-     * @param string $url Image URL (original file or a generated size).
-     * @return array{0: int|null, 1: int|null} Width and height.
-     */
-    private function attachment_size(int $attachment_id, string $url): array
-    {
-        $metadata = wp_get_attachment_metadata($attachment_id);
-
-        if (!is_array($metadata)) {
-            return [null, null];
-        }
-
-        $file = wp_basename((string) wp_parse_url($url, PHP_URL_PATH));
-
-        if (isset($metadata['file']) && wp_basename((string) $metadata['file']) === $file) {
-            return [
-                ((int) ($metadata['width'] ?? 0)) ? (int) $metadata['width'] : null,
-                ((int) ($metadata['height'] ?? 0)) ? (int) $metadata['height'] : null,
-            ];
-        }
-
-        foreach ((array) ($metadata['sizes'] ?? []) as $size) {
-            if (is_array($size) && ($size['file'] ?? '') === $file) {
-                return [
-                    ((int) ($size['width'] ?? 0)) ? (int) $size['width'] : null,
-                    ((int) ($size['height'] ?? 0)) ? (int) $size['height'] : null,
-                ];
-            }
-        }
-
-        return [null, null];
     }
 
     /**
@@ -728,7 +564,7 @@ final class HeadPayloadGenerator
      */
     private function to_text(string $value): string
     {
-        return trim(html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        return HeadModel::text($value);
     }
 
     /**
@@ -739,7 +575,21 @@ final class HeadPayloadGenerator
      */
     private function to_url(string $value): string
     {
-        return esc_url_raw(html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        return HeadModel::url($value);
+    }
+
+    /**
+     * Returns the head model, built on first use.
+     *
+     * @return HeadModel
+     */
+    private function model(): HeadModel
+    {
+        if (null === $this->model) {
+            $this->model = new HeadModel($this->engine(), new HeadImage(true, $this->image_size));
+        }
+
+        return $this->model;
     }
 
     /**
@@ -750,7 +600,7 @@ final class HeadPayloadGenerator
     private function engine(): MetaEngine
     {
         if (null === $this->engine) {
-            $this->engine = new MetaEngine();
+            $this->engine = MetaEngine::shared();
         }
 
         return $this->engine;

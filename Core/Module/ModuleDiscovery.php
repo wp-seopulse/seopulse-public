@@ -47,7 +47,7 @@ final class ModuleDiscovery
                 }
 
                 // Look for *Module.php files in each subdirectory
-                $files = glob($subdirPath . '/*Module.php');
+                $files = glob($subdirPath . '/*.php');
                 if (empty($files)) {
                     continue;
                 }

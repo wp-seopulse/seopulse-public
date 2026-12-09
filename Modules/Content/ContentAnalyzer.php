@@ -166,7 +166,7 @@ class ContentAnalyzer extends Module implements ModuleInterface
             'title'    => [
                 'text'       => $context->title,
                 'length'     => mb_strlen($context->title),
-                'word_count' => str_word_count($context->title),
+                'word_count' => \SEOPulse\Core\Text\Words::count($context->title),
             ],
             'headings' => [
                 'h1_count'    => $context->headings['h1']['count'],

@@ -18,6 +18,7 @@ if (!defined('ABSPATH')) {
 }
 
 use SEOPulse\Core\Constants\Options;
+use SEOPulse\Core\Csv\CsvEscaper;
 use SEOPulse\Core\Traits\ExportableConfigTrait;
 use WP_CLI;
 
@@ -119,11 +120,11 @@ class ExportCommand extends BaseCommand
 
         foreach ($payload['modules'] as $module => $settings) {
             if (!is_array($settings)) {
-                fputcsv($handle, [$module, '', (string) $settings]);
+                fputcsv($handle, CsvEscaper::row([$module, '', (string) $settings]));
                 continue;
             }
             foreach ($settings as $key => $value) {
-                fputcsv($handle, [$module, $key, is_array($value) ? wp_json_encode($value) : (string) $value]);
+                fputcsv($handle, CsvEscaper::row([$module, $key, is_array($value) ? wp_json_encode($value) : (string) $value]));
             }
         }
 

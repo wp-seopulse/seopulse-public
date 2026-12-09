@@ -50,7 +50,7 @@ class SetupWizardPage implements ExecuteHooksAdmin
             return;
         }
 
-        if (!current_user_can('manage_options')) {
+        if (!\SEOPulse\Core\Security\Capabilities::can('settings')) {
             return;
         }
 
@@ -71,7 +71,7 @@ class SetupWizardPage implements ExecuteHooksAdmin
             '',
             __('Setup Wizard', 'seopulse'),
             __('Setup Wizard', 'seopulse'),
-            'manage_options',
+            \SEOPulse\Core\Security\Capabilities::cap('settings'),
             $this->page_slug,
             [$this, 'render_page'],
         );
@@ -160,7 +160,7 @@ class SetupWizardPage implements ExecuteHooksAdmin
      */
     public function render_page(): void
     {
-        if (!current_user_can('manage_options')) {
+        if (!\SEOPulse\Core\Security\Capabilities::can('settings')) {
             return;
         }
         ?>

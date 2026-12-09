@@ -16,6 +16,7 @@ if (!defined('ABSPATH')) {
 }
 
 use SEOPulse\Core\Database\UrlHash;
+use SEOPulse\Core\Csv\CsvEscaper;
 use SEOPulse\Core\Traits\CurrentUrlTrait;
 use SEOPulse\Modules\I18n\Multilingual;
 
@@ -135,22 +136,25 @@ class RedirectionsManager
 
         // ── 2. Pattern-based rules (contains / starts_with / ends_with / regex)
         foreach ($repository->findActivePatternRules() as $rule) {
-            if ($this->matchesPattern($rule, $request_uri)) {
-                $target = $rule->target_url;
+            $target = (string) $rule->target_url;
 
-                // Regex back-reference replacement.
-                if ($rule->match_type === 'regex') {
-                    $pattern = '@' . str_replace('@', '\\@', $rule->source_url) . '@';
-                    $flags   = !empty($rule->ignore_case) ? 'i' : '';
-                    if (preg_match($pattern . $flags, $request_uri, $matches)) {
-                        foreach ($matches as $i => $match) {
-                            $target = str_replace('$' . $i, $match, $target);
-                        }
-                    }
+            if ($rule->match_type === 'regex') {
+                $regex_match = RegexRedirectEngine::match(
+                    (string) $rule->source_url,
+                    $request_uri,
+                    !empty($rule->ignore_case),
+                );
+
+                if (!$regex_match['matched']) {
+                    continue;
                 }
 
-                return ['rule' => $rule, 'target' => (string) $target];
+                $target = RegexRedirectEngine::applyCaptures($target, $regex_match['captures']);
+            } elseif (!$this->matchesPattern($rule, $request_uri)) {
+                continue;
             }
+
+            return ['rule' => $rule, 'target' => $target];
         }
 
         return null;
@@ -227,12 +231,6 @@ class RedirectionsManager
                 ? str_ends_with(strtolower($uri), strtolower($source))
                 : str_ends_with($uri, $source),
 
-            // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-            'regex'       => (bool) @preg_match(
-                '@' . str_replace('@', '\\@', $source) . '@' . ($ci ? 'i' : ''),
-                $uri,
-            ),
-
             default       => false,
         };
     }
@@ -266,7 +264,7 @@ class RedirectionsManager
         }
 
         // Debug interstitial (admin-only, when enabled).
-        if ($this->isDebugEnabled() && current_user_can('manage_options')) {
+        if ($this->isDebugEnabled() && \SEOPulse\Core\Security\Capabilities::can('redirects')) {
             $this->showDebugInterstitial($redirect, $target);
 
             return;
@@ -698,20 +696,8 @@ class RedirectionsManager
      */
     private function has_redirect_table(): bool
     {
-        static $cached = null;
-
-        if ($cached !== null) {
-            return $cached;
-        }
-
-        global $wpdb;
-
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        $cached = (bool) $wpdb->get_var(
-            $wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->prefix . 'seopulse_redirects'),
-        );
-
-        return $cached;
+        // PERF-01: answered from the autoloaded snapshot, no SHOW TABLES on each request.
+        return RedirectState::tableReady();
     }
 
     /**
@@ -765,6 +751,7 @@ class RedirectionsManager
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         $wpdb->insert($wpdb->prefix . 'seopulse_redirects', $row, $formats);
+        RedirectState::invalidate();
     }
 
     /**
@@ -818,6 +805,7 @@ class RedirectionsManager
             $formats,
             ['%s', '%s'],
         );
+        RedirectState::invalidate();
     }
 
     /**
@@ -849,6 +837,7 @@ class RedirectionsManager
             ],
             ['%s', '%s'],
         );
+        RedirectState::invalidate();
     }
 
     /**
@@ -870,6 +859,7 @@ class RedirectionsManager
             ['group_name' => 'free_import'],
             ['%s'],
         );
+        RedirectState::invalidate();
     }
 
     /**
@@ -886,12 +876,12 @@ class RedirectionsManager
         foreach ($redirects as $redirect) {
             $csv .= sprintf(
                 '"%s","%s","%s","%s","%d","%s"' . "\n",
-                $redirect['source'] ?? '',
-                $redirect['destination'] ?? '',
-                $redirect['type'] ?? '301',
-                $redirect['status'] ?? 'active',
+                str_replace('"', '""', CsvEscaper::cell($redirect['source'] ?? '')),
+                str_replace('"', '""', CsvEscaper::cell($redirect['destination'] ?? '')),
+                str_replace('"', '""', CsvEscaper::cell($redirect['type'] ?? '301')),
+                str_replace('"', '""', CsvEscaper::cell($redirect['status'] ?? 'active')),
                 $redirect['hits'] ?? 0,
-                $redirect['created_at'] ?? '',
+                str_replace('"', '""', CsvEscaper::cell($redirect['created_at'] ?? '')),
             );
         }
 

@@ -20,7 +20,7 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * LanguageDetector — static helper (no hooks, no state)
+ * LanguageDetector — static helper using the scoped Multilingual context.
  */
 final class LanguageDetector
 {
@@ -33,20 +33,9 @@ final class LanguageDetector
      */
     public static function current(): string
     {
-        // Polylang
-        if (function_exists('pll_current_language')) {
-            $lang = pll_current_language('slug');
-            if (is_string($lang) && $lang !== '') {
-                return $lang;
-            }
-        }
+        $language = Multilingual::current_language();
 
-        // WPML
-        if (defined('ICL_LANGUAGE_CODE') && is_string(ICL_LANGUAGE_CODE) && ICL_LANGUAGE_CODE !== '') {
-            return ICL_LANGUAGE_CODE;
-        }
-
-        return self::site_language();
+        return $language !== '' ? $language : self::site_language();
     }
 
     /**

@@ -5,7 +5,7 @@
  *
  * Bridges the existing Meta SEO REST endpoints (already used by the
  * Gutenberg editor sidebar) into the native editing UI of supported
- * page builders (Elementor, Divi, Beaver Builder, Oxygen), so users
+ * page builders (Elementor, Bricks, Live Composer, Kubio), so users
  * never have to leave their builder to manage a post's SEO.
  *
  * Each builder adapter self-gates on its own detection + sub-toggle,
@@ -29,7 +29,6 @@ use SEOPulse\Core\Constants\Options;
 use SEOPulse\Core\Contracts\ExecuteHooks;
 use SEOPulse\Core\Contracts\ModuleInterface;
 use SEOPulse\Modules\PageBuilders\Bricks\BricksIntegration;
-use SEOPulse\Modules\PageBuilders\Divi\DiviIntegration;
 use SEOPulse\Modules\PageBuilders\Elementor\ElementorIntegration;
 use SEOPulse\Modules\PageBuilders\Kubio\KubioIntegration;
 use SEOPulse\Modules\PageBuilders\LiveComposer\LiveComposerIntegration;
@@ -64,7 +63,7 @@ class PageBuildersModule implements ExecuteHooks, ModuleInterface
     public function hooks(): void
     {
         (new ElementorIntegration())->hooks();
-        //(new DiviIntegration())->hooks();
+        // Divi: deliberately not registered (DIVI-01, see docs/PAGE-BUILDERS.md).
         (new LiveComposerIntegration())->hooks();
         (new KubioIntegration())->hooks();
         (new BricksIntegration())->hooks();
@@ -77,7 +76,7 @@ class PageBuildersModule implements ExecuteHooks, ModuleInterface
      * on purpose: ModuleManager's dependency graph is not designed for
      * per-card sub-toggles, so this is a lightweight parallel option instead.
      *
-     * @param string $builder One of: elementor, divi, beaver_builder, oxygen
+     * @param string $builder One of: elementor, bricks, live_composer, kubio
      * @return bool
      */
     public static function isBuilderEnabled(string $builder): bool

@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInita016f092062fbfeed7e440b762af3ff1
+class ComposerStaticInitcff6e17f170c6179914451b639cd42f3
 {
     public static $files = array (
         '8e3fa7bd84c13c589a8bb8c4db9cea08' => __DIR__ . '/../..' . '/Core/helpers.php',
@@ -27,6 +27,7 @@ class ComposerStaticInita016f092062fbfeed7e440b762af3ff1
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
         'SEOPulse\\Admin\\AdminFooter' => __DIR__ . '/../..' . '/Admin/AdminFooter.php',
+        'SEOPulse\\Admin\\AdminHeaderRoot' => __DIR__ . '/../..' . '/Admin/AdminHeaderRoot.php',
         'SEOPulse\\Admin\\AdminPage' => __DIR__ . '/../..' . '/Admin/AdminPage.php',
         'SEOPulse\\Admin\\AdminPageContent' => __DIR__ . '/../..' . '/Admin/AdminPageContent.php',
         'SEOPulse\\Admin\\Columns\\ColumnHandler' => __DIR__ . '/../..' . '/Admin/Columns/ColumnHandler.php',
@@ -82,6 +83,9 @@ class ComposerStaticInita016f092062fbfeed7e440b762af3ff1
         'SEOPulse\\Core\\Abstracts\\AbstractMigrator' => __DIR__ . '/../..' . '/Core/Abstracts/AbstractMigrator.php',
         'SEOPulse\\Core\\Abstracts\\Module' => __DIR__ . '/../..' . '/Core/Abstracts/Module.php',
         'SEOPulse\\Core\\Abstracts\\RestController' => __DIR__ . '/../..' . '/Core/Abstracts/RestController.php',
+        'SEOPulse\\Core\\Addon\\AddonApi' => __DIR__ . '/../..' . '/Core/Addon/AddonApi.php',
+        'SEOPulse\\Core\\Addon\\AddonDescriptor' => __DIR__ . '/../..' . '/Core/Addon/AddonDescriptor.php',
+        'SEOPulse\\Core\\Addon\\AddonRegistry' => __DIR__ . '/../..' . '/Core/Addon/AddonRegistry.php',
         'SEOPulse\\Core\\Assets' => __DIR__ . '/../..' . '/Core/Assets.php',
         'SEOPulse\\Core\\Attributes\\AsModule' => __DIR__ . '/../..' . '/Core/Attributes/AsModule.php',
         'SEOPulse\\Core\\CLI\\AnalyzeCommand' => __DIR__ . '/../..' . '/Core/CLI/AnalyzeCommand.php',
@@ -91,6 +95,7 @@ class ComposerStaticInita016f092062fbfeed7e440b762af3ff1
         'SEOPulse\\Core\\CLI\\ImportCommand' => __DIR__ . '/../..' . '/Core/CLI/ImportCommand.php',
         'SEOPulse\\Core\\CLI\\MigrateCommand' => __DIR__ . '/../..' . '/Core/CLI/MigrateCommand.php',
         'SEOPulse\\Core\\Cache\\ObjectCache' => __DIR__ . '/../..' . '/Core/Cache/ObjectCache.php',
+        'SEOPulse\\Core\\Compat\\ConflictGuard' => __DIR__ . '/../..' . '/Core/Compat/ConflictGuard.php',
         'SEOPulse\\Core\\Constants\\Options' => __DIR__ . '/../..' . '/Core/Constants/Options.php',
         'SEOPulse\\Core\\Constants\\PostMeta' => __DIR__ . '/../..' . '/Core/Constants/PostMeta.php',
         'SEOPulse\\Core\\Container\\Container' => __DIR__ . '/../..' . '/Core/Container/Container.php',
@@ -101,23 +106,36 @@ class ComposerStaticInita016f092062fbfeed7e440b762af3ff1
         'SEOPulse\\Core\\Contracts\\ExecuteHooksAdmin' => __DIR__ . '/../..' . '/Core/Contracts/ExecuteHooksAdmin.php',
         'SEOPulse\\Core\\Contracts\\ExecuteHooksFrontend' => __DIR__ . '/../..' . '/Core/Contracts/ExecuteHooksFrontend.php',
         'SEOPulse\\Core\\Contracts\\ModuleInterface' => __DIR__ . '/../..' . '/Core/Contracts/ModuleInterface.php',
+        'SEOPulse\\Core\\Csv\\CsvEscaper' => __DIR__ . '/../..' . '/Core/Csv/CsvEscaper.php',
         'SEOPulse\\Core\\Database\\UrlHash' => __DIR__ . '/../..' . '/Core/Database/UrlHash.php',
         'SEOPulse\\Core\\Database\\UrlHashSchema' => __DIR__ . '/../..' . '/Core/Database/UrlHashSchema.php',
         'SEOPulse\\Core\\Installer' => __DIR__ . '/../..' . '/Core/Installer.php',
         'SEOPulse\\Core\\Kernel' => __DIR__ . '/../..' . '/Core/Kernel.php',
         'SEOPulse\\Core\\Loader' => __DIR__ . '/../..' . '/Core/Loader.php',
         'SEOPulse\\Core\\Logger' => __DIR__ . '/../..' . '/Core/Logger.php',
-        'SEOPulse\\Core\\Module\\CachedModuleDiscovery' => __DIR__ . '/../..' . '/Core/Module/CachedModuleDiscovery.php',
+        'SEOPulse\\Core\\Migration\\MigrationRunner' => __DIR__ . '/../..' . '/Core/Migration/MigrationRunner.php',
+        'SEOPulse\\Core\\Migration\\MigrationStep' => __DIR__ . '/../..' . '/Core/Migration/MigrationStep.php',
+        'SEOPulse\\Core\\Migration\\Steps\\ConflictModeDefaultStep' => __DIR__ . '/../..' . '/Core/Migration/Steps/ConflictModeDefaultStep.php',
+        'SEOPulse\\Core\\Migration\\Steps\\ConsentLogTableStep' => __DIR__ . '/../..' . '/Core/Migration/Steps/ConsentLogTableStep.php',
+        'SEOPulse\\Core\\Migration\\Steps\\CreateCoreTables' => __DIR__ . '/../..' . '/Core/Migration/Steps/CreateCoreTables.php',
+        'SEOPulse\\Core\\Migration\\Steps\\Monitor404SchemaStep' => __DIR__ . '/../..' . '/Core/Migration/Steps/Monitor404SchemaStep.php',
+        'SEOPulse\\Core\\Migration\\Steps\\UrlHashBackfillStep' => __DIR__ . '/../..' . '/Core/Migration/Steps/UrlHashBackfillStep.php',
+        'SEOPulse\\Core\\Migration\\Steps\\UrlHashSchemaStep' => __DIR__ . '/../..' . '/Core/Migration/Steps/UrlHashSchemaStep.php',
         'SEOPulse\\Core\\Module\\ModuleDefinition' => __DIR__ . '/../..' . '/Core/Module/ModuleDefinition.php',
         'SEOPulse\\Core\\Module\\ModuleDiscovery' => __DIR__ . '/../..' . '/Core/Module/ModuleDiscovery.php',
         'SEOPulse\\Core\\Module\\ModuleManager' => __DIR__ . '/../..' . '/Core/Module/ModuleManager.php',
         'SEOPulse\\Core\\Plugin' => __DIR__ . '/../..' . '/Core/Plugin.php',
+        'SEOPulse\\Core\\Security\\Capabilities' => __DIR__ . '/../..' . '/Core/Security/Capabilities.php',
+        'SEOPulse\\Core\\Serialization\\SafeUnserialize' => __DIR__ . '/../..' . '/Core/Serialization/SafeUnserialize.php',
+        'SEOPulse\\Core\\Settings\\Preferences' => __DIR__ . '/../..' . '/Core/Settings/Preferences.php',
+        'SEOPulse\\Core\\Text\\Words' => __DIR__ . '/../..' . '/Core/Text/Words.php',
         'SEOPulse\\Core\\Traits\\CurrentUrlTrait' => __DIR__ . '/../..' . '/Core/Traits/CurrentUrlTrait.php',
         'SEOPulse\\Core\\Traits\\ExportableConfigTrait' => __DIR__ . '/../..' . '/Core/Traits/ExportableConfigTrait.php',
         'SEOPulse\\Core\\Traits\\FocusKeywordTrait' => __DIR__ . '/../..' . '/Core/Traits/FocusKeywordTrait.php',
         'SEOPulse\\Modules\\Analytics\\AnalyticsModule' => __DIR__ . '/../..' . '/Modules/Analytics/AnalyticsModule.php',
         'SEOPulse\\Modules\\Analytics\\AnalyticsTracking' => __DIR__ . '/../..' . '/Modules/Analytics/AnalyticsTracking.php',
         'SEOPulse\\Modules\\Analytics\\ConsentBanner' => __DIR__ . '/../..' . '/Modules/Analytics/ConsentBanner.php',
+        'SEOPulse\\Modules\\Analytics\\ConsentLog' => __DIR__ . '/../..' . '/Modules/Analytics/ConsentLog.php',
         'SEOPulse\\Modules\\Analytics\\ConsentManager' => __DIR__ . '/../..' . '/Modules/Analytics/ConsentManager.php',
         'SEOPulse\\Modules\\Content\\CheckResult' => __DIR__ . '/../..' . '/Modules/Content/CheckResult.php',
         'SEOPulse\\Modules\\Content\\Checks\\AnalysisContext' => __DIR__ . '/../..' . '/Modules/Content/Checks/AnalysisContext.php',
@@ -151,6 +169,7 @@ class ComposerStaticInita016f092062fbfeed7e440b762af3ff1
         'SEOPulse\\Modules\\I18n\\FocusKeywordLocalization' => __DIR__ . '/../..' . '/Modules/I18n/FocusKeywordLocalization.php',
         'SEOPulse\\Modules\\I18n\\LanguageDetector' => __DIR__ . '/../..' . '/Modules/I18n/LanguageDetector.php',
         'SEOPulse\\Modules\\I18n\\Multilingual' => __DIR__ . '/../..' . '/Modules/I18n/Multilingual.php',
+        'SEOPulse\\Modules\\Indexing\\IndexingModule' => __DIR__ . '/../..' . '/Modules/Indexing/IndexingModule.php',
         'SEOPulse\\Modules\\LocalSeo\\LocalSeoDefaults' => __DIR__ . '/../..' . '/Modules/LocalSeo/LocalSeoDefaults.php',
         'SEOPulse\\Modules\\LocalSeo\\LocalSeoModule' => __DIR__ . '/../..' . '/Modules/LocalSeo/LocalSeoModule.php',
         'SEOPulse\\Modules\\LocalSeo\\LocalSeoRenderer' => __DIR__ . '/../..' . '/Modules/LocalSeo/LocalSeoRenderer.php',
@@ -166,6 +185,7 @@ class ComposerStaticInita016f092062fbfeed7e440b762af3ff1
         'SEOPulse\\Modules\\MetaSeo\\Engine\\FunctionProcessor' => __DIR__ . '/../..' . '/Modules/MetaSeo/Engine/FunctionProcessor.php',
         'SEOPulse\\Modules\\MetaSeo\\Engine\\MetaEngine' => __DIR__ . '/../..' . '/Modules/MetaSeo/Engine/MetaEngine.php',
         'SEOPulse\\Modules\\MetaSeo\\Engine\\MetaOutput' => __DIR__ . '/../..' . '/Modules/MetaSeo/Engine/MetaOutput.php',
+        'SEOPulse\\Modules\\MetaSeo\\Engine\\MetaOutputFilter' => __DIR__ . '/../..' . '/Modules/MetaSeo/Engine/MetaOutputFilter.php',
         'SEOPulse\\Modules\\MetaSeo\\Engine\\NodeType' => __DIR__ . '/../..' . '/Modules/MetaSeo/Engine/NodeType.php',
         'SEOPulse\\Modules\\MetaSeo\\Engine\\Providers\\AcfProvider' => __DIR__ . '/../..' . '/Modules/MetaSeo/Engine/Providers/AcfProvider.php',
         'SEOPulse\\Modules\\MetaSeo\\Engine\\Providers\\AdvancedSchemaProvider' => __DIR__ . '/../..' . '/Modules/MetaSeo/Engine/Providers/AdvancedSchemaProvider.php',
@@ -210,6 +230,9 @@ class ComposerStaticInita016f092062fbfeed7e440b762af3ff1
         'SEOPulse\\Modules\\MetaSeo\\Engine\\VariableDefinition' => __DIR__ . '/../..' . '/Modules/MetaSeo/Engine/VariableDefinition.php',
         'SEOPulse\\Modules\\MetaSeo\\Engine\\VariableProviderInterface' => __DIR__ . '/../..' . '/Modules/MetaSeo/Engine/VariableProviderInterface.php',
         'SEOPulse\\Modules\\MetaSeo\\Engine\\VariableRegistry' => __DIR__ . '/../..' . '/Modules/MetaSeo/Engine/VariableRegistry.php',
+        'SEOPulse\\Modules\\MetaSeo\\Head\\HeadImage' => __DIR__ . '/../..' . '/Modules/MetaSeo/Head/HeadImage.php',
+        'SEOPulse\\Modules\\MetaSeo\\Head\\HeadModel' => __DIR__ . '/../..' . '/Modules/MetaSeo/Head/HeadModel.php',
+        'SEOPulse\\Modules\\MetaSeo\\Head\\VerificationTags' => __DIR__ . '/../..' . '/Modules/MetaSeo/Head/VerificationTags.php',
         'SEOPulse\\Modules\\MetaSeo\\Headless\\AbilitiesRegistrar' => __DIR__ . '/../..' . '/Modules/MetaSeo/Headless/AbilitiesRegistrar.php',
         'SEOPulse\\Modules\\MetaSeo\\Headless\\AlternatesProvider' => __DIR__ . '/../..' . '/Modules/MetaSeo/Headless/AlternatesProvider.php',
         'SEOPulse\\Modules\\MetaSeo\\Headless\\FrontendUrl' => __DIR__ . '/../..' . '/Modules/MetaSeo/Headless/FrontendUrl.php',
@@ -228,6 +251,7 @@ class ComposerStaticInita016f092062fbfeed7e440b762af3ff1
         'SEOPulse\\Modules\\MetaSeo\\MetaSeoDefaults' => __DIR__ . '/../..' . '/Modules/MetaSeo/MetaSeoDefaults.php',
         'SEOPulse\\Modules\\MetaSeo\\MetaSeoModule' => __DIR__ . '/../..' . '/Modules/MetaSeo/MetaSeoModule.php',
         'SEOPulse\\Modules\\MetaSeo\\MetaSeoRenderer' => __DIR__ . '/../..' . '/Modules/MetaSeo/MetaSeoRenderer.php',
+        'SEOPulse\\Modules\\MetaSeo\\PrimaryCategory' => __DIR__ . '/../..' . '/Modules/MetaSeo/PrimaryCategory.php',
         'SEOPulse\\Modules\\Monitor404\\Monitor404Database' => __DIR__ . '/../..' . '/Modules/Monitor404/Monitor404Database.php',
         'SEOPulse\\Modules\\Monitor404\\Monitor404EmailReporter' => __DIR__ . '/../..' . '/Modules/Monitor404/Monitor404EmailReporter.php',
         'SEOPulse\\Modules\\Monitor404\\Monitor404Logger' => __DIR__ . '/../..' . '/Modules/Monitor404/Monitor404Logger.php',
@@ -242,17 +266,23 @@ class ComposerStaticInita016f092062fbfeed7e440b762af3ff1
         'SEOPulse\\Modules\\PageBuilders\\LiveComposer\\LiveComposerIntegration' => __DIR__ . '/../..' . '/Modules/PageBuilders/LiveComposer/LiveComposerIntegration.php',
         'SEOPulse\\Modules\\PageBuilders\\PageBuildersModule' => __DIR__ . '/../..' . '/Modules/PageBuilders/PageBuildersModule.php',
         'SEOPulse\\Modules\\Redirections\\RedirectRepository' => __DIR__ . '/../..' . '/Modules/Redirections/RedirectRepository.php',
+        'SEOPulse\\Modules\\Redirections\\RedirectState' => __DIR__ . '/../..' . '/Modules/Redirections/RedirectState.php',
         'SEOPulse\\Modules\\Redirections\\RedirectionsManager' => __DIR__ . '/../..' . '/Modules/Redirections/RedirectionsManager.php',
         'SEOPulse\\Modules\\Redirections\\RedirectionsModule' => __DIR__ . '/../..' . '/Modules/Redirections/RedirectionsModule.php',
         'SEOPulse\\Modules\\Redirections\\RedirectionsTracker' => __DIR__ . '/../..' . '/Modules/Redirections/RedirectionsTracker.php',
         'SEOPulse\\Modules\\Redirections\\RegexRedirectEngine' => __DIR__ . '/../..' . '/Modules/Redirections/RegexRedirectEngine.php',
+        'SEOPulse\\Modules\\Redirections\\SlugRedirectPlanner' => __DIR__ . '/../..' . '/Modules/Redirections/SlugRedirectPlanner.php',
+        'SEOPulse\\Modules\\Redirections\\SlugRedirectWatcher' => __DIR__ . '/../..' . '/Modules/Redirections/SlugRedirectWatcher.php',
         'SEOPulse\\Modules\\Sitemap\\HtmlSitemap' => __DIR__ . '/../..' . '/Modules/Sitemap/HtmlSitemap.php',
+        'SEOPulse\\Modules\\Sitemap\\SitemapAuthors' => __DIR__ . '/../..' . '/Modules/Sitemap/SitemapAuthors.php',
         'SEOPulse\\Modules\\Sitemap\\SitemapBulkActions' => __DIR__ . '/../..' . '/Modules/Sitemap/SitemapBulkActions.php',
         'SEOPulse\\Modules\\Sitemap\\SitemapGenerator' => __DIR__ . '/../..' . '/Modules/Sitemap/SitemapGenerator.php',
+        'SEOPulse\\Modules\\Sitemap\\SitemapIndexability' => __DIR__ . '/../..' . '/Modules/Sitemap/SitemapIndexability.php',
         'SEOPulse\\Modules\\Sitemap\\SitemapMedia' => __DIR__ . '/../..' . '/Modules/Sitemap/SitemapMedia.php',
         'SEOPulse\\Modules\\Sitemap\\SitemapModule' => __DIR__ . '/../..' . '/Modules/Sitemap/SitemapModule.php',
         'SEOPulse\\Modules\\Sitemap\\SitemapNews' => __DIR__ . '/../..' . '/Modules/Sitemap/SitemapNews.php',
         'SEOPulse\\Modules\\Sitemap\\SitemapSettings' => __DIR__ . '/../..' . '/Modules/Sitemap/SitemapSettings.php',
+        'SEOPulse\\Modules\\Sitemap\\SitemapXmlPacker' => __DIR__ . '/../..' . '/Modules/Sitemap/SitemapXmlPacker.php',
         'SEOPulse\\Services\\CacheManager' => __DIR__ . '/../..' . '/Services/CacheManager.php',
         'SEOPulse\\Services\\DashboardSummary' => __DIR__ . '/../..' . '/Services/DashboardSummary.php',
         'SEOPulse\\Services\\DataEncryption' => __DIR__ . '/../..' . '/Services/DataEncryption.php',
@@ -284,9 +314,9 @@ class ComposerStaticInita016f092062fbfeed7e440b762af3ff1
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInita016f092062fbfeed7e440b762af3ff1::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInita016f092062fbfeed7e440b762af3ff1::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInita016f092062fbfeed7e440b762af3ff1::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitcff6e17f170c6179914451b639cd42f3::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitcff6e17f170c6179914451b639cd42f3::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInitcff6e17f170c6179914451b639cd42f3::$classMap;
 
         }, null, ClassLoader::class);
     }

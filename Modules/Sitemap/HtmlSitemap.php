@@ -31,9 +31,13 @@ final class HtmlSitemap
     private const VERSION_OPTION  = 'seopulse_html_sitemap_version';
     private const CACHE_TTL       = 12 * HOUR_IN_SECONDS;
     private const MAX_LIMIT       = 5000;
-    private const POST_META_SEO   = '_seopulse_meta_seo';
-    private const TERM_META_SEO   = '_seopulse_term_meta_seo';
-    private const META_EXCLUDE    = '_seopulse_exclude_sitemap';
+
+    private SitemapIndexability $indexability;
+
+    public function __construct(?SitemapIndexability $indexability = null)
+    {
+        $this->indexability = $indexability ?? new SitemapIndexability();
+    }
 
     /**
      * Registers the shortcode, the block and the cache invalidation hooks.
@@ -331,7 +335,7 @@ final class HtmlSitemap
         $items = '';
 
         foreach (get_posts($query) as $post) {
-            if (!$post instanceof WP_Post || $this->isPostHidden($post)) {
+            if (!$post instanceof WP_Post || !$this->indexability->isPostIndexable($post)) {
                 continue;
             }
 
@@ -376,7 +380,7 @@ final class HtmlSitemap
         $items = '';
 
         foreach (is_array($terms) ? $terms : [] as $term) {
-            if (!$term instanceof WP_Term || $this->isTermNoindex($term)) {
+            if (!$term instanceof WP_Term || !$this->indexability->isTermIndexable($term)) {
                 continue;
             }
 
@@ -406,32 +410,6 @@ final class HtmlSitemap
             esc_html($label),
             $items,
         );
-    }
-
-    private function isPostHidden(WP_Post $post): bool
-    {
-        if (get_post_meta($post->ID, self::META_EXCLUDE, true)) {
-            return true;
-        }
-
-        return $this->hasNoindex(get_post_meta($post->ID, self::POST_META_SEO, true));
-    }
-
-    private function isTermNoindex(WP_Term $term): bool
-    {
-        return $this->hasNoindex(get_term_meta($term->term_id, self::TERM_META_SEO, true));
-    }
-
-    /**
-     * @param mixed $meta Stored SEO meta array.
-     */
-    private function hasNoindex($meta): bool
-    {
-        if (!is_array($meta) || empty($meta['robots']) || !is_string($meta['robots'])) {
-            return false;
-        }
-
-        return in_array('noindex', array_map('trim', explode(',', $meta['robots'])), true);
     }
 
     /**

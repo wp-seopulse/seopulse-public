@@ -17,7 +17,7 @@ if (!defined('ABSPATH')) {
 
 use SEOPulse\Core\Abstracts\Module;
 use SEOPulse\Core\Attributes\AsModule;
-use SEOPulse\Core\Contracts\ExecuteHooksFrontend;
+use SEOPulse\Core\Contracts\ExecuteHooks;
 use SEOPulse\Core\Contracts\ModuleInterface;
 use WP_Post;
 
@@ -40,7 +40,7 @@ use WP_Post;
     pro: false,
     namespace: 'SEOPulse\\Modules\\Redirections\\',
 )]
-class RedirectionsModule extends Module implements ExecuteHooksFrontend, ModuleInterface
+class RedirectionsModule extends Module implements ExecuteHooks, ModuleInterface
 {
     /** Valid redirect HTTP codes. */
     public const REDIRECT_CODES = [301, 302, 307, 308];
@@ -79,7 +79,12 @@ class RedirectionsModule extends Module implements ExecuteHooksFrontend, ModuleI
     public function hooks(): void
     {
         // Frontend: Apply redirections (advanced matching)
-        add_action('template_redirect', [$this->manager, 'apply_redirects'], 1);
+        if (!is_admin()) {
+            add_action('template_redirect', [$this->manager, 'apply_redirects'], 1);
+        }
+
+        // Editing happens in the admin and over REST: the slug watcher runs in every context.
+        (new SlugRedirectWatcher())->hooks();
     }
 
     /**

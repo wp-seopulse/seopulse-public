@@ -30,9 +30,7 @@ if (!defined('ABSPATH')) {
 
 abstract class AbstractDataEncryption
 {
-    /**
-     * OpenSSL cipher method used for all encryption/decryption operations.
-     */
+    /** Legacy cipher retained only to decrypt values written by earlier releases. */
     protected const METHOD = 'aes-256-ctr';
 
     /** Prefix of values sealed with libsodium secretbox (XSalsa20-Poly1305). */
@@ -65,43 +63,121 @@ abstract class AbstractDataEncryption
     abstract protected function getSalt(): string;
 
     /**
-     * Encrypts a value with an authenticated cipher.
+     * Whether authenticated encryption is available with the current PHP runtime.
      *
-     * Uses libsodium secretbox when available, otherwise AES-256-GCM, otherwise the
-     * legacy path. The output carries a version prefix so decrypt() can pick the scheme.
+     * @return bool
+     */
+    public function isEncryptionAvailable(): bool
+    {
+        if (!function_exists('hash_hkdf') || !function_exists('random_bytes')) {
+            return false;
+        }
+
+        $has_sodium = function_exists('sodium_crypto_secretbox')
+            && function_exists('sodium_crypto_secretbox_open');
+        $has_gcm = extension_loaded('openssl')
+            && function_exists('openssl_encrypt')
+            && in_array(self::GCM_METHOD, openssl_get_cipher_methods(), true);
+
+        if (!$has_sodium && !$has_gcm) {
+            return false;
+        }
+
+        try {
+            $key = $this->deriveKey();
+            $valid = strlen($key) === 32;
+
+            if (function_exists('sodium_memzero')) {
+                sodium_memzero($key);
+            }
+
+            return $valid;
+        } catch (\Throwable $exception) {
+            return false;
+        }
+    }
+
+    /**
+     * Whether a value carries one of this class's authenticated encryption prefixes.
+     *
+     * @param string $raw Stored value.
+     * @return bool
+     */
+    public function isAuthenticated(string $raw): bool
+    {
+        return str_starts_with($raw, self::PREFIX_SODIUM)
+            || str_starts_with($raw, self::PREFIX_GCM);
+    }
+
+    /**
+     * Encrypts a value with authenticated encryption only.
+     *
+     * There is deliberately no unauthenticated or Base64 fallback. Callers must
+     * handle RuntimeException when the server cannot provide a secure cipher.
      *
      * @param string $value Plaintext value to encrypt.
      * @return string Versioned, base64-encoded ciphertext.
+     * @throws \RuntimeException When authenticated encryption is unavailable or fails.
      */
     public function encrypt(string $value): string
     {
-        $key = $this->deriveKey();
+        if ($value === '') {
+            return '';
+        }
 
-        try {
-            if (function_exists('sodium_crypto_secretbox')) {
+        if (!$this->isEncryptionAvailable()) {
+            throw new \RuntimeException('Authenticated encryption is not available on this server.');
+        }
+
+        if (function_exists('sodium_crypto_secretbox')) {
+            $key = $this->deriveKey();
+
+            try {
                 $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
                 $box   = sodium_crypto_secretbox($value, $nonce, $key);
-                sodium_memzero($key);
 
                 // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
                 return self::PREFIX_SODIUM . base64_encode($nonce . $box);
+            } catch (\Throwable $exception) {
+                // AES-GCM below remains a valid authenticated fallback.
+            } finally {
+                if (function_exists('sodium_memzero')) {
+                    sodium_memzero($key);
+                }
             }
+        }
 
-            if (extension_loaded('openssl') && in_array(self::GCM_METHOD, openssl_get_cipher_methods(), true)) {
+        if (extension_loaded('openssl') && in_array(self::GCM_METHOD, openssl_get_cipher_methods(), true)) {
+            $key = $this->deriveKey();
+
+            try {
                 $iv     = random_bytes((int) openssl_cipher_iv_length(self::GCM_METHOD));
                 $tag    = '';
-                $cipher = openssl_encrypt($value, self::GCM_METHOD, $key, OPENSSL_RAW_DATA, $iv, $tag, '', self::GCM_TAG_LEN);
+                $cipher = openssl_encrypt(
+                    $value,
+                    self::GCM_METHOD,
+                    $key,
+                    OPENSSL_RAW_DATA,
+                    $iv,
+                    $tag,
+                    '',
+                    self::GCM_TAG_LEN,
+                );
 
                 if ($cipher !== false && strlen($tag) === self::GCM_TAG_LEN) {
                     // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
                     return self::PREFIX_GCM . base64_encode($iv . $tag . $cipher);
                 }
+            } catch (\Throwable $exception) {
+                // Report a single stable failure to the caller below.
+            } finally {
+                if (function_exists('sodium_memzero')) {
+                    sodium_memzero($key);
+                }
             }
-        } catch (\Throwable $e) {
-            // Fall through to the legacy path.
         }
 
-        return $this->legacyEncrypt($value);
+        throw new \RuntimeException('Authenticated encryption failed. No secure ciphertext was written.');
     }
 
     /**
@@ -118,28 +194,30 @@ abstract class AbstractDataEncryption
             return '';
         }
 
-        if (str_starts_with($raw, self::PREFIX_SODIUM)) {
-            return $this->openSodium(substr($raw, strlen(self::PREFIX_SODIUM)));
-        }
+        try {
+            if (str_starts_with($raw, self::PREFIX_SODIUM)) {
+                return $this->openSodium(substr($raw, strlen(self::PREFIX_SODIUM)));
+            }
 
-        if (str_starts_with($raw, self::PREFIX_GCM)) {
-            return $this->openGcm(substr($raw, strlen(self::PREFIX_GCM)));
-        }
+            if (str_starts_with($raw, self::PREFIX_GCM)) {
+                return $this->openGcm(substr($raw, strlen(self::PREFIX_GCM)));
+            }
 
-        return $this->legacyDecrypt($raw);
+            return $this->legacyDecrypt($raw);
+        } catch (\Throwable $exception) {
+            return '';
+        }
     }
 
     /**
-     * Whether a stored value uses the legacy unauthenticated scheme and should be re-encrypted.
+     * Whether a stored value uses an older, unauthenticated format.
      *
      * @param string $raw Stored value.
      * @return bool
      */
     public function isLegacy(string $raw): bool
     {
-        return $raw !== ''
-            && !str_starts_with($raw, self::PREFIX_SODIUM)
-            && !str_starts_with($raw, self::PREFIX_GCM);
+        return $raw !== '' && !$this->isAuthenticated($raw);
     }
 
     /**
@@ -149,7 +227,14 @@ abstract class AbstractDataEncryption
      */
     private function deriveKey(): string
     {
-        return hash_hkdf('sha256', $this->getKey(), 32, 'seopulse-data-encryption-v2', $this->getSalt());
+        $key_material = $this->getKey();
+        $salt         = $this->getSalt();
+
+        if ($key_material === '' || $salt === '') {
+            throw new \RuntimeException('Encryption key material is not configured.');
+        }
+
+        return hash_hkdf('sha256', $key_material, 32, 'seopulse-data-encryption-v2', $salt);
     }
 
     private function openSodium(string $encoded): string
@@ -197,35 +282,6 @@ abstract class AbstractDataEncryption
     }
 
     /**
-     * Legacy AES-256-CTR encryption (unauthenticated); only reached without sodium or GCM support.
-     *
-     * @param string $value Plaintext value to encrypt.
-     * @return string Base64-encoded IV + ciphertext, or base64-encoded plaintext on failure.
-     */
-    private function legacyEncrypt(string $value): string
-    {
-        if (!extension_loaded('openssl')) {
-            // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
-            return base64_encode($value);
-        }
-
-        $key    = $this->getKey();
-        $salt   = $this->getSalt();
-        $iv_len = openssl_cipher_iv_length(self::METHOD);
-        $iv     = openssl_random_pseudo_bytes($iv_len);
-
-        $encrypted = openssl_encrypt($value . $salt, self::METHOD, $key, 0, $iv);
-
-        if ($encrypted === false) {
-            // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
-            return base64_encode($value);
-        }
-
-        // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
-        return base64_encode($iv . $encrypted);
-    }
-
-    /**
      * Decrypts a legacy AES-256-CTR value.
      *
      * Returns an empty string when decryption fails rather than the raw
@@ -253,7 +309,11 @@ abstract class AbstractDataEncryption
 
         $key        = $this->getKey();
         $salt       = $this->getSalt();
-        $iv_len     = openssl_cipher_iv_length(self::METHOD);
+        $iv_len = openssl_cipher_iv_length(self::METHOD);
+        if (!is_int($iv_len) || strlen($decoded) <= $iv_len) {
+            return '';
+        }
+
         $iv         = substr($decoded, 0, $iv_len);
         $ciphertext = substr($decoded, $iv_len);
 
@@ -262,12 +322,13 @@ abstract class AbstractDataEncryption
             return '';
         }
 
-        // Strip the salt that was appended before encryption
+        // The legacy writer appended the site salt as a minimal integrity
+        // sentinel. Reject decrypted data that does not contain that suffix.
         $salt_len = strlen($salt);
-        if ($salt_len > 0 && substr($decrypted, -$salt_len) === $salt) {
-            return substr($decrypted, 0, -$salt_len);
+        if ($salt_len === 0 || substr($decrypted, -$salt_len) !== $salt) {
+            return '';
         }
 
-        return $decrypted;
+        return substr($decrypted, 0, -$salt_len);
     }
 }

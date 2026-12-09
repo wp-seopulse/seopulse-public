@@ -35,7 +35,7 @@ class ReadabilityCheck implements ContentCheck
         }
 
         $sentences     = preg_split('/[.!?]+/', $text, -1, PREG_SPLIT_NO_EMPTY);
-        $sentences     = array_filter($sentences, fn ($s) => str_word_count(trim($s)) > 0);
+        $sentences     = array_filter($sentences, fn ($s) => \SEOPulse\Core\Text\Words::count(trim($s)) > 0);
         $sentenceCount = count($sentences);
 
         if ($sentenceCount === 0) {
@@ -107,7 +107,7 @@ class ReadabilityCheck implements ContentCheck
      */
     private static function countSyllables(string $text): int
     {
-        $words = str_word_count(mb_strtolower($text), 1);
+        $words = \SEOPulse\Core\Text\Words::list(mb_strtolower($text));
         $total = 0;
 
         foreach ($words as $word) {

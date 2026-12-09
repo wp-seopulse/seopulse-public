@@ -16,6 +16,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Monitor404;
 
 use SEOPulse\Core\Database\UrlHash;
+use SEOPulse\Core\Csv\CsvEscaper;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -606,6 +607,56 @@ class Monitor404Repository
     }
 
     /**
+     * Total number of logged URLs (any status).
+     */
+    public function countAll(): int
+    {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        return (int) $wpdb->get_var(
+            $wpdb->prepare("SELECT COUNT(*) FROM `{$wpdb->seopulse_404_logs}` WHERE 1=%d", 1),
+        );
+    }
+
+    /**
+     * Keeps the table within $max rows by deleting the least useful entries first
+     * (fewest hits, then oldest last hit). Redirected entries are never removed here.
+     *
+     * @return int Number of rows deleted.
+     */
+    public function trimToLimit(int $max): int
+    {
+        if ($max <= 0) {
+            return 0;
+        }
+
+        global $wpdb;
+
+        $excess = $this->countAll() - $max;
+
+        if ($excess <= 0) {
+            return 0;
+        }
+
+        // The derived table avoids MySQL's "can't specify target table for update in FROM clause".
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        return (int) $wpdb->query(
+            $wpdb->prepare(
+                "DELETE FROM `{$wpdb->seopulse_404_logs}` WHERE id IN (
+                    SELECT id FROM (
+                        SELECT id FROM `{$wpdb->seopulse_404_logs}`
+                        WHERE status != 'redirected'
+                        ORDER BY hits ASC, last_hit ASC
+                        LIMIT %d
+                    ) AS seopulse_oldest
+                )",
+                $excess,
+            ),
+        );
+    }
+
+    /**
      * Deletes all entries older than $days with status != 'redirected'.
      */
     public function deleteOlderThan(int $days): int
@@ -674,7 +725,7 @@ class Monitor404Repository
         foreach (($items ?: []) as $row) {
             fputcsv(
                 $handle,
-                [
+                CsvEscaper::row([
                     $row['id'],
                     $row['url'],
                     $row['referrer'],
@@ -686,7 +737,7 @@ class Monitor404Repository
                     $row['is_bot'] ? __('yes', 'seopulse') : __('no', 'seopulse'),
                     $row['bot_name'] ?? '',
                     $row['suggestion'] ?? '',
-                ],
+                ]),
             );
         }
 

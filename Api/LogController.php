@@ -16,6 +16,7 @@ if (!defined('ABSPATH')) {
 }
 
 use SEOPulse\Core\Abstracts\RestController;
+use SEOPulse\Core\Csv\CsvEscaper;
 use SEOPulse\Core\Logger;
 
 use function SEOPulse\seopulse_get_service;
@@ -330,10 +331,10 @@ class LogController extends RestController
             foreach (array_reverse($entries) as $entry) {
                 $csvLines[] = sprintf(
                     '%s,%s,"%s","%s"',
-                    $entry['timestamp'] ?? '',
-                    $entry['level'] ?? '',
-                    str_replace('"', '""', $entry['message'] ?? ''),
-                    str_replace('"', '""', wp_json_encode($entry['context'] ?? [], JSON_UNESCAPED_SLASHES) ?: ''),
+                    CsvEscaper::cell($entry['timestamp'] ?? ''),
+                    CsvEscaper::cell($entry['level'] ?? ''),
+                    str_replace('"', '""', CsvEscaper::cell($entry['message'] ?? '')),
+                    str_replace('"', '""', CsvEscaper::cell(wp_json_encode($entry['context'] ?? [], JSON_UNESCAPED_SLASHES) ?: '')),
                 );
             }
             $contents = implode("\n", $csvLines);

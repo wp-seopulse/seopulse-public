@@ -168,7 +168,7 @@ class ConsentManager
             // General
             'enabled'             => false,
             'cookie_name'         => 'seopulse_consent',
-            'cookie_expiry'       => 365,
+            'cookie_expiry'       => 180,
 
             // Appearance
             'position'            => 'bottom', // 'bottom' | 'top' | 'bottom-left' | 'bottom-right'
@@ -228,6 +228,7 @@ class ConsentManager
 
             // Consent logging (structure ready)
             'log_consents'        => false,
+            'log_retention_days'  => 395,
         ];
     }
 
@@ -305,8 +306,12 @@ class ConsentManager
         }
 
         // Numeric fields
+        if (isset($input['log_retention_days'])) {
+            $sanitized['log_retention_days'] = max(30, min(1095, (int) $input['log_retention_days']));
+        }
+
         if (isset($input['cookie_expiry'])) {
-            $sanitized['cookie_expiry'] = max(1, min(730, (int) $input['cookie_expiry']));
+            $sanitized['cookie_expiry'] = max(1, min(395, (int) $input['cookie_expiry']));
         }
 
         return $sanitized;
@@ -365,14 +370,12 @@ class ConsentManager
     }
 
     /**
-     * Get consent log table name (for future use)
+     * Get consent log table name
      *
      * @return string
      */
     public static function getConsentLogTable(): string
     {
-        global $wpdb;
-
-        return $wpdb->prefix . 'seopulse_consent_log';
+        return ConsentLog::tableName();
     }
 }

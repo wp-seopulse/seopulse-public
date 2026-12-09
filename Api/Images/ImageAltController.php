@@ -49,6 +49,17 @@ class ImageAltController extends RestController
         $this->filler    = new ImageAltFiller();
     }
 
+    /** ADM-01: delegable with seopulse_manage_metaseo. */
+
+    protected function capabilityArea(): string
+
+    {
+
+        return 'metaseo';
+
+    }
+
+
     /**
      * Register REST API routes
      *

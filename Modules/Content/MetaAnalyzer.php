@@ -258,7 +258,7 @@ class MetaAnalyzer extends Module
                 author: ($author instanceof \WP_User) ? $author : null,
             );
 
-            return (new MetaEngine())->resolve($value, $context, 'raw');
+            return MetaEngine::shared()->resolve($value, $context, 'raw');
         } catch (\Throwable $e) {
             return $value;
         }
@@ -280,7 +280,7 @@ class MetaAnalyzer extends Module
 
         $length      = mb_strlen($meta_title);
         $pixel_width = $this->estimate_pixel_width($meta_title);
-        $word_count  = str_word_count($meta_title);
+        $word_count  = \SEOPulse\Core\Text\Words::count($meta_title);
 
         $data = [
             'value'            => $meta_title,
@@ -511,7 +511,7 @@ class MetaAnalyzer extends Module
         $checks          = [];
 
         $length     = mb_strlen($meta_description);
-        $word_count = str_word_count($meta_description);
+        $word_count = \SEOPulse\Core\Text\Words::count($meta_description);
         $has_cta    = $this->has_call_to_action($meta_description);
 
         $data = [

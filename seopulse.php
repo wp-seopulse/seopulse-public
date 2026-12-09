@@ -4,7 +4,7 @@
  * Plugin Name: SEOPulse
  * Plugin URI: https://wordpress.org/plugins/seopulse/
  * Description: SEOPulse is a SEO Plugin to Boost Rankings & Traffic.
- * Version: 1.9.2
+ * Version: 1.9.4
  * Requires at least: 6.0
  * Requires PHP: 8.1
  * Author: Citrus Design Lab
@@ -28,7 +28,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Plugin constants
-define('SEOPULSE_VERSION', '1.9.2');
+define('SEOPULSE_VERSION', '1.9.4');
 define('SEOPULSE_PLUGIN_FILE', __FILE__);
 define('SEOPULSE_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('SEOPULSE_PLUGIN_URL', plugin_dir_url(__FILE__));
@@ -135,9 +135,10 @@ add_action(
     10,
 );
 
-// ── Upgrade routine on admin pages ────────────────────────────
+// ── Upgrade routine (any request: front, REST, cron, CLI, admin) ──
+// Idle cost: two autoloaded option reads. See Core\Migration\MigrationRunner.
 add_action(
-    'admin_init',
+    'plugins_loaded',
     function () {
         Core\Installer::maybe_upgrade();
     },

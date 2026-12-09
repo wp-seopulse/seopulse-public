@@ -61,6 +61,21 @@ class ImageSize
     }
 
     /**
+     * Returns a size already known, without any HTTP request.
+     *
+     * @param string $url Image URL.
+     * @return array{0: int|null, 1: int|null} Width and height, null when not known yet.
+     */
+    public function cached(string $url): array
+    {
+        $cached = ObjectCache::get('head_img_' . md5($url), 'images');
+
+        return is_array($cached)
+            ? [($cached[0] ?? 0) ?: null, ($cached[1] ?? 0) ?: null]
+            : [null, null];
+    }
+
+    /**
      * Reads dimensions from the beginning of an image file.
      *
      * @param string $bytes Beginning of the file.

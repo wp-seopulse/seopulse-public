@@ -101,6 +101,17 @@ class TaxonomySettingsController extends RestController
         $this->rest_base = 'taxonomy';
     }
 
+    /** ADM-01: delegable with seopulse_manage_metaseo. */
+
+    protected function capabilityArea(): string
+
+    {
+
+        return 'metaseo';
+
+    }
+
+
     /**
      * Register REST routes.
      */

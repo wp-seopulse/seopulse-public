@@ -215,6 +215,15 @@ class HeadController extends RestController
                         'author'         => $nullable_string,
                     ],
                 ],
+                'product'     => [
+                    'description' => 'Open Graph product data of a WooCommerce product page; null elsewhere.',
+                    'type'        => ['object', 'null'],
+                    'properties'  => [
+                        'price_amount'   => $nullable_string,
+                        'price_currency' => $nullable_string,
+                        'availability'   => $nullable_string,
+                    ],
+                ],
                 'pagination'  => [
                     'description' => 'Previous/next pages of a paginated archive.',
                     'type'        => 'object',

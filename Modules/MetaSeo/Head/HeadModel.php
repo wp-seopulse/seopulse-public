@@ -45,6 +45,7 @@ final class HeadModel
      *     title: string, description: string, robots: string, canonical: string,
      *     og: array<string,mixed>, twitter: array<string,string|null>,
      *     article: array<string,string|null>|null,
+     *     product: array<string,string|null>|null,
      *     verification: list<array{name: string, content: string}>
      * }
      */
@@ -71,6 +72,7 @@ final class HeadModel
             ],
             'twitter'      => $this->twitter($meta, $post),
             'article'      => $this->article($meta, $post),
+            'product'      => ProductOpenGraph::forPost($post, $meta->ogType),
             'verification' => VerificationTags::fromSettings(),
         ];
     }

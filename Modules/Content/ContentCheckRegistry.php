@@ -94,6 +94,8 @@ class ContentCheckRegistry
             // Links
             Checks\InternalLinksCheck::class,
             Checks\ExternalLinksCheck::class,
+            // WooCommerce product (nothing on other post types)
+            Checks\ProductSeoCheck::class,
             // Structure & readability
             Checks\ParagraphLengthCheck::class,
             Checks\SentenceLengthCheck::class,

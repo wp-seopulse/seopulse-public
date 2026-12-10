@@ -64,6 +64,7 @@ class MetaSeoRenderer
         if ($model !== null && $opengraph) {
             $this->render_open_graph_tags($model);
             $this->render_article_tags($model);
+            $this->render_product_tags($model);
         }
         if ($model !== null && $twitter) {
             $this->render_twitter_cards($model);
@@ -171,6 +172,25 @@ class MetaSeoRenderer
             'article:published_time' => $model['article']['published_time'] ?? '',
             'article:modified_time'  => $model['article']['modified_time'] ?? '',
             'article:author'         => $model['article']['author'] ?? '',
+        ]);
+    }
+
+    /**
+     * Renders the Open Graph product tags (WooCommerce products only)
+     *
+     * @param array<string,mixed> $model Head model
+     * @return void
+     */
+    private function render_product_tags(array $model): void
+    {
+        if (!is_array($model['product'] ?? null)) {
+            return;
+        }
+
+        $this->print_meta('property', [
+            'product:price:amount'   => $model['product']['price_amount'] ?? '',
+            'product:price:currency' => $model['product']['price_currency'] ?? '',
+            'product:availability'   => $model['product']['availability'] ?? '',
         ]);
     }
 

@@ -595,6 +595,10 @@ class MetaSeoModule extends Module implements ModuleInterface
             return;
         }
 
+        if (!ProductMetaboxConfig::is_enabled($post)) {
+            return;
+        }
+
         add_meta_box(
             'seopulse-product-seo',
             __('SEOPulse SEO', 'seopulse'),
@@ -616,8 +620,8 @@ class MetaSeoModule extends Module implements ModuleInterface
      */
     public function render_product_meta_box(WP_Post $post): void
     {
-        wp_nonce_field('seopulse_product_seo_nonce', 'seopulse_product_seo_nonce');
-
+        // No nonce field: this box submits nothing with the classic form, every change goes through
+        // the REST API (cookie + X-WP-Nonce, then `edit_post`).
         include __DIR__ . '/metabox/metabox-product-seo.php';
     }
 

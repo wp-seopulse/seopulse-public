@@ -45,7 +45,7 @@ class MetaSeoDefaults
             'og_description'      => $meta['og_description'] ?? ($meta['description'] ?? $post_excerpt),
             'og_image'            => $meta['og_image'] ?? $thumbnail_url,
             'og_url'              => $meta['og_url'] ?? $permalink,
-            'og_type'             => $meta['og_type'] ?? 'article',
+            'og_type'             => $meta['og_type'] ?? self::default_og_type($post),
             'og_site_name'        => $meta['og_site_name'] ?? get_bloginfo('name'),
 
             // Twitter
@@ -106,6 +106,26 @@ class MetaSeoDefaults
             'index,nofollow'   => __('Index, No Follow', 'seopulse'),
             'noindex,nofollow' => __('No Index, No Follow', 'seopulse'),
         ];
+    }
+
+    /**
+     * Open Graph type shown when nothing is saved: "product" for a WooCommerce product, otherwise "article".
+     *
+     * The head prints the same type (see TemplateStore), so what the editor shows is what the page gets.
+     *
+     * @since 1.9.6
+     */
+    private static function default_og_type(WP_Post $post): string
+    {
+        if ('product' === $post->post_type && class_exists(\WooCommerce::class)) {
+            $type = apply_filters('seopulse_product_og_type', 'product', $post);
+
+            if (is_string($type) && '' !== trim($type)) {
+                return trim($type);
+            }
+        }
+
+        return 'article';
     }
 
     /**

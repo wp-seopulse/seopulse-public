@@ -5,7 +5,7 @@ Donate link: https://www.seopulse.citrus-design.fr
 Tags: seo, xml sitemap, schema, local seo, redirections
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 1.9.5
+Stable tag: 1.9.6
 Requires PHP: 8.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -378,6 +378,39 @@ Use the WordPress.org support forum.
 Yes. All features are accessible via REST endpoints under `/wp-json/seopulse/v1/`.
 
 == Changelog ==
+
+= 1.9.6 =
+
+* NEW: A WooCommerce product page prints the Open Graph tags `product:price:amount`, `product:price:currency` and `product:availability`, in the HTML head and in the headless payload (`product` key). The price is the one the visitor sees; a variable product gives its lowest price. Filter: `seopulse_product_og_data`
+* NEW: The SEO tab of a product shows a rich result preview under the classic one: price, availability and rating
+* NEW: The product SEO score now checks the product sheet, the sales data and the content: price, short description, image alt text, category, SKU, GTIN, gallery, attributes, reviews and up-sells
+* NEW: Eleven product template variables: `%%woo.price_formatted%%`, `price_range`, `discount_percent`, `sale_end`, `availability`, `categories`, `tags`, `gtin`, `type`, `variation_count` and `%%woo.attribute_color%%` for any attribute (replace `color` by its slug)
+* NEW: Three filters adapt the product checks: `seopulse_product_checks_enabled`, `seopulse_product_checks` and `seopulse_product_check_facts` (see `docs/EXTENSION-POINTS.md`)
+* NEW: Three filters adapt the product SEO box: `seopulse_product_metabox_enabled`, `seopulse_product_metabox_tabs` and `seopulse_product_metabox_data` (see `docs/EXTENSION-POINTS.md`)
+* FIX: The SEO data of a post or product (title, excerpt, image, link and settings) can no longer be read through the REST API by users who cannot edit it
+* FIX: Removing the last focus keyword now sticks after saving
+* FIX: An invalid request to the Meta SEO route now returns a clear error instead of a PHP error
+* FIX: Edits typed just before clicking Update on a product, or before leaving a tab, are no longer lost
+* FIX: A failed save of the focus keywords on a product is now shown, with a way to try again
+* FIX: Pressing Enter in a text field of the product SEO box no longer sends the product form
+* FIX: The product brand variable no longer raises a deprecation notice on PHP 8.4
+* FIX: The price of a simple product in its Product schema is now the price the visitor sees (tax display settings applied), like variable and grouped products. A price set in the product box still wins
+* FIX: Saving the social sharing window no longer copies the displayed defaults (Open Graph type, titles, descriptions, images) into the post, which froze them and kept a product on the type "article". Only the values you change, or that were already saved, are written
+* FIX: The social sharing window shows the Open Graph type "product" by default for a WooCommerce product, as the page prints it
+* IMPROVED: The product SEO box follows the product form through events instead of four timers, which is lighter on long descriptions
+* IMPROVED: The product SEO score is shown on the Score tab, so it stays in sight from the other tabs
+* IMPROVED: The product SEO score updates while you type, like in the editor sidebar, then the server analysis confirms it
+* IMPROVED: The product SEO analysis uses the title, content and slug currently in the form
+* IMPROVED: The product SEO box asks the server once, not several times, for the same data
+* IMPROVED: The product SEO tabs work with the keyboard (arrow keys, Home, End) and are announced correctly by screen readers
+* IMPROVED: The desktop and mobile preview switch is announced as a toggle, not as tabs
+* IMPROVED: On narrow screens the product SEO tabs scroll instead of shrinking, and buttons are easier to tap
+* IMPROVED: The product SEO box respects the "reduce motion" setting and shows a clear focus outline
+* CHANGED: A WooCommerce product now has the Open Graph type "product" instead of "article", so its page no longer prints the article date and author tags. A product template or a value set on the product still wins. Filter: `seopulse_product_og_type`
+* CHANGED: `%%woo.category%%` gives the main category of the product when one is set, instead of the first one
+* CHANGED: The new product checks can take up to 19 points off the content score of a product at its next analysis. Turn them off with `seopulse_product_checks_enabled`
+* CHANGED: SEOPulse declares its compatibility with WooCommerce high-performance order storage
+* CHANGED: Removed an unused security field from the product SEO box
 
 = 1.9.5 =
 

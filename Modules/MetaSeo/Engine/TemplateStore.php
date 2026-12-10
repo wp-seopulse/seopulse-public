@@ -158,6 +158,14 @@ final class TemplateStore
             }
         }
 
+        // A WooCommerce product is a product for Open Graph, not an article. This sits above the global value
+        // (which the Open Graph panel saves as "article" even when nobody chose it) and below the templates of
+        // the product type (level 2) and the values of the product itself (level 1), which still win.
+        $productOgType = $this->productOgType($context->getPost());
+        if (null !== $productOgType) {
+            $templates['og_type'] = $productOgType;
+        }
+
         // Level 2.5: Taxonomy-type templates (e.g. taxonomy_category, taxonomy_post_tag)
         $taxonomySlug = $this->getTaxonomyFromContext($context);
 
@@ -208,6 +216,32 @@ final class TemplateStore
         }
 
         return $templates;
+    }
+
+    /**
+     * Open Graph type of a WooCommerce product, or null when it is left to the other levels.
+     *
+     * With "article", a product page also printed the article tags (published and modified time, author).
+     *
+     * @since 1.9.6
+     */
+    private function productOgType(?\WP_Post $post): ?string
+    {
+        if (null === $post || 'product' !== $post->post_type || !class_exists(\WooCommerce::class)) {
+            return null;
+        }
+
+        /**
+         * Filters the Open Graph type given to a WooCommerce product by default.
+         * Return an empty string to keep the type of the other levels ("article" unless set).
+         *
+         * @since 1.9.6
+         * @param string   $type Default "product".
+         * @param \WP_Post $post The product.
+         */
+        $type = apply_filters('seopulse_product_og_type', 'product', $post);
+
+        return is_string($type) && '' !== trim($type) ? trim($type) : null;
     }
 
     /**

@@ -154,7 +154,7 @@ class MetaEngineController extends RestController
                 [
                     'methods'             => 'GET',
                     'callback'            => [$this, 'preview_post'],
-                    'permission_callback' => [$this, 'check_permissions'],
+                    'permission_callback' => [$this, 'check_edit_post_permission'],
                     'args'                => [
                         'post_id' => [
                             'required'          => true,

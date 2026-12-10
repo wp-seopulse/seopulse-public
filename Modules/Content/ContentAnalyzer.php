@@ -56,6 +56,11 @@ class ContentAnalyzer extends Module implements ModuleInterface
         'images_alt'             => 'core',
         'internal_links'         => 'core',
 
+        // WooCommerce product (ProductSeoCheck). The other lines are secondary.
+        'product_price'             => 'core',
+        'product_short_description' => 'core',
+        'product_image_alt'         => 'core',
+
         // Secondary — useful but not first-glance
         'keyword_title_position' => 'secondary',
         'title_number'           => 'secondary',

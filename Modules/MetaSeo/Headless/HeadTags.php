@@ -67,8 +67,15 @@ final class HeadTags
 
         $article = is_array($payload['article'] ?? null) ? $payload['article'] : [];
 
+        $product = is_array($payload['product'] ?? null) ? $payload['product'] : [];
+
         $tags = array_merge(
             $tags,
+            self::meta('property', [
+                'product:price:amount'   => $product['price_amount'] ?? null,
+                'product:price:currency' => $product['price_currency'] ?? null,
+                'product:availability'   => $product['availability'] ?? null,
+            ]),
             self::meta('property', [
                 'article:published_time' => $article['published_time'] ?? null,
                 'article:modified_time'  => $article['modified_time'] ?? null,

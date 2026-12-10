@@ -4,7 +4,7 @@
  * Plugin Name: SEOPulse
  * Plugin URI: https://wordpress.org/plugins/seopulse/
  * Description: SEOPulse is a SEO Plugin to Boost Rankings & Traffic.
- * Version: 1.9.5
+ * Version: 1.9.6
  * Requires at least: 6.0
  * Requires PHP: 8.1
  * Author: Citrus Design Lab
@@ -28,7 +28,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Plugin constants
-define('SEOPULSE_VERSION', '1.9.5');
+define('SEOPULSE_VERSION', '1.9.6');
 define('SEOPULSE_PLUGIN_FILE', __FILE__);
 define('SEOPULSE_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('SEOPULSE_PLUGIN_URL', plugin_dir_url(__FILE__));
@@ -73,6 +73,21 @@ if (file_exists(SEOPULSE_PLUGIN_DIR . 'vendor/autoload.php')) {
         },
     );
 }
+
+// ── WooCommerce: declare compatibility with high-performance order storage (HPOS) ──
+// SEOPulse stores its data in post meta and never reads or writes orders.
+add_action(
+    'before_woocommerce_init',
+    static function () {
+        if (class_exists(\Automattic\WooCommerce\Utilities\FeaturesUtil::class)) {
+            \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility(
+                'custom_order_tables',
+                SEOPULSE_PLUGIN_FILE,
+                true,
+            );
+        }
+    },
+);
 
 // Load main plugin
 require_once SEOPULSE_PLUGIN_DIR . 'Core/Plugin.php';

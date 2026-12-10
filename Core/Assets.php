@@ -16,6 +16,7 @@ if (!defined('ABSPATH')) {
 }
 
 use SEOPulse\Core\Contracts\ExecuteHooks;
+use SEOPulse\Modules\MetaSeo\ProductMetaboxConfig;
 
 /**
  * Assets class
@@ -175,6 +176,12 @@ class Assets implements ExecuteHooks
             return;
         }
 
+        // A filter can remove the box: its script and styles then stay out of the page too.
+        $product = get_post();
+        if ($product instanceof \WP_Post && !ProductMetaboxConfig::is_enabled($product)) {
+            return;
+        }
+
         $asset = require $asset_path;
 
         wp_enqueue_script(
@@ -186,6 +193,13 @@ class Assets implements ExecuteHooks
         );
 
         wp_set_script_translations('seopulse-product-metabox', 'seopulse', SEOPULSE_PLUGIN_DIR . 'languages');
+
+        if ($product instanceof \WP_Post) {
+            wp_add_inline_script('seopulse-product-metabox', ProductMetaboxConfig::inline_script($product), 'before');
+        }
+
+        // The score is estimated in the browser while the product is typed, with the rules of the PHP checks.
+        $this->localize_analysis_rules('seopulse-product-metabox', $product instanceof \WP_Post ? $product : null);
 
         wp_enqueue_media();
 
@@ -199,6 +213,32 @@ class Assets implements ExecuteHooks
                 $asset['version'],
             );
         }
+    }
+
+    /**
+     * Hands the rules of the instant text analysis to a script, as `window.seopulseAnalysisRules`.
+     *
+     * Same table as the PHP checks, so the browser and the server agree. Nothing is sent when the
+     * analysis module is off: the scripts then only show the server analysis.
+     *
+     * @since 1.9.6
+     *
+     * @param string       $handle Script handle.
+     * @param \WP_Post|null $post   Post being edited.
+     * @return void
+     */
+    private function localize_analysis_rules(string $handle, ?\WP_Post $post): void
+    {
+        $analyzer = \SEOPulse\seopulse()->get_module('content_analyzer');
+        if (!$analyzer instanceof \SEOPulse\Modules\Content\ContentAnalyzer) {
+            return;
+        }
+
+        wp_localize_script(
+            $handle,
+            'seopulseAnalysisRules',
+            \SEOPulse\Modules\Content\AnalysisRules::export($analyzer->getConfig(), $post),
+        );
     }
 
     /**
@@ -392,17 +432,10 @@ class Assets implements ExecuteHooks
         );
 
         // Rules of the instant text analysis (same table as the PHP checks). Absent when the analysis module is off.
-        $analyzer = \SEOPulse\seopulse()->get_module('content_analyzer');
-        if ($analyzer instanceof \SEOPulse\Modules\Content\ContentAnalyzer) {
-            wp_localize_script(
-                'seopulse-editor-sidebar',
-                'seopulseAnalysisRules',
-                \SEOPulse\Modules\Content\AnalysisRules::export(
-                    $analyzer->getConfig(),
-                    $post instanceof \WP_Post ? $post : ($current_post_id > 0 ? get_post($current_post_id) : null),
-                ),
-            );
-        }
+        $this->localize_analysis_rules(
+            'seopulse-editor-sidebar',
+            $post instanceof \WP_Post ? $post : ($current_post_id > 0 ? get_post($current_post_id) : null),
+        );
 
         // Sidebar CSS
         $css_path = SEOPULSE_PLUGIN_DIR . 'assets/build/editor-sidebar.css';

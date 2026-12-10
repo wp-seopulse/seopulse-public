@@ -320,7 +320,7 @@ final class ProductProvider implements SchemaProvider
 
         $price = !empty($price_override)
             ? (float) $price_override
-            : (float) $product->get_price();
+            : $this->displayed_price($product);
 
         if ($price <= 0) {
             return [];
@@ -341,6 +341,26 @@ final class ProductProvider implements SchemaProvider
         }
 
         return $offer;
+    }
+
+    /**
+     * Price of a simple product as the visitor sees it (tax display settings applied)
+     *
+     * Same rule as the variations and the grouped children of the AggregateOffer, so a simple and a
+     * variable product of the same shop agree. `get_price()` alone is the price as it is stored, which
+     * differs from the shop price when prices are entered without tax and displayed with tax.
+     *
+     * @since 1.9.6
+     * @param \WC_Product $product
+     * @return float
+     */
+    private function displayed_price(\WC_Product $product): float
+    {
+        if (function_exists('wc_get_price_to_display')) {
+            return (float) wc_get_price_to_display($product);
+        }
+
+        return (float) $product->get_price();
     }
 
     /**

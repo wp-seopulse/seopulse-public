@@ -17,6 +17,7 @@ use SEOPulse\Modules\MetaSeo\Engine\ContextBag;
 use SEOPulse\Modules\MetaSeo\Engine\MetaEngine;
 use SEOPulse\Modules\MetaSeo\Head\VerificationTags;
 use SEOPulse\Modules\MetaSeo\MetaSeoDefaults;
+use SEOPulse\Modules\MetaSeo\ProductPreviewData;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -60,7 +61,7 @@ class MetaSeoController extends RestController
                 [
                     'methods'             => 'GET',
                     'callback'            => [$this, 'get_meta_seo'],
-                    'permission_callback' => [$this, 'check_permissions'],
+                    'permission_callback' => [$this, 'check_edit_post_permission'],
                     'args'                => [
                         'post_id' => [
                             'required' => true,
@@ -79,7 +80,7 @@ class MetaSeoController extends RestController
                 [
                     'methods'             => 'POST',
                     'callback'            => [$this, 'update_meta_seo'],
-                    'permission_callback' => [$this, 'check_permissions'],
+                    'permission_callback' => [$this, 'check_edit_post_permission'],
                     'args'                => [
                         'post_id' => [
                             'required' => true,
@@ -98,7 +99,7 @@ class MetaSeoController extends RestController
                 [
                     'methods'             => 'GET',
                     'callback'            => [$this, 'get_preview_data'],
-                    'permission_callback' => [$this, 'check_permissions'],
+                    'permission_callback' => [$this, 'check_edit_post_permission'],
                     'args'                => [
                         'post_id' => [
                             'required' => true,
@@ -354,20 +355,26 @@ class MetaSeoController extends RestController
             }
         }
 
-        return $this->success(
-            [
-                'post_id'        => $post_id,
-                'meta'           => $meta,
-                'resolved'       => $resolved,
-                'focus_keywords' => array_values($focus_keywords),
-                'defaults'       => $defaults,
-                'options'        => [
-                    'robots'       => MetaSeoDefaults::get_robots_options(),
-                    'og_type'      => MetaSeoDefaults::get_og_type_options(),
-                    'twitter_card' => MetaSeoDefaults::get_twitter_card_options(),
-                ],
+        $data = [
+            'post_id'        => $post_id,
+            'meta'           => $meta,
+            'resolved'       => $resolved,
+            'focus_keywords' => array_values($focus_keywords),
+            'defaults'       => $defaults,
+            'options'        => [
+                'robots'       => MetaSeoDefaults::get_robots_options(),
+                'og_type'      => MetaSeoDefaults::get_og_type_options(),
+                'twitter_card' => MetaSeoDefaults::get_twitter_card_options(),
             ],
-        );
+        ];
+
+        // Price, availability and rating of a WooCommerce product, for the enriched preview (1.9.6).
+        $product = ProductPreviewData::forPost($post);
+        if (null !== $product) {
+            $data['product'] = $product;
+        }
+
+        return $this->success($data);
     }
 
     /**
@@ -381,6 +388,11 @@ class MetaSeoController extends RestController
         $post_id = $request->get_param('post_id');
         $data    = $request->get_json_params();
 
+        // An empty, malformed or non-object JSON body is a client error, not a PHP TypeError.
+        if (!is_array($data)) {
+            return $this->error(__('Invalid request body.', 'seopulse'), 400);
+        }
+
         $post = get_post($post_id);
         if (!$post) {
             return $this->error(__('Post not found.', 'seopulse'), 404);
@@ -390,12 +402,12 @@ class MetaSeoController extends RestController
             return $this->error(__('Permission denied.', 'seopulse'), 403);
         }
 
-        // Handle focus_keywords separately (v3.0+ multi-keyword support)
-        $focus_keywords = isset($data['focus_keywords']) && is_array($data['focus_keywords'])
-            ? $data['focus_keywords']
-            : [];
+        // Handle focus_keywords separately (v3.0+ multi-keyword support).
+        // The key being present, not its value, decides: an explicit empty list means "remove them all".
+        $has_focus_keywords = array_key_exists('focus_keywords', $data) && is_array($data['focus_keywords']);
+        $focus_keywords     = $has_focus_keywords ? $data['focus_keywords'] : [];
 
-        if (!empty($focus_keywords)) {
+        if ($has_focus_keywords) {
             // Sanitize keywords
             $focus_keywords = array_filter(array_map('sanitize_text_field', $focus_keywords));
 
@@ -422,9 +434,12 @@ class MetaSeoController extends RestController
             }
             $focus_keywords = $unique;
 
-            // Save focus keywords
+            // Save focus keywords, or remove them (and the legacy single keyword the reader falls back on)
             if (!empty($focus_keywords)) {
                 update_post_meta($post_id, PostMeta::FOCUS_KEYWORDS, array_values($focus_keywords));
+            } else {
+                delete_post_meta($post_id, PostMeta::FOCUS_KEYWORDS);
+                delete_post_meta($post_id, PostMeta::FOCUS_KEYWORD);
             }
 
             // Remove focus_keywords from data to avoid including it in meta_seo

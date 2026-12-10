@@ -83,6 +83,37 @@ abstract class RestController implements ExecuteHooks
     }
 
     /**
+     * Checks that the user can edit the post targeted by the route (`post_id` parameter)
+     *
+     * Stricter than check_permissions(): a Contributor holds `edit_posts` but must not read the
+     * title, excerpt, image or SEO settings of content they cannot edit (other authors' drafts,
+     * private posts). A post that does not exist is let through so the handler answers 404.
+     *
+     * @since 1.9.6
+     *
+     * @param WP_REST_Request $request Request
+     * @return bool|WP_Error
+     */
+    public function check_edit_post_permission(WP_REST_Request $request)
+    {
+        $base = $this->check_permissions($request);
+        if ($base instanceof WP_Error) {
+            return $base;
+        }
+
+        $post_id = (int) $request->get_param('post_id');
+        if ($post_id > 0 && get_post($post_id) instanceof \WP_Post && !current_user_can('edit_post', $post_id)) {
+            return new WP_Error(
+                'rest_forbidden',
+                __('You do not have permission to perform this action.', 'seopulse'),
+                ['status' => 403],
+            );
+        }
+
+        return true;
+    }
+
+    /**
      * Capability area of this controller's admin routes (see Capabilities::AREAS).
      *
      * Controllers whose screen can be delegated to another role override this; the default is

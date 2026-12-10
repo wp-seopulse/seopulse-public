@@ -250,6 +250,7 @@ final class HeadPayloadGenerator
         $payload['canonical']   = '';
         $payload['og']['url']   = '';
         $payload['article']     = null;
+        $payload['product']     = null;
         $payload['pagination']  = ['prev' => null, 'next' => null];
         $payload['breadcrumbs'] = [];
         $payload['alternates']  = [];
@@ -393,6 +394,7 @@ final class HeadPayloadGenerator
             'og'           => $head['og'],
             'twitter'      => $head['twitter'],
             'article'      => $head['article'],
+            'product'      => $head['product'],
             'verification' => $head['verification'],
             'pagination'   => $this->pagination($head['canonical']),
             'breadcrumbs'  => $this->breadcrumbs(),

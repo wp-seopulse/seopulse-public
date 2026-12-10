@@ -15,7 +15,9 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Modules\Content\AnalysisRules;
 use SEOPulse\Modules\Content\CheckResult;
+use SEOPulse\Modules\Content\KeywordScoring;
 
 /**
  * HeadingKeywordCheck class
@@ -33,29 +35,16 @@ class HeadingKeywordCheck implements ContentCheck
             return CheckResult::pass($this->getName(), '');
         }
 
+        if (KeywordScoring::perKeyword()) {
+            return KeywordScoring::presence($context, $this->getName()) ?? CheckResult::pass($this->getName(), '');
+        }
+
         foreach ($context->headings['h2']['texts'] as $h2Text) {
             if (AnalysisContext::hasAnyKeywordIn($h2Text, $context->focusKeywords)) {
-                return CheckResult::pass(
-                    $this->getName(),
-                    __('Focus keyword appears in at least one H2 heading', 'seopulse'),
-                );
+                return AnalysisRules::result($this->getName(), 'found');
             }
         }
 
-        return CheckResult::warning(
-            $this->getName(),
-            __('Focus keyword not found in H2 headings', 'seopulse'),
-            8,
-            [],
-            [
-                [
-                    'type'             => 'keyword_headings',
-                    'priority'         => 'medium',
-                    'message'          => __('Your focus keyword doesn\'t appear in any H2 headings.', 'seopulse'),
-                    'action'           => __('Include your focus keyword in at least one H2 heading', 'seopulse'),
-                    'estimated_impact' => 8,
-                ],
-            ],
-        );
+        return AnalysisRules::result($this->getName(), 'missing');
     }
 }

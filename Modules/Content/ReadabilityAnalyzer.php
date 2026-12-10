@@ -1,14 +1,19 @@
 <?php
 
 /**
- * Readability analysis module - Improved version
+ * Readability analysis module
  *
- * Analyzes Flesch Reading Ease, sentence length, word complexity, paragraphs, transitions
+ * Analyzes the reading-ease score, sentence length, word complexity, paragraphs, transitions,
+ * passive voice. The formula, the syllable rules, the word lists and the thresholds belong to the
+ * language of the content (French, English, Spanish, German, Italian: see Core/Text/Readability).
+ * A language without a profile has no readability test: the module says so and is left out of the
+ * score, instead of applying the rules of another language.
+ *
  * Inspired by Yoast SEO, Rank Math and SEOPress
  *
  * @package SEOPulse\Modules\Content
  * @since 1.0.0
- * @version 1.1.0
+ * @version 1.2.0
  */
 
 declare(strict_types=1);
@@ -16,8 +21,11 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content;
 
 use SEOPulse\Core\Abstracts\Module;
+use SEOPulse\Core\Text\Readability\Metrics;
+use SEOPulse\Core\Text\Readability\Profile;
+use SEOPulse\Core\Text\Readability\Profiles;
+use SEOPulse\Core\Text\Readability\Syllables;
 use SEOPulse\Core\Text\Words;
-use SEOPulse\Modules\I18n\LanguageDetector;
 use SEOPulse\Modules\Content\Checks\AnalysisContext;
 
 /**
@@ -41,14 +49,16 @@ class ReadabilityAnalyzer extends Module
 
         'passive_voice'         => 'secondary',
         'consecutive_sentences' => 'secondary',
+
+        // Shown when the language has no readability profile.
+        'readability_unavailable' => 'core',
     ];
 
     /**
-     * Recommended configuration
-     *
-     * @var array
+     * Recommended configuration (the thresholds of the score are those of the language profile; a value changed
+     * through the `seopulse_readability_analyzer_config` filter wins over the profile for every language).
      */
-    private array $config = [
+    private const DEFAULTS = [
         // Flesch Reading Ease
         'flesch_target_min'         => 60,     // Minimum recommended score
         'flesch_optimal_min'        => 70,    // Minimum optimal score
@@ -72,70 +82,19 @@ class ReadabilityAnalyzer extends Module
     ];
 
     /**
-     * Transition words (French and English)
+     * Configuration in use
      *
      * @var array
      */
-    private array $transition_words = [
-        // French
-        'donc',
-        'ainsi',
-        'alors',
-        'ensuite',
-        'enfin',
-        'cependant',
-        'néanmoins',
-        'toutefois',
-        'pourtant',
-        'en effet',
-        'par conséquent',
-        'autrement dit',
-        'en outre',
-        'de plus',
-        'également',
-        'aussi',
-        'd\'ailleurs',
-        'par ailleurs',
-        'premièrement',
-        'deuxièmement',
-        'finalement',
-        'en conclusion',
-        'bref',
-        'en somme',
-        'en résumé',
-        'notamment',
-        'par exemple',
-        'c\'est-à-dire',
+    private array $config = self::DEFAULTS;
 
-        // English
-        'however',
-        'therefore',
-        'thus',
-        'hence',
-        'consequently',
-        'nevertheless',
-        'moreover',
-        'furthermore',
-        'additionally',
-        'besides',
-        'meanwhile',
-        'first',
-        'second',
-        'third',
-        'finally',
-        'lastly',
-        'in conclusion',
-        'in summary',
-        'for example',
-        'for instance',
-        'namely',
-        'specifically',
-        'indeed',
-        'in fact',
-        'actually',
-        'certainly',
-        'obviously',
-    ];
+    /**
+     * Transition words of the language being analysed (the profile's list after the `seopulse_transition_words`
+     * filter), set by analyze().
+     *
+     * @var array
+     */
+    private array $transition_words = [];
 
     /**
      * Language of the text being analysed ("fr", "en"...), set by analyze().
@@ -157,14 +116,6 @@ class ReadabilityAnalyzer extends Module
          * @param array $config Configuration
          */
         $this->config = apply_filters('seopulse_readability_analyzer_config', $this->config);
-
-        /**
-         * Filters the transition words
-         *
-         * @since 1.0.0
-         * @param array $words Transition words
-         */
-        $this->transition_words = apply_filters('seopulse_transition_words', $this->transition_words);
     }
 
     /**
@@ -175,18 +126,23 @@ class ReadabilityAnalyzer extends Module
      */
     public function analyze(\WP_Post $post): array
     {
+        // Polylang / WPML, else the language chosen in Tools > Preferences, else the site locale; then the filter.
+        $this->language = ReadabilityLanguage::forPost($post);
+        $profile        = $this->profile();
+
+        if (null === $profile) {
+            return $this->unavailable();
+        }
+
         /**
-         * Filters the language used for readability (syllable rules and Flesch formula).
+         * Filters the transition words of the language being analysed.
          *
-         * @since 1.10.0
-         * @param string   $language Two-letter code, from the post language.
-         * @param \WP_Post $post     The post.
+         * @since 1.0.0
+         * @since 1.9.5 The list is the one of the language (it was one list for French and English); the second argument is the language.
+         * @param array  $words    Transition words
+         * @param string $language Two-letter language code
          */
-        $this->language = (string) apply_filters(
-            'seopulse_readability_language',
-            strtolower(substr(LanguageDetector::locale($post->ID), 0, 2)),
-            $post,
-        );
+        $this->transition_words = (array) apply_filters('seopulse_transition_words', $profile->transitions, $this->language);
 
         $score           = 100;
         $issues          = [];
@@ -267,6 +223,8 @@ class ReadabilityAnalyzer extends Module
         $data['consecutive_sentences'] = $consecutive_analysis['data'];
         $checks                        = array_merge($checks, $consecutive_analysis['checks']);
 
+        $data['language'] = $this->language;
+
         return [
             'score'           => max(0, min(100, $score)),
             'issues'          => $issues,
@@ -274,6 +232,54 @@ class ReadabilityAnalyzer extends Module
             'data'            => $data,
             'checks'          => self::tag_checks($checks),
         ];
+    }
+
+    /**
+     * Result for a language that has no readability profile: no score, a single note, and `applicable` false so
+     * ScoreCalculator leaves the module out of the weighted average (a test that cannot be run is not a passed test).
+     *
+     * @return array{score: int, applicable: bool, issues: array, recommendations: array, data: array, checks: array}
+     */
+    private function unavailable(): array
+    {
+        return [
+            'score'           => 0,
+            'applicable'      => false,
+            'issues'          => [],
+            'recommendations' => [],
+            'data'            => ['unavailable' => true, 'language' => $this->language],
+            'checks'          => self::tag_checks([
+                [
+                    'name'    => 'readability_unavailable',
+                    'status'  => 'info',
+                    'message' => sprintf(
+                        /* translators: %s: language code, for example PT */
+                        __('Readability is not available for this language (%s). It is left out of the score.', 'seopulse'),
+                        '' !== $this->language ? strtoupper($this->language) : '?',
+                    ),
+                ],
+            ]),
+        ];
+    }
+
+    /**
+     * Profile of the language being analysed, or null when there is none.
+     */
+    private function profile(): ?Profile
+    {
+        return Profiles::get($this->language);
+    }
+
+    /**
+     * A threshold: the value of the configuration when a site changed it, else the one of the language profile.
+     *
+     * @param string $key     Configuration key.
+     * @param mixed  $profile Value given by the profile of the language.
+     * @return mixed
+     */
+    private function threshold(string $key, mixed $profile): mixed
+    {
+        return ($this->config[ $key ] ?? null) !== (self::DEFAULTS[ $key ] ?? null) ? $this->config[ $key ] : $profile;
     }
 
     /**
@@ -293,41 +299,21 @@ class ReadabilityAnalyzer extends Module
     }
 
     /**
-     * Calculates the Flesch Reading Ease score
-     *
-     * Formula: 206.835 - 1.015 × (total words / total sentences) - 84.6 × (total syllables / total words)
-     * Score: 0-100 (higher = easier to read)
+     * Calculates the reading-ease score of the language (Flesch for English; the adaptation of the language
+     * for the others: see the profiles)
      *
      * @param string $text Text to analyze
-     * @return float Flesch score (0-100)
+     * @return float Score (0-100, higher = easier to read)
      */
     private function calculate_flesch_reading_ease(string $text): float
     {
-        if (empty(trim($text))) {
+        $profile = $this->profile();
+
+        if (null === $profile || '' === trim($text)) {
             return 0.0;
         }
 
-        $total_words = Words::count($text);
-        if ($total_words === 0) {
-            return 0.0;
-        }
-
-        $total_sentences = $this->count_sentences($text);
-        if ($total_sentences === 0) {
-            $total_sentences = 1;
-        }
-
-        $total_syllables = $this->count_syllables($text);
-
-        $asl = $total_words / $total_sentences; // Average Sentence Length
-        $asw = $total_syllables / $total_words; // Average Syllables per Word
-
-        // English: Flesch. French: Kandel & Moles adaptation (syllables weigh less in French).
-        $score = 'fr' === $this->language
-            ? 207.0 - (1.015 * $asl) - (73.6 * $asw)
-            : 206.835 - (1.015 * $asl) - (84.6 * $asw);
-
-        return max(0.0, min(100.0, $score));
+        return Metrics::score(Metrics::stats($text, $profile), $profile) ?? 0.0;
     }
 
     /**
@@ -338,92 +324,60 @@ class ReadabilityAnalyzer extends Module
      */
     private function count_sentences(string $text): int
     {
-        // Split based on . ! ?
-        $sentences = preg_split('/[.!?]+/', $text, -1, PREG_SPLIT_NO_EMPTY);
-
-        return count($sentences);
+        return count(Metrics::sentences($text));
     }
 
     /**
-     * Counts the number of syllables (approximation for English and French)
-     *
-     * @param string $text Text
-     * @return int Number of syllables
-     */
-    private function count_syllables(string $text): int
-    {
-        $words           = Words::list(mb_strtolower($text));
-        $total_syllables = 0;
-
-        foreach ($words as $word) {
-            $syllables        = $this->count_word_syllables($word);
-            $total_syllables += $syllables;
-        }
-
-        return $total_syllables;
-    }
-
-    /**
-     * Counts the syllables of a word
+     * Counts the syllables of a word, with the rules of the language
      *
      * @param string $word Word
      * @return int Number of syllables
      */
     private function count_word_syllables(string $word): int
     {
-        $word = mb_strtolower(trim($word));
+        $profile = $this->profile();
 
-        // Hyphens and apostrophes join words ("c'est-à-dire"): each part has its own syllables.
-        if (preg_match('/[\'’\-]/u', $word)) {
-            $total = 0;
-
-            foreach (preg_split('/[\'’\-]+/u', $word, -1, PREG_SPLIT_NO_EMPTY) as $part) {
-                $total += $this->count_word_syllables($part);
-            }
-
-            return max(1, $total);
-        }
-
-        if (mb_strlen($word) <= 3) {
-            return 1;
-        }
-
-        if ('fr' === $this->language) {
-            // Silent endings: -e, -es and the verb ending -ent ("mangent").
-            $word = (string) preg_replace('/(?:es|e|ent)$/u', '', $word);
-        } else {
-            // Remove silent final 'e' (English)
-            $word = (string) preg_replace('/(?:[^laeiouy]es|ed|[^laeiouy]e)$/u', '', $word);
-            $word = (string) preg_replace('/^y/u', '', $word);
-        }
-
-        // Count vowel groups, accented vowels included
-        preg_match_all('/[aeiouyàâäéèêëîïôöùûüÿœæ]{1,2}/u', $word, $matches);
-
-        return max(1, count($matches[0]));
+        return null === $profile ? 1 : Syllables::count($word, $profile);
     }
 
     /**
-     * Analyzes the Flesch score - Improved version
+     * Analyzes the reading-ease score of the language
      *
-     * @param float $score Flesch score
+     * @param float $score Score of the formula of the language (0-100)
      * @return array{penalty: int, issues: array, recommendations: array, data: array, checks: array}
      */
     private function analyze_flesch_score(float $score): array
     {
+        $profile = $this->profile();
+
+        if (null === $profile) {
+            return ['penalty' => 0, 'issues' => [], 'recommendations' => [], 'data' => [], 'checks' => []];
+        }
+
         $penalty         = 0;
         $issues          = [];
         $recommendations = [];
         $checks          = [];
+        $name            = $profile->formulaName();
+        $level           = Metrics::level($score, $profile);
+        $band            = Metrics::band(
+            $score,
+            $profile,
+            (int) $this->threshold('flesch_target_min', $profile->bands['target']),
+            (int) $this->threshold('flesch_optimal_min', $profile->bands['optimal']),
+        );
 
         $data = [
             'score'         => round($score, 1),
-            'level'         => $this->get_flesch_level($score),
-            'reading_grade' => $this->get_reading_grade($score),
+            'level'         => $level,
+            // School grades are the American reading of the English scale: the other languages have none.
+            'reading_grade' => $profile->grades ? $this->get_reading_grade($score) : null,
+            'formula'       => $name,
+            'language'      => $profile->code,
         ];
 
-        // Check: Flesch score
-        if ($score < 30) {
+        // Check: reading-ease score
+        if ('very_difficult' === $band) {
             $penalty          += 20;
             $issues[]          = [
                 'type'     => 'readability_very_difficult',
@@ -434,10 +388,11 @@ class ReadabilityAnalyzer extends Module
                 'type'             => 'readability',
                 'priority'         => 'high',
                 'message'          => sprintf(
-                    /* translators: 1: score, 2: level */
-                    __('Your content has a Flesch Reading Ease score of %1$.1f (%2$s). This is very difficult for most readers.', 'seopulse'),
+                    /* translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score, 3: reading level */
+                    __('Your content has a %1$s readability score of %2$.1f (%3$s). This is very difficult for most readers.', 'seopulse'),
+                    $name,
                     $score,
-                    $data['level'],
+                    $level,
                 ),
                 'action'           => __('Simplify your sentences, use shorter words, and break down complex ideas', 'seopulse'),
                 'estimated_impact' => 20,
@@ -446,21 +401,23 @@ class ReadabilityAnalyzer extends Module
                 'name'    => 'flesch_score',
                 'status'  => 'error',
                 'message' => sprintf(
-                    /* translators: %f: Flesch readability score */
-                    __('Flesch score: %.1f (very difficult)', 'seopulse'),
+                    /* translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score */
+                    __('%1$s score: %2$.1f (very difficult)', 'seopulse'),
+                    $name,
                     $score,
                 ),
             ];
-        } elseif ($score < 50) {
+        } elseif ('difficult' === $band) {
             $penalty          += 10;
             $recommendations[] = [
                 'type'             => 'readability',
                 'priority'         => 'medium',
                 'message'          => sprintf(
-                    /* translators: 1: score, 2: level */
-                    __('Your content has a Flesch Reading Ease score of %1$.1f (%2$s). Consider simplifying for better engagement.', 'seopulse'),
+                    /* translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score, 3: reading level */
+                    __('Your content has a %1$s readability score of %2$.1f (%3$s). Consider simplifying for better engagement.', 'seopulse'),
+                    $name,
                     $score,
-                    $data['level'],
+                    $level,
                 ),
                 'action'           => __('Use shorter sentences and simpler vocabulary where possible', 'seopulse'),
                 'estimated_impact' => 10,
@@ -469,19 +426,21 @@ class ReadabilityAnalyzer extends Module
                 'name'    => 'flesch_score',
                 'status'  => 'warning',
                 'message' => sprintf(
-                    /* translators: %f: Flesch readability score */
-                    __('Flesch score: %.1f (difficult)', 'seopulse'),
+                    /* translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score */
+                    __('%1$s score: %2$.1f (difficult)', 'seopulse'),
+                    $name,
                     $score,
                 ),
             ];
-        } elseif ($score < $this->config['flesch_target_min']) {
+        } elseif ('acceptable' === $band) {
             $penalty          += 5;
             $recommendations[] = [
                 'type'             => 'readability',
                 'priority'         => 'low',
                 'message'          => sprintf(
-                    /* translators: %f: score */
-                    __('Your content has a Flesch Reading Ease score of %.1f. Try to make it slightly easier to read.', 'seopulse'),
+                    /* translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score */
+                    __('Your content has a %1$s readability score of %2$.1f. Try to make it slightly easier to read.', 'seopulse'),
+                    $name,
                     $score,
                 ),
                 'action'           => __('Shorten some sentences and use simpler words where appropriate', 'seopulse'),
@@ -490,22 +449,22 @@ class ReadabilityAnalyzer extends Module
             $checks[]          = [
                 'name'    => 'flesch_score',
                 'status'  => 'warning',
-                /* translators: %.1f: Flesch readability score */
-                'message' => sprintf(__('Flesch score: %.1f (acceptable)', 'seopulse'), $score),
+                /* translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score */
+                'message' => sprintf(__('%1$s score: %2$.1f (acceptable)', 'seopulse'), $name, $score),
             ];
-        } elseif ($score >= $this->config['flesch_optimal_min']) {
+        } elseif ('optimal' === $band) {
             $checks[] = [
                 'name'    => 'flesch_score',
                 'status'  => 'success',
-                /* translators: %.1f: Flesch readability score */
-                'message' => sprintf(__('Flesch score: %.1f (optimal)', 'seopulse'), $score),
+                /* translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score */
+                'message' => sprintf(__('%1$s score: %2$.1f (optimal)', 'seopulse'), $name, $score),
             ];
         } else {
             $checks[] = [
                 'name'    => 'flesch_score',
                 'status'  => 'success',
-                /* translators: %.1f: Flesch readability score */
-                'message' => sprintf(__('Flesch score: %.1f (good)', 'seopulse'), $score),
+                /* translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score */
+                'message' => sprintf(__('%1$s score: %2$.1f (good)', 'seopulse'), $name, $score),
             ];
         }
 
@@ -526,21 +485,9 @@ class ReadabilityAnalyzer extends Module
      */
     private function get_flesch_level(float $score): string
     {
-        if ($score >= 90) {
-            return __('Very Easy', 'seopulse');
-        } elseif ($score >= 80) {
-            return __('Easy', 'seopulse');
-        } elseif ($score >= 70) {
-            return __('Fairly Easy', 'seopulse');
-        } elseif ($score >= 60) {
-            return __('Standard', 'seopulse');
-        } elseif ($score >= 50) {
-            return __('Fairly Difficult', 'seopulse');
-        } elseif ($score >= 30) {
-            return __('Difficult', 'seopulse');
-        } else {
-            return __('Very Difficult', 'seopulse');
-        }
+        $profile = $this->profile();
+
+        return null === $profile ? Metrics::levelLabel('very_difficult') : Metrics::level($score, $profile);
     }
 
     /**
@@ -715,11 +662,14 @@ class ReadabilityAnalyzer extends Module
         $recommendations = [];
         $checks          = [];
 
+        $profile       = $this->profile();
+        $min_syllables = (int) $this->threshold('complex_word_syllables', $profile->complex['syllables'] ?? 3);
+        $max_percent   = (float) $this->threshold('max_complex_percentage', $profile->complex['max_percent'] ?? 15);
         $words         = Words::list(mb_strtolower($text));
         $complex_words = 0;
 
         foreach ($words as $word) {
-            if ($this->count_word_syllables($word) > $this->config['complex_word_syllables']) {
+            if ($this->count_word_syllables($word) > $min_syllables) {
                 ++$complex_words;
             }
         }
@@ -736,7 +686,7 @@ class ReadabilityAnalyzer extends Module
         ];
 
         // Check: Complex words
-        if ($complexity_percentage > $this->config['max_complex_percentage']) {
+        if ($complexity_percentage > $max_percent) {
             $penalty          += 5;
             $recommendations[] = [
                 'type'             => 'word_complexity',
@@ -915,21 +865,14 @@ class ReadabilityAnalyzer extends Module
         $recommendations = [];
         $checks          = [];
 
-        $sentences                  = preg_split('/[.!?]+/', $text, -1, PREG_SPLIT_NO_EMPTY);
+        $profile                    = $this->profile();
+        $sentences                  = Metrics::sentences($text);
         $total_sentences            = count($sentences);
         $sentences_with_transitions = 0;
 
-        $text_lower = mb_strtolower($text);
-
         foreach ($sentences as $sentence) {
-            $sentence_lower = mb_strtolower($sentence);
-
-            foreach ($this->transition_words as $transition) {
-                // Whole words only: "thus" is not in "enthusiasm", "bref" is not in "brefs".
-                if (1 === preg_match('/(?<![\p{L}\p{N}])' . preg_quote($transition, '/') . '(?![\p{L}\p{N}])/u', $sentence_lower)) {
-                    ++$sentences_with_transitions;
-                    break; // One transition per sentence is enough
-                }
+            if (null !== $profile && Metrics::hasTransition($sentence, $profile, [] !== $this->transition_words ? $this->transition_words : null)) {
+                ++$sentences_with_transitions;
             }
         }
 
@@ -994,28 +937,15 @@ class ReadabilityAnalyzer extends Module
         $recommendations = [];
         $checks          = [];
 
-        $sentences         = preg_split('/[.!?]+/', $text, -1, PREG_SPLIT_NO_EMPTY);
+        // Patterns of the language profile (approximation: an auxiliary followed by a participle-like word).
+        $profile           = $this->profile();
+        $sentences         = Metrics::sentences($text);
         $total_sentences   = count($sentences);
         $passive_sentences = 0;
 
-        // Patterns to detect passive voice (approximation)
-        // English: is/was/being/been + past participle
-        // French: être + past participle
-        $passive_patterns = [
-            '/\b(is|are|was|were|be|being|been)\s+\w+(ed|en)\b/iu', // English
-            // French: être (present, imperfect, future, compound "a été") + past participle (-é, -i, -u, -it, -is, -ert...).
-            // Words that end like a participle but are not ("aussi", "plus", "ainsi"...) are excluded.
-            '/\b(?:est|sont|était|étaient|sera|seront|serait|serait|été|être|étant)\s+(?:(?:très|bien|déjà|souvent|toujours|également|ensuite)\s+)?'
-            . '(?!(?:aussi|ainsi|parmi|celui|plus|puis|jamais|surtout|depuis|ensuite|ici)\b)'
-            . '\p{L}{2,}(?:é|ée|és|ées|ie|ies|ues?|us|ite|its|ites|ertes?|erts?|is|it|i|u)\b/iu', // French
-        ];
-
         foreach ($sentences as $sentence) {
-            foreach ($passive_patterns as $pattern) {
-                if (preg_match($pattern, $sentence)) {
-                    ++$passive_sentences;
-                    break;
-                }
+            if (null !== $profile && Metrics::isPassive($sentence, $profile)) {
+                ++$passive_sentences;
             }
         }
 

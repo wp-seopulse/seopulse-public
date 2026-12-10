@@ -15,7 +15,9 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Modules\Content\AnalysisRules;
 use SEOPulse\Modules\Content\CheckResult;
+use SEOPulse\Modules\Content\KeywordScoring;
 
 /**
  * SlugKeywordCheck class
@@ -33,38 +35,21 @@ class SlugKeywordCheck implements ContentCheck
             return CheckResult::pass($this->getName(), '');
         }
 
-        $slug = $context->post->post_name;
-        if (empty($slug)) {
-            return CheckResult::warning(
-                $this->getName(),
-                __('Post slug is not set yet', 'seopulse'),
-            );
+        if (KeywordScoring::perKeyword()) {
+            return KeywordScoring::presence($context, $this->getName()) ?? CheckResult::pass($this->getName(), '');
         }
 
-        // Normalize slug: replace dashes with spaces for matching
+        $slug = $context->post->post_name;
+
+        if (empty($slug)) {
+            return AnalysisRules::result($this->getName(), 'no_slug');
+        }
+
         $normalizedSlug = str_replace(['-', '_'], ' ', $slug);
 
-        if (AnalysisContext::hasAnyKeywordIn($normalizedSlug, $context->focusKeywords)) {
-            return CheckResult::pass(
-                $this->getName(),
-                __('Focus keyword appears in the URL slug', 'seopulse'),
-            );
-        }
-
-        return CheckResult::warning(
+        return AnalysisRules::result(
             $this->getName(),
-            __('Focus keyword not found in URL slug', 'seopulse'),
-            3,
-            [],
-            [
-                [
-                    'type'             => 'keyword_slug',
-                    'priority'         => 'low',
-                    'message'          => __('Your focus keyword doesn\'t appear in the URL slug.', 'seopulse'),
-                    'action'           => __('Edit the permalink to include your focus keyword', 'seopulse'),
-                    'estimated_impact' => 3,
-                ],
-            ],
+            AnalysisContext::hasAnyKeywordIn($normalizedSlug, $context->focusKeywords) ? 'found' : 'missing',
         );
     }
 }

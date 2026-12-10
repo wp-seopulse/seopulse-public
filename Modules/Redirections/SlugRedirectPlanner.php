@@ -11,7 +11,7 @@
  *  - a rule whose source is the new URL (an earlier redirect the owner just reverted) is removed.
  *
  * @package SEOPulse
- * @since   1.10.0
+ * @since   1.9.5
  */
 
 declare(strict_types=1);
@@ -25,10 +25,10 @@ if (!defined('ABSPATH')) {
 final class SlugRedirectPlanner
 {
     /**
-     * @param string                                                    $oldPath  Path of the previous permalink (with leading slash).
-     * @param string                                                    $newPath  Path of the new permalink.
-     * @param string                                                    $oldUrl   Previous permalink.
-     * @param string                                                    $newUrl   New permalink (the destination).
+     * @param string $oldPath Path of the previous permalink (with leading slash).
+     * @param string $newPath Path of the new permalink.
+     * @param string $oldUrl Previous permalink.
+     * @param string $newUrl New permalink (the destination).
      * @param list<array{id:int|string,source_url:string,target_url:string,status:string,match_type:string}> $rules Active exact rules that touch any of the four values above.
      * @return list<array{op:string,id?:int,source?:string,target?:string}>
      */

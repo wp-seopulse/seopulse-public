@@ -15,6 +15,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Modules\Content\AnalysisRules;
 use SEOPulse\Modules\Content\CheckResult;
 
 /**
@@ -29,7 +30,6 @@ class ListUsageCheck implements ContentCheck
 
     public function run(AnalysisContext $context): CheckResult
     {
-        // Only relevant for longer content
         if ($context->wordCount < 300) {
             return CheckResult::pass($this->getName(), '');
         }
@@ -38,28 +38,8 @@ class ListUsageCheck implements ContentCheck
         $olCount    = preg_match_all('/<ol[\s>]/i', $context->content);
         $totalLists = $ulCount + $olCount;
 
-        if ($totalLists === 0) {
-            return CheckResult::warning(
-                $this->getName(),
-                __('No lists found in content', 'seopulse'),
-                2,
-                [],
-                [
-                    [
-                        'type'             => 'list_usage',
-                        'priority'         => 'low',
-                        'message'          => __('Your content doesn\'t use any lists. Bulleted or numbered lists improve scannability.', 'seopulse'),
-                        'action'           => __('Add at least one list to highlight key points', 'seopulse'),
-                        'estimated_impact' => 2,
-                    ],
-                ],
-            );
-        }
-
-        return CheckResult::pass(
-            $this->getName(),
-            /* translators: %d: number of lists */
-            sprintf(__('%d list(s) found in content', 'seopulse'), $totalLists),
-        );
+        return $totalLists === 0
+            ? AnalysisRules::result($this->getName(), 'none')
+            : AnalysisRules::result($this->getName(), 'ok', [$totalLists]);
     }
 }

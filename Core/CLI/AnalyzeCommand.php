@@ -187,6 +187,7 @@ class AnalyzeCommand extends BaseCommand
     private function save_analysis_meta(int $post_id, array $analysis): void
     {
         update_post_meta($post_id, '_seopulse_score', $analysis['total_score']);
+        \SEOPulse\Modules\Content\ScoreCap::persist($post_id, (array) ($analysis['score_cap'] ?? []));
         update_post_meta($post_id, '_seopulse_last_analysis', time());
 
         $scores_for_metabox = [];

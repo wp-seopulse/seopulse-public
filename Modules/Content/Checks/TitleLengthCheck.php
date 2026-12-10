@@ -15,6 +15,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Modules\Content\AnalysisRules;
 use SEOPulse\Modules\Content\CheckResult;
 
 /**
@@ -32,82 +33,21 @@ class TitleLengthCheck implements ContentCheck
         $length = mb_strlen($context->title);
 
         if ($length === 0) {
-            // Handled by TitlePresenceCheck
             return CheckResult::pass($this->getName(), '');
         }
 
         $config = $context->config;
 
         if ($length < $config['title_min_length']) {
-            return CheckResult::error(
-                $this->getName(),
-                /* translators: %d: title character count */
-                sprintf(__('Title is too short (%d chars)', 'seopulse'), $length),
-                15,
-                [
-                    [
-                        'type'     => 'title_too_short',
-                        'severity' => 'high',
-                        'message'  => __('Title is too short', 'seopulse'),
-                    ],
-                ],
-                [
-                    [
-                        'type'             => 'title_length',
-                        'priority'         => 'high',
-                        'message'          => sprintf(
-                            /* translators: %d: title character count */
-                            __('Your title has %d characters. Aim for 50-60 characters for optimal display in search results.', 'seopulse'),
-                            $length,
-                        ),
-                        'action'           => __('Expand your title to include more descriptive keywords', 'seopulse'),
-                        'estimated_impact' => 15,
-                    ],
-                ],
-            );
+            $code = 'short';
+        } elseif ($length > $config['title_max_length']) {
+            $code = 'long';
+        } elseif ($length >= $config['title_optimal_min'] && $length <= $config['title_optimal_max']) {
+            $code = 'optimal';
+        } else {
+            $code = 'acceptable';
         }
 
-        if ($length > $config['title_max_length']) {
-            return CheckResult::warning(
-                $this->getName(),
-                /* translators: %d: title character count */
-                sprintf(__('Title is too long (%d chars)', 'seopulse'), $length),
-                10,
-                [
-                    [
-                        'type'     => 'title_too_long',
-                        'severity' => 'medium',
-                        'message'  => __('Title may be truncated in search results', 'seopulse'),
-                    ],
-                ],
-                [
-                    [
-                        'type'             => 'title_length',
-                        'priority'         => 'medium',
-                        'message'          => sprintf(
-                            /* translators: %d: title character count */
-                            __('Your title has %d characters. Titles over 60 characters may be cut off in search results.', 'seopulse'),
-                            $length,
-                        ),
-                        'action'           => __('Shorten your title while keeping the main keywords', 'seopulse'),
-                        'estimated_impact' => 10,
-                    ],
-                ],
-            );
-        }
-
-        if ($length >= $config['title_optimal_min'] && $length <= $config['title_optimal_max']) {
-            return CheckResult::pass(
-                $this->getName(),
-                /* translators: %d: title character count */
-                sprintf(__('Title length is optimal (%d chars)', 'seopulse'), $length),
-            );
-        }
-
-        return CheckResult::warning(
-            $this->getName(),
-            /* translators: %d: title character count */
-            sprintf(__('Title length is acceptable (%d chars)', 'seopulse'), $length),
-        );
+        return AnalysisRules::result($this->getName(), $code, [$length]);
     }
 }

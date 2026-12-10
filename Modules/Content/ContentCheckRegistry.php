@@ -70,6 +70,9 @@ class ContentCheckRegistry
             Checks\TitleLengthCheck::class,
             Checks\TitleKeywordCheck::class,
             Checks\TitleKeywordPositionCheck::class,
+            Checks\TitleNumberCheck::class,
+            Checks\TitlePowerWordsCheck::class,
+            Checks\TitleSentimentCheck::class,
             // Headings
             Checks\HeadingStructureCheck::class,
             Checks\HeadingKeywordCheck::class,
@@ -80,11 +83,14 @@ class ContentCheckRegistry
             Checks\KeywordDensityCheck::class,
             Checks\KeywordDensitySpamCheck::class,
             Checks\KeywordSimilarityCheck::class,
+            Checks\KeywordUniqueCheck::class,
             Checks\IntroKeywordCheck::class,
             Checks\SlugKeywordCheck::class,
             // Images
             Checks\FeaturedImageCheck::class,
             Checks\ImageAltCheck::class,
+            Checks\ImageFilenamesCheck::class,
+            Checks\ContentMediaCheck::class,
             // Links
             Checks\InternalLinksCheck::class,
             Checks\ExternalLinksCheck::class,
@@ -92,6 +98,7 @@ class ContentCheckRegistry
             Checks\ParagraphLengthCheck::class,
             Checks\SentenceLengthCheck::class,
             Checks\ListUsageCheck::class,
+            Checks\TableOfContentsCheck::class,
             Checks\ReadabilityCheck::class,
         );
 

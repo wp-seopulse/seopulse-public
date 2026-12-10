@@ -7,7 +7,7 @@
  * author archives are enabled, and not on a single-author site that noindexes its author page.
  *
  * @package SEOPulse
- * @since   1.10.0
+ * @since   1.9.5
  */
 
 declare(strict_types=1);
@@ -68,8 +68,8 @@ final class SitemapAuthors
     /**
      * URL entries of one batch.
      *
-     * @param list<string>        $postTypes Post types of the sitemap.
-     * @param array<string,mixed> $options   Sitemap settings.
+     * @param list<string> $postTypes Post types of the sitemap.
+     * @param array<string,mixed> $options Sitemap settings.
      * @return list<array<string,mixed>>
      */
     public function urls(array $postTypes, int $page, array $options): array

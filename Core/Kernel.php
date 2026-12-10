@@ -352,8 +352,8 @@ abstract class Kernel
      *
      * @internal Used by the Kernel and the ModuleManager.
      *
-     * @param string               $message Short description of what failed.
-     * @param \Throwable           $e       The caught error.
+     * @param string $message Short description of what failed.
+     * @param \Throwable $e The caught error.
      * @param array<string, mixed> $context Extra data (class, module, ...).
      * @return void
      */
@@ -426,6 +426,8 @@ abstract class Kernel
             [
                 // Always-loaded features (specific overrides before namespace wildcards)
                 'Modules\\Content\\FreezeModifiedDate'     => null,
+                // The keyword index must follow every keyword change, even when the analysis module is off
+                'Modules\\Content\\KeywordIndex'            => null,
                 // Admin settings pages — always loaded so menus stay visible
                 'Admin\\Settings\\MetaSeoSettings'         => null,
                 'Admin\\Settings\\RedirectionsSettings'    => null,
@@ -451,6 +453,7 @@ abstract class Kernel
                 'Api\\SitemapController'                   => 'sitemap',
                 'Api\\Content\\AnalysisController'         => 'content_analysis',
                 'Api\\Content\\RecommendationsController'  => 'content_analysis',
+                'Api\\Content\\KeywordUsageController'      => 'content_analysis',
                 'Api\\AnalyticsController'                 => 'analytics',
                 'Api\\Images\\ImageAltController'          => 'meta_seo',
                 'Api\\Images\\ImageDiagnosticController'   => 'meta_seo',
@@ -496,7 +499,7 @@ abstract class Kernel
         self::registerNamespaceMappings();
 
         // ADM-01: SEOPulse capabilities (administrators hold them all, other roles via the role manager).
-        \SEOPulse\Core\Security\Capabilities::register();
+        Security\Capabilities::register();
 
         /**
          * Fires after the core container and module registry are built.
@@ -514,10 +517,10 @@ abstract class Kernel
          *
          * Add-ons loaded after this point register straight away with AddonRegistry::instance().
          *
-         * @since 1.10.0
-         * @param \SEOPulse\Core\Addon\AddonRegistry $registry The add-on registry.
+         * @since 1.9.5
+         * @param Addon\AddonRegistry $registry The add-on registry.
          */
-        do_action('seopulse_register_addons', \SEOPulse\Core\Addon\AddonRegistry::instance());
+        do_action('seopulse_register_addons', Addon\AddonRegistry::instance());
 
         // Phase 4: Hook into WordPress lifecycle
         add_action('plugins_loaded', [self::class, 'onPluginsLoaded'], 20);
@@ -544,7 +547,7 @@ abstract class Kernel
     /**
      * Tells whether a class implements at least one of the given interfaces, without instantiating it.
      *
-     * @param string       $className  Class FQCN
+     * @param string $className Class FQCN
      * @param list<string> $interfaces Interface names
      * @return bool
      */

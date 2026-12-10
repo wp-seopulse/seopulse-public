@@ -34,7 +34,7 @@ use WP_REST_Server;
  *  GET  /seopulse/v1/tools/export — exports all configuration
  *  POST /seopulse/v1/tools/import — imports a JSON configuration
  *  POST /seopulse/v1/tools/reset  — resets all configuration
- *  GET|POST /seopulse/v1/tools/preferences — uninstall data removal, conflict mode
+ *  GET|POST /seopulse/v1/tools/preferences — uninstall data removal, conflict mode, readability language
  *
  * SEO migration endpoints are handled by MigrationController.
  */
@@ -120,6 +120,10 @@ class ToolsController extends RestController
                         'conflict_mode'            => [
                             'type'     => 'string',
                             'enum'     => ['defer', 'force'],
+                            'required' => false,
+                        ],
+                        'readability_language'     => [
+                            'type'     => 'string',
                             'required' => false,
                         ],
                     ],
@@ -236,7 +240,7 @@ class ToolsController extends RestController
     public function save_preferences(WP_REST_Request $request): WP_REST_Response
     {
         $changes = [];
-        foreach (['delete_data_on_uninstall', 'auto_redirect_slug_change', 'redirect_attachment_pages', 'conflict_mode'] as $key) {
+        foreach (['delete_data_on_uninstall', 'auto_redirect_slug_change', 'redirect_attachment_pages', 'conflict_mode', 'readability_language'] as $key) {
             if ($request->has_param($key)) {
                 $changes[ $key ] = $request->get_param($key);
             }

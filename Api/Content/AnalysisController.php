@@ -17,6 +17,10 @@ if (!defined('ABSPATH')) {
 
 use SEOPulse\Core\Abstracts\RestController;
 use SEOPulse\Core\Constants\PostMeta;
+use SEOPulse\Modules\Content\KeywordStemming;
+use SEOPulse\Modules\Content\KeywordUsageFinder;
+use SEOPulse\Modules\Content\LinkSuggester;
+use SEOPulse\Modules\Content\ScoreCap;
 use SEOPulse\Modules\I18n\FocusKeywordLocalization;
 use SEOPulse\Modules\I18n\LanguageDetector;
 use SEOPulse\Services\CacheManager;
@@ -121,6 +125,29 @@ class AnalysisController extends RestController
                             'default'           => '',
                             'sanitize_callback' => 'sanitize_text_field',
                         ],
+                        'keywords'    => [
+                            'required' => false,
+                            'type'     => 'array',
+                            'items'    => ['type' => 'string'],
+                        ],
+                        'types'       => [
+                            'required' => false,
+                            'type'     => 'array',
+                            'items'    => ['type' => 'string'],
+                        ],
+                        'per_type'    => [
+                            'required'          => false,
+                            'type'              => 'integer',
+                            'default'           => 0,
+                            'validate_callback' => function ($param) {
+                                return is_numeric($param) && $param >= 0 && $param <= 20;
+                            },
+                        ],
+                        'linked_urls' => [
+                            'required' => false,
+                            'type'     => 'array',
+                            'items'    => ['type' => 'string'],
+                        ],
                         'limit'   => [
                             'required'          => false,
                             'type'              => 'integer',
@@ -189,6 +216,13 @@ class AnalysisController extends RestController
                 'default'           => '',
                 'sanitize_callback' => 'sanitize_text_field',
             ],
+            'slug'             => [
+                'required'          => false,
+                'type'              => 'string',
+                'default'           => '',
+                'sanitize_callback' => 'sanitize_title',
+                'description'       => 'Unsaved slug of the editor (the slug check reads it, like the instant analysis does)',
+            ],
         ];
     }
 
@@ -207,6 +241,7 @@ class AnalysisController extends RestController
         $live_content          = $request->get_param('content');
         $live_title            = $request->get_param('title');
         $live_meta_description = $request->get_param('meta_description');
+        $live_slug             = $request->get_param('slug');
 
         // Retrieve the post
         $post = get_post($post_id);
@@ -269,6 +304,9 @@ class AnalysisController extends RestController
         }
         if (!empty($live_title)) {
             $post->post_title = $live_title;
+        }
+        if (is_string($live_slug) && $live_slug !== '') {
+            $post->post_name = $live_slug;
         }
 
         // Persist live meta description so MetaAnalyzer picks it up.
@@ -345,10 +383,15 @@ class AnalysisController extends RestController
 
         $cached = $this->cache->get_analysis($post_id);
 
+        // No saved analysis yet is a normal state (first time the content is opened), not an error: answering 404
+        // put a red "Not Found" line in the browser console every time. The editor reads `analysis: null` as "none".
         if ($cached === null) {
-            return $this->error(
-                __('No cached analysis found. Please run an analysis first.', 'seopulse'),
-                404,
+            return $this->success(
+                [
+                    'post_id'  => $post_id,
+                    'analysis' => null,
+                    'cached'   => false,
+                ],
             );
         }
 
@@ -373,64 +416,72 @@ class AnalysisController extends RestController
     public function get_internal_link_suggestions(WP_REST_Request $request)
     {
         $post_id = (int) $request->get_param('post_id');
-        $keyword = $request->get_param('keyword');
-        $limit   = (int) $request->get_param('limit');
+        $post    = get_post($post_id);
 
-        // If no keyword provided, try reading from post meta.
-        if (empty($keyword)) {
-            $keyword = (string) get_post_meta($post_id, '_seopulse_focus_keyword', true);
+        if (!$post instanceof \WP_Post) {
+            return new WP_Error('seopulse_not_found', __('Content not found.', 'seopulse'), ['status' => 404]);
         }
 
-        if (empty($keyword)) {
+        // Keywords: the `keywords` list, else the single `keyword` (one entry, commas are variants), else those saved with the content.
+        $keywords = KeywordUsageController::sanitizeKeywords($request->get_param('keywords'));
+        if ($keywords === []) {
+            $keywords = KeywordUsageController::sanitizeKeywords([(string) $request->get_param('keyword')]);
+        }
+        if ($keywords === []) {
+            $saved    = get_post_meta($post_id, PostMeta::FOCUS_KEYWORDS, true);
+            $keywords = KeywordUsageController::sanitizeKeywords(is_array($saved) ? $saved : [(string) get_post_meta($post_id, PostMeta::FOCUS_KEYWORD, true)]);
+        }
+
+        if ($keywords === []) {
             return $this->success(
                 [
                     'suggestions' => [],
                     'keyword'     => '',
+                    'keywords'    => [],
                 ],
             );
         }
 
-        global $wpdb;
+        $limit  = max(1, min(20, (int) $request->get_param('limit')));
+        $linked = array_values(array_filter(array_map(
+            static fn ($url): string => is_scalar($url) ? esc_url_raw((string) $url) : '',
+            (array) $request->get_param('linked_urls'),
+        )));
 
-        $like_keyword = '%' . $wpdb->esc_like($keyword) . '%';
-
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-        $results = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT ID, post_title, post_type, post_name
-                 FROM {$wpdb->posts}
-                 WHERE post_status = 'publish'
-                   AND post_type IN ('post', 'page')
-                   AND ID != %d
-                   AND (post_title LIKE %s OR post_content LIKE %s)
-                 ORDER BY
-                   CASE WHEN post_title LIKE %s THEN 0 ELSE 1 END,
-                   post_date DESC
-                 LIMIT %d",
-                $post_id,
-                $like_keyword,
-                $like_keyword,
-                $like_keyword,
-                $limit,
-            ),
+        $types       = array_values(array_filter(array_map(static fn ($t): string => is_scalar($t) ? sanitize_key((string) $t) : '', (array) $request->get_param('types'))));
+        $suggester   = LinkSuggester::forSite($types);
+        $suggestions = $suggester->suggest(
+            $post_id,
+            $keywords,
+            (string) $post->post_content,
+            $linked,
+            $limit,
+            KeywordUsageFinder::translationsOf($post_id),
+            KeywordStemming::languageFor($post),
+            home_url(),
+            (int) $request->get_param('per_type'),
         );
 
-        $suggestions = [];
-
-        foreach ($results as $row) {
-            $suggestions[] = [
-                'id'        => (int) $row->ID,
-                'title'     => $row->post_title,
-                'url'       => get_permalink((int) $row->ID),
-                'post_type' => $row->post_type,
-                'edit_url'  => get_edit_post_link((int) $row->ID, 'raw'),
+        $out = [];
+        foreach ($suggestions as $row) {
+            $out[] = [
+                'id'        => $row['id'],
+                'title'     => wp_strip_all_tags(html_entity_decode($row['title'], ENT_QUOTES | ENT_HTML5, 'UTF-8')),
+                'url'       => (string) get_permalink($row['id']),
+                'post_type' => $row['type'],
+                'edit_url'  => (string) get_edit_post_link($row['id'], 'raw'),
+                'score'     => $row['score'],
+                'reasons'   => $row['reasons'],
+                'matched'   => $row['matched'],
+                'anchors'   => $row['anchors'],
             ];
         }
 
         return $this->success(
             [
-                'suggestions' => $suggestions,
-                'keyword'     => $keyword,
+                'suggestions' => $out,
+                'keyword'     => $keywords[0],
+                'keywords'    => $keywords,
             ],
         );
     }
@@ -446,6 +497,9 @@ class AnalysisController extends RestController
     {
         // Save the main score
         update_post_meta($post_id, '_seopulse_score', $analysis['total_score']);
+
+        // Keep why the score is capped (or that it is not), for the metabox, the list columns and the dashboard
+        ScoreCap::persist($post_id, (array) ($analysis['score_cap'] ?? []));
 
         // Save the last analysis date
         update_post_meta($post_id, '_seopulse_last_analysis', time());

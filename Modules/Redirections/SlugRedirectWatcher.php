@@ -7,7 +7,7 @@
  * post that was already published. Chains and loops are avoided by {@see SlugRedirectPlanner}.
  *
  * @package SEOPulse
- * @since   1.10.0
+ * @since   1.9.5
  */
 
 declare(strict_types=1);
@@ -36,8 +36,8 @@ final class SlugRedirectWatcher
     }
 
     /**
-     * @param int     $postId Post ID.
-     * @param WP_Post $after  Post after the update.
+     * @param int $postId Post ID.
+     * @param WP_Post $after Post after the update.
      * @param WP_Post $before Post before the update.
      */
     public function onPostUpdated(int $postId, WP_Post $after, WP_Post $before): void
@@ -66,7 +66,7 @@ final class SlugRedirectWatcher
         $rules = array_merge(
             $repository->findBySource($oldPath),
             $repository->findBySource($newPath),
-            $repository->findByTarget([ $oldUrl, $oldPath ]),
+            $repository->findByTarget([$oldUrl, $oldPath]),
         );
 
         foreach (SlugRedirectPlanner::plan($oldPath, $newPath, $oldUrl, $newUrl, $this->unique($rules)) as $op) {
@@ -123,10 +123,10 @@ final class SlugRedirectWatcher
         /**
          * Filters whether a changed address creates a redirect.
          *
-         * @since 1.10.0
-         * @param bool    $enabled Whether to redirect.
-         * @param WP_Post $after   Post after the update.
-         * @param WP_Post $before  Post before the update.
+         * @since 1.9.5
+         * @param bool $enabled Whether to redirect.
+         * @param WP_Post $after Post after the update.
+         * @param WP_Post $before Post before the update.
          */
         return (bool) apply_filters('seopulse_auto_redirect_slug', true, $after, $before);
     }

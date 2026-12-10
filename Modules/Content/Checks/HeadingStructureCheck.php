@@ -18,6 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Modules\Content\AnalysisRules;
 use SEOPulse\Modules\Content\CheckResult;
 
 /**
@@ -32,104 +33,45 @@ class HeadingStructureCheck implements ContentCheck
 
     public function run(AnalysisContext $context): CheckResult
     {
-        $headings        = $context->headings;
-        $penalty         = 0;
-        $issues          = [];
-        $recommendations = [];
+        $headings = $context->headings;
+        $minH2    = (int) $context->config['min_h2_count'];
+        $h2Count  = (int) $headings['h2']['count'];
 
-        // H2 check
-        if ($headings['h2']['count'] === 0 && $context->wordCount > 300) {
-            $penalty          += 15;
-            $issues[]          = [
-                'type'     => 'no_h2_headings',
-                'severity' => 'high',
-                'message'  => __('No H2 headings found', 'seopulse'),
-            ];
-            $recommendations[] = [
-                'type'             => 'heading_structure',
-                'priority'         => 'high',
-                'message'          => __('Your content lacks H2 headings. Headings help structure your content for readers and search engines.', 'seopulse'),
-                'action'           => __('Break your content into sections with descriptive H2 headings', 'seopulse'),
-                'estimated_impact' => 15,
-            ];
-            $status            = 'error';
-            $message           = __('No H2 headings found in content', 'seopulse');
-        } elseif ($headings['h2']['count'] >= $context->config['min_h2_count']) {
-            $status = 'success';
-            /* translators: %d: number of H2 headings */
-            $message = sprintf(__('%d H2 headings found', 'seopulse'), $headings['h2']['count']);
+        if ($h2Count === 0 && $context->wordCount > 300) {
+            $code = 'none';
+        } elseif ($h2Count >= $minH2) {
+            $code = 'ok';
         } else {
-            $penalty += 5;
-            $status   = 'warning';
-            /* translators: %d: number of H2 headings */
-            $message           = sprintf(__('Only %d H2 heading(s) found', 'seopulse'), $headings['h2']['count']);
-            $recommendations[] = [
-                'type'             => 'heading_structure',
-                'priority'         => 'medium',
-                'message'          => __('Add more H2 headings to better structure your content.', 'seopulse'),
-                /* translators: %d: minimum recommended number of H2 headings */
-                'action'           => sprintf(__('Add at least %d H2 headings', 'seopulse'), $context->config['min_h2_count']),
-                'estimated_impact' => 5,
-            ];
+            $code = 'few';
         }
 
-        // H1 in content
-        $extraChecks = [];
-        if ($headings['h1']['count'] > 0) {
-            $penalty          += 5;
-            $issues[]          = [
-                'type'     => 'multiple_h1',
-                'severity' => 'low',
-                'message'  => __('Multiple H1 tags detected in content', 'seopulse'),
-            ];
-            $recommendations[] = [
-                'type'             => 'heading_structure',
-                'priority'         => 'low',
-                'message'          => __('Avoid using H1 tags in your content. The post title already serves as H1.', 'seopulse'),
-                'action'           => __('Replace H1 tags with H2 or H3', 'seopulse'),
-                'estimated_impact' => 5,
-            ];
-            $extraChecks[]     = [
-                'name'    => 'no_h1_in_content',
-                'status'  => 'warning',
-                /* translators: %d: number of H1 tags */
-                'message' => sprintf(__('%d H1 tag(s) found in content', 'seopulse'), $headings['h1']['count']),
-            ];
-        } else {
-            $extraChecks[] = [
-                'name'    => 'no_h1_in_content',
-                'status'  => 'success',
-                'message' => __('No H1 tags in content (good)', 'seopulse'),
-            ];
-        }
+        $main            = AnalysisRules::result($this->getName(), $code, [$h2Count], [], [$minH2]);
+        $penalty         = $main->penalty;
+        $issues          = $main->issues;
+        $recommendations = $main->recommendations;
+        $extraChecks     = [];
 
-        // Heading hierarchy
-        if (!self::isHeadingStructureValid($headings['structure'])) {
-            $penalty          += 5;
-            $recommendations[] = [
-                'type'             => 'heading_hierarchy',
-                'priority'         => 'low',
-                'message'          => __('Your heading hierarchy is not optimal. Headings should follow a logical order (H2, then H3, etc.).', 'seopulse'),
-                'action'           => __('Reorganize headings to follow a proper hierarchy', 'seopulse'),
-                'estimated_impact' => 5,
-            ];
-            $extraChecks[]     = [
-                'name'    => 'heading_hierarchy',
-                'status'  => 'warning',
-                'message' => __('Heading hierarchy needs improvement', 'seopulse'),
-            ];
-        } else {
-            $extraChecks[] = [
-                'name'    => 'heading_hierarchy',
-                'status'  => 'success',
-                'message' => __('Heading hierarchy is correct', 'seopulse'),
-            ];
-        }
+        $h1Count = (int) $headings['h1']['count'];
+        $h1      = $h1Count > 0
+            ? AnalysisRules::result('no_h1_in_content', 'multiple', [$h1Count])
+            : AnalysisRules::result('no_h1_in_content', 'none');
+
+        $penalty        += $h1->penalty;
+        $issues          = array_merge($issues, $h1->issues);
+        $recommendations = array_merge($recommendations, $h1->recommendations);
+        $extraChecks[]   = ['name' => 'no_h1_in_content', 'status' => $h1->status, 'message' => $h1->message];
+
+        $hierarchy = AnalysisRules::result('heading_hierarchy', self::isHeadingStructureValid($headings['structure']) ? 'ok' : 'bad');
+
+        $penalty        += $hierarchy->penalty;
+        $issues          = array_merge($issues, $hierarchy->issues);
+        $recommendations = array_merge($recommendations, $hierarchy->recommendations);
+        $extraChecks[]   = ['name' => 'heading_hierarchy', 'status' => $hierarchy->status, 'message' => $hierarchy->message];
 
         return new CheckResult(
             $this->getName(),
-            $status,
-            $message,
+            $main->status,
+            $main->message,
             $penalty,
             $issues,
             $recommendations,

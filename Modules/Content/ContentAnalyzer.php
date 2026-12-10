@@ -58,12 +58,17 @@ class ContentAnalyzer extends Module implements ModuleInterface
 
         // Secondary — useful but not first-glance
         'keyword_title_position' => 'secondary',
+        'title_number'           => 'secondary',
+        'keyword_unique'         => 'secondary',
+        'title_power_words'      => 'secondary',
+        'title_sentiment'        => 'secondary',
         'keyword_in_headings'    => 'secondary',
         'keyword_density'        => 'secondary',
         'keyword_in_intro'       => 'secondary',
         'no_h1_in_content'       => 'secondary',
         'heading_hierarchy'      => 'secondary',
-        'has_images'             => 'secondary',
+        'content_media'          => 'secondary',
+        'table_of_contents'      => 'secondary',
         'featured_image_size'    => 'secondary',
         'image_filenames'        => 'secondary',
         'external_links'         => 'secondary',
@@ -82,6 +87,10 @@ class ContentAnalyzer extends Module implements ModuleInterface
      * @var array<string, mixed>
      */
     private array $config = [
+        // Length scale (1.9.5): five tiers and the penalty at 0 words then at each tier.
+        'length_tiers'            => ContentLengthScale::DEFAULT_TIERS,
+        'length_penalties'        => ContentLengthScale::DEFAULT_PENALTIES,
+        // Before 1.9.5. Still honoured when changed through the config filter (tiers are then derived from them).
         'min_word_count'          => 300,
         'optimal_word_count'      => 600,
         'excellent_word_count'    => 1500,
@@ -94,7 +103,9 @@ class ContentAnalyzer extends Module implements ModuleInterface
         'keyword_density_optimal' => 1.0,
         'min_internal_links'      => 2,
         'min_external_links'      => 1,
-        'min_images'              => 1,
+        'min_images'              => 1, // Before 1.9.5. Still honoured; `min_media` is the current key.
+        'toc_min_words'           => 1000,
+        'toc_min_h2'              => 3,
         'min_h2_count'            => 2,
     ];
 
@@ -107,12 +118,34 @@ class ContentAnalyzer extends Module implements ModuleInterface
     }
 
     /**
+     * The thresholds in use (defaults after the `seopulse_content_analyzer_config` filter).
+     *
+     * @return array<string, mixed>
+     */
+    public function getConfig(): array
+    {
+        return $this->config;
+    }
+
+    /**
      * Analyzes a post's content using all registered checks.
      *
      * @param \WP_Post $post WordPress post
      * @return array{score: int, issues: array, recommendations: array, data: array, checks: array}
      */
     public function analyze(\WP_Post $post): array
+    {
+        // The keyword checks compare words by their stem in the language of the content (see KeywordStemming).
+        return \SEOPulse\Core\Text\KeywordMatcher::withStemLanguage(
+            KeywordStemming::languageFor($post),
+            fn (): array => $this->analyzeContent($post),
+        );
+    }
+
+    /**
+     * @return array{score: int, issues: array, recommendations: array, data: array, checks: array}
+     */
+    private function analyzeContent(\WP_Post $post): array
     {
         $focusKeywords = $this->get_focus_keywords($post);
         $context       = AnalysisContext::fromPost($post, $this->config, $focusKeywords);
@@ -139,6 +172,11 @@ class ContentAnalyzer extends Module implements ModuleInterface
                 'message' => $result->message,
             ];
 
+            // A check can lower its own tier for this post (e.g. content length on media pages).
+            if (isset($result->data['tier']) && is_string($result->data['tier'])) {
+                $checks[ count($checks) - 1 ]['tier'] = $result->data['tier'];
+            }
+
             if (!empty($result->data['extra_checks'])) {
                 foreach ($result->data['extra_checks'] as $extraCheck) {
                     $checks[] = $extraCheck;
@@ -160,13 +198,43 @@ class ContentAnalyzer extends Module implements ModuleInterface
      */
     private function buildDataBag(AnalysisContext $context): array
     {
-        $wordCount = $context->wordCount;
+        $wordCount   = $context->wordCount;
+        $lengthScale = ContentLengthScale::fromConfig($this->config);
+
+        // Same counting and same density formula as KeywordDensityCheck, so the sidebar and the check agree.
+        $perKeyword = [];
+        foreach ($context->focusKeywords as $kw) {
+            $normKw       = AnalysisContext::normalizeForMatch(trim((string) $kw));
+            $count        = \SEOPulse\Core\Text\KeywordMatcher::countPhrase($context->normalizedTextContent, $normKw, true);
+            $perKeyword[] = [
+                'keyword' => (string) $kw,
+                'count'   => $count,
+                'density' => $wordCount > 0 ? round(($count / $wordCount) * 100, 2) : 0.0,
+            ];
+        }
+
+        // What each keyword scores on its own on the keyword checks (outcome codes of the checks).
+        foreach (KeywordBreakdown::forContext($context) as $i => $codes) {
+            $perKeyword[ $i ]['primary'] = 0 === $i;
+            $perKeyword[ $i ]['checks']  = $codes;
+        }
+        $primary = $perKeyword[0] ?? null;
+
+        // Same detection as ImageAltCheck (an <img> without a non-empty alt attribute).
+        preg_match_all('/<img[^>]+>/i', $context->content, $imgMatches);
+        $imagesWithoutAlt = 0;
+        foreach ($imgMatches[0] as $imgTag) {
+            if (!preg_match('/alt=["\'][^"\']+["\']/i', $imgTag)) {
+                ++$imagesWithoutAlt;
+            }
+        }
 
         return [
             'title'    => [
                 'text'       => $context->title,
                 'length'     => mb_strlen($context->title),
                 'word_count' => \SEOPulse\Core\Text\Words::count($context->title),
+                'has_keyword' => AnalysisContext::hasAnyKeywordIn($context->title, $context->focusKeywords),
             ],
             'headings' => [
                 'h1_count'    => $context->headings['h1']['count'],
@@ -181,26 +249,37 @@ class ContentAnalyzer extends Module implements ModuleInterface
                 'char_count'      => $context->charCount,
                 'paragraph_count' => $context->paragraphCount,
                 'level'           => $this->getLengthLevel($wordCount),
+                'tier'            => ContentLengthScale::tierReached($wordCount, $lengthScale['tiers']),
+                'tier_count'      => count($lengthScale['tiers']),
+                'next_tier'       => ContentLengthScale::nextTier($wordCount, $lengthScale['tiers']),
             ],
             'keywords' => [
                 'focus_keywords' => $context->focusKeywords,
                 'focus_keyword'  => $context->primaryKeyword,
+                'focus_keyword_count'   => $primary['count'] ?? 0,
+                'focus_keyword_density' => $primary['density'] ?? 0.0,
+                'per_keyword_data'      => $perKeyword,
             ],
             'images'   => [
                 'has_featured_image'    => $context->hasFeaturedImage,
                 'featured_image_width'  => $context->featuredImageWidth,
                 'featured_image_height' => $context->featuredImageHeight,
+                'image_count'           => count($imgMatches[0]),
+                'images_without_alt'    => $imagesWithoutAlt,
             ],
         ];
     }
 
     private function getLengthLevel(int $wordCount): string
     {
-        if ($wordCount >= $this->config['excellent_word_count']) {
+        // Same names as before 1.9.5, mapped on the tiers: 1st = acceptable, 2nd = good, 4th = excellent.
+        $tiers = ContentLengthScale::fromConfig($this->config)['tiers'];
+
+        if ($wordCount >= $tiers[ min(3, count($tiers) - 1) ]) {
             return 'excellent';
-        } elseif ($wordCount >= $this->config['optimal_word_count']) {
+        } elseif ($wordCount >= $tiers[1]) {
             return 'good';
-        } elseif ($wordCount >= $this->config['min_word_count']) {
+        } elseif ($wordCount >= $tiers[0]) {
             return 'acceptable';
         }
 
@@ -213,7 +292,7 @@ class ContentAnalyzer extends Module implements ModuleInterface
     private static function tagChecks(array $checks): array
     {
         foreach ($checks as &$check) {
-            $check['tier'] = self::CHECK_TIERS[ $check['name'] ?? '' ] ?? 'secondary';
+            $check['tier'] = $check['tier'] ?? self::CHECK_TIERS[ $check['name'] ?? '' ] ?? 'secondary';
         }
         unset($check);
 

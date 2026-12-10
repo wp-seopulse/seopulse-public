@@ -109,11 +109,16 @@ class MetaSeoAnalyzer
         // Internal links (5 points)
         $score += (preg_match_all('/<a[^>]+href=["\'][^"\']*["\'][^>]*>/i', $content) > 0 ? 5 : 0);
 
-        // Readability (5 points)
-        $readability = $this->calculate_readability($content);
-        $score      += ($readability >= 60 ? 5 : 0);
+        // Readability (5 points). A language without readability rules cannot earn them nor lose them:
+        // the other 95 points are brought back to 100 instead of counting the test as failed.
+        $readability = $this->calculate_readability($content, $post);
+        if (null === $readability) {
+            $score = (int) round($score * 100 / 95);
+        } else {
+            $score += ($readability >= 60 ? 5 : 0);
+        }
 
-        return $this->classify_score((int) $score);
+        return $this->classify_score((int) min(100, $score));
     }
 
     /**
@@ -282,8 +287,18 @@ class MetaSeoAnalyzer
 
         // 3. Keywords in permalink
         $permalink    = get_permalink($post->ID);
-        $has_keywords = !empty($meta['keywords']) &&
-                        strpos($permalink, sanitize_title($meta['keywords'])) !== false;
+        $has_keywords = false;
+        if (!empty($meta['keywords'])) {
+            $path     = (string) wp_parse_url((string) $permalink, PHP_URL_PATH);
+            $normPath = \SEOPulse\Core\Text\KeywordMatcher::normalize($path);
+            foreach (explode(',', (string) $meta['keywords']) as $kw) {
+                $normKw = \SEOPulse\Core\Text\KeywordMatcher::normalize($kw);
+                if ($normKw !== '' && \SEOPulse\Core\Text\KeywordMatcher::containsPhrase($normPath, $normKw)) {
+                    $has_keywords = true;
+                    break;
+                }
+            }
+        }
 
         $checks[] = [
             'title'       => __('Keywords in URL', 'seopulse'),
@@ -352,20 +367,32 @@ class MetaSeoAnalyzer
         ];
 
         // 7. Readability
-        $readability        = $this->calculate_readability($content);
-        $readability_status = ($readability >= 60) ? 'good' :
-                            ($readability >= 40 ? 'warning' : 'bad');
+        $readability = $this->calculate_readability($content, $post);
 
-        $checks[] = [
-            'title'       => __('Readability', 'seopulse'),
-            'description' => sprintf(
-                /* translators: %d: Flesch readability score */
-                __('Flesch score: %d/100', 'seopulse'),
-                $readability,
-            ),
-            'status'      => $readability_status,
-            'advice'      => $this->get_advice('readability', $readability_status),
-        ];
+        if (null === $readability) {
+            $checks[] = [
+                'title'       => __('Readability', 'seopulse'),
+                'description' => __('Readability is not available for this language. It is left out of the score.', 'seopulse'),
+                'status'      => 'neutral',
+                'advice'      => '',
+            ];
+        } else {
+            $readability_status = ($readability >= 60) ? 'good' :
+                                ($readability >= 40 ? 'warning' : 'bad');
+            $profile            = \SEOPulse\Modules\Content\ReadabilityLanguage::profileFor($post);
+
+            $checks[] = [
+                'title'       => __('Readability', 'seopulse'),
+                'description' => sprintf(
+                    /* translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score */
+                    __('%1$s score: %2$d/100', 'seopulse'),
+                    null !== $profile ? $profile->formulaName() : 'Flesch',
+                    $readability,
+                ),
+                'status'      => $readability_status,
+                'advice'      => $this->get_advice('readability', $readability_status),
+            ];
+        }
 
         // 8. Keyword density
         if (!empty($meta['keywords'])) {
@@ -492,10 +519,11 @@ class MetaSeoAnalyzer
         }
 
         $keyword_count = 0;
+        $norm_text     = \SEOPulse\Core\Text\KeywordMatcher::normalize($content_text);
         foreach (explode(',', $keywords) as $keyword) {
-            $keyword = trim($keyword);
-            if ($keyword) {
-                $keyword_count += substr_count(strtolower($content_text), strtolower($keyword));
+            $keyword = \SEOPulse\Core\Text\KeywordMatcher::normalize($keyword);
+            if ($keyword !== '') {
+                $keyword_count += \SEOPulse\Core\Text\KeywordMatcher::countPhrase($norm_text, $keyword);
             }
         }
 
@@ -503,62 +531,23 @@ class MetaSeoAnalyzer
     }
 
     /**
-     * Calculates the Flesch readability score (0-100)
+     * Readability score (0-100) with the formula and the syllable rules of the content's language;
+     * null when that language has no readability profile.
      */
-    private function calculate_readability(string $content): int
+    private function calculate_readability(string $content, WP_Post $post): ?int
     {
-        $content_text = wp_strip_all_tags($content);
+        $profile = \SEOPulse\Modules\Content\ReadabilityLanguage::profileFor($post);
 
-        if (empty($content_text)) {
-            return 0;
+        if (null === $profile) {
+            return null;
         }
 
-        $sentences      = preg_split('/[.!?]+/', $content_text, -1, PREG_SPLIT_NO_EMPTY);
-        $sentence_count = count($sentences);
+        $score = \SEOPulse\Core\Text\Readability\Metrics::score(
+            \SEOPulse\Core\Text\Readability\Metrics::stats(wp_strip_all_tags($content), $profile),
+            $profile,
+        );
 
-        $word_count = \SEOPulse\Core\Text\Words::count($content_text);
-
-        if ($sentence_count === 0 || $word_count === 0) {
-            return 0;
-        }
-
-        $syllable_count = 0;
-        foreach (\SEOPulse\Core\Text\Words::list($content_text) as $word) {
-            $syllable_count += $this->count_syllables($word);
-        }
-
-        if ($syllable_count > 0) {
-            $score = 206.835 - (1.015 * ($word_count / $sentence_count)) - (84.6 * ($syllable_count / $word_count));
-
-            return max(0, min(100, (int) $score));
-        }
-
-        return 50;
-    }
-
-    /**
-     * Counts the syllables of a word
-     */
-    private function count_syllables(string $word): int
-    {
-        $word               = strtolower($word);
-        $syllables          = 0;
-        $vowels             = 'aeiouy';
-        $previous_was_vowel = false;
-
-        for ($i = 0; $i < strlen($word); $i++) {
-            $is_vowel = strpos($vowels, $word[ $i ]) !== false;
-            if ($is_vowel && !$previous_was_vowel) {
-                ++$syllables;
-            }
-            $previous_was_vowel = $is_vowel;
-        }
-
-        if (substr($word, -1) === 'e') {
-            --$syllables;
-        }
-
-        return $syllables === 0 ? 1 : $syllables;
+        return null === $score ? 0 : max(0, min(100, (int) $score));
     }
 
     /**

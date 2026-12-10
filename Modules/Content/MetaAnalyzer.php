@@ -33,7 +33,7 @@ class MetaAnalyzer extends Module
      *
      * @var array
      */
-    private array $config = [
+    public const DEFAULT_CONFIG = [
         // Meta Title
         'title_min_length'     => 30,
         'title_max_length'     => 60,
@@ -55,12 +55,25 @@ class MetaAnalyzer extends Module
         'og_desc_max'          => 200,
     ];
 
+    /** @var array<string,mixed> */
+    private array $config = self::DEFAULT_CONFIG;
+
     /**
      * Focus keywords (multi-keyword support — see get_focus_keywords())
      *
      * @var array
      */
     private array $focus_keywords = [];
+
+    /**
+     * The thresholds in use (defaults after the `seopulse_meta_analyzer_config` filter).
+     *
+     * @return array<string, mixed>
+     */
+    public function getConfig(): array
+    {
+        return $this->config;
+    }
 
     /**
      * Constructor
@@ -86,6 +99,18 @@ class MetaAnalyzer extends Module
      * @return array{score: int, issues: array, recommendations: array, data: array, checks: array}
      */
     public function analyze(\WP_Post $post): array
+    {
+        // The keyword checks compare words by their stem in the language of the content (see KeywordStemming).
+        return \SEOPulse\Core\Text\KeywordMatcher::withStemLanguage(
+            KeywordStemming::languageFor($post),
+            fn (): array => $this->analyzeMeta($post),
+        );
+    }
+
+    /**
+     * @return array{score: int, issues: array, recommendations: array, data: array, checks: array}
+     */
+    private function analyzeMeta(\WP_Post $post): array
     {
         $score           = 100;
         $issues          = [];
@@ -265,7 +290,7 @@ class MetaAnalyzer extends Module
     }
 
     /**
-     * Analyzes the meta title - Improved version
+     * Analyzes the meta title.
      *
      * @param string $meta_title Meta title
      * @param string $post_title Post title (fallback)
@@ -273,419 +298,196 @@ class MetaAnalyzer extends Module
      */
     private function analyze_meta_title(string $meta_title, string $post_title): array
     {
-        $penalty         = 0;
-        $issues          = [];
-        $recommendations = [];
-        $checks          = [];
+        return self::analyzeTitleText($meta_title, $post_title, $this->focus_keywords, $this->config);
+    }
 
+    /**
+     * Meta title checks on a text: pure (no post, no database), so the editor's JavaScript twin can be
+     * compared with it. Messages, penalties and recommendations come from AnalysisRules.
+     *
+     * @param list<string>        $keywords Focus keywords.
+     * @param array<string,mixed> $config   Thresholds (title_*).
+     * @return array{penalty: int, issues: array, recommendations: array, data: array, checks: array}
+     */
+    public static function analyzeTitleText(string $meta_title, string $post_title, array $keywords, array $config): array
+    {
         $length      = mb_strlen($meta_title);
-        $pixel_width = $this->estimate_pixel_width($meta_title);
-        $word_count  = \SEOPulse\Core\Text\Words::count($meta_title);
+        $pixel_width = self::estimatePixelWidth($meta_title);
 
         $data = [
             'value'            => $meta_title,
             'length'           => $length,
             'pixel_width'      => $pixel_width,
-            'word_count'       => $word_count,
+            'word_count'       => \SEOPulse\Core\Text\Words::count($meta_title),
             'is_custom'        => $meta_title !== $post_title,
             'has_keyword'      => false,
             'keyword_position' => -1,
+            'keywords_found'   => array_map(static fn ($kw): bool => self::hasKeywordIn($meta_title, (string) $kw), array_values($keywords)),
         ];
 
-        // Check for keyword presence (any of the focus keywords)
-        if (!empty($this->focus_keywords)) {
-            if (self::hasAnyKeywordIn($meta_title, $this->focus_keywords)) {
-                $data['has_keyword']      = true;
-                $data['keyword_position'] = 0;
-                $normTitle                = self::normalizeForMatch($meta_title);
-
-                // Locate the position of whichever keyword actually
-                // matched, not just the first keyword in the list.
-                foreach ($this->focus_keywords as $kw) {
-                    $normKw = self::normalizeForMatch(trim(explode(',', $kw)[0]));
-                    if ($normKw === '') {
-                        continue;
-                    }
-                    $pos = mb_strpos($normTitle, $normKw);
-                    if ($pos !== false) {
-                        $data['keyword_position'] = $pos;
-                        break;
-                    }
+        // Any of the focus keywords, and where the one that matched starts.
+        if (!empty($keywords) && self::hasAnyKeywordIn($meta_title, $keywords)) {
+            $data['has_keyword']      = true;
+            $data['keyword_position'] = 0;
+            $normTitle                = self::normalizeForMatch($meta_title);
+            foreach ($keywords as $kw) {
+                $normKw = self::normalizeForMatch(trim(explode(',', $kw)[0]));
+                if ($normKw === '') {
+                    continue;
+                }
+                $pos = \SEOPulse\Core\Text\KeywordMatcher::positionOf($normTitle, $normKw, true);
+                if ($pos >= 0) {
+                    $data['keyword_position'] = $pos;
+                    break;
                 }
             }
         }
 
-        // Check: Empty meta title
-        if (empty($meta_title)) {
-            $penalty          += 20;
-            $issues[]          = [
-                'type'     => 'meta_title_missing',
-                'severity' => 'high',
-                'message'  => __('Meta title is missing', 'seopulse'),
-            ];
-            $recommendations[] = [
-                'type'             => 'meta_title',
-                'priority'         => 'high',
-                'message'          => __('No custom meta title is set. Search engines will use your post title instead.', 'seopulse'),
-                'action'           => __('Create a compelling meta title optimized for search results (50-60 characters)', 'seopulse'),
-                'estimated_impact' => 20,
-            ];
-            $checks[]          = [
-                'name'    => 'meta_title_present',
-                'status'  => 'error',
-                'message' => __('Meta title is missing', 'seopulse'),
-            ];
-        } else {
-            $checks[] = [
-                'name'    => 'meta_title_present',
-                'status'  => 'success',
-                'message' => __('Meta title is set', 'seopulse'),
-            ];
-        }
+        $parts = [];
+        $add   = static function (string $check, string $code, array $vars = [], ?array $recVars = null, array $extra = []) use (&$parts): void {
+            $parts[] = AnalysisRules::result($check, $code, $vars, $extra, $recVars);
+        };
 
-        // Check: Character length
+        $add('meta_title_present', empty($meta_title) ? 'missing' : 'ok');
+
         if ($length > 0) {
-            if ($length < $this->config['title_min_length']) {
-                $penalty          += 10;
-                $recommendations[] = [
-                    'type'             => 'meta_title',
-                    'priority'         => 'medium',
-                    'message'          => sprintf(
-                        /* translators: %d: current length */
-                        __('Your meta title is only %d characters. It should be longer to use available space in search results.', 'seopulse'),
-                        $length,
-                    ),
-                    'action'           => __('Expand your meta title to 50-60 characters', 'seopulse'),
-                    'estimated_impact' => 10,
-                ];
-                $checks[]          = [
-                    'name'    => 'meta_title_length',
-                    'status'  => 'warning',
-                    'message' => sprintf(
-                        /* translators: %d: character count */
-                        __('Meta title too short: %d chars', 'seopulse'),
-                        $length,
-                    ),
-                ];
-            } elseif ($length >= $this->config['title_optimal_min'] && $length <= $this->config['title_optimal_max']) {
-                $checks[] = [
-                    'name'    => 'meta_title_length',
-                    'status'  => 'success',
-                    'message' => sprintf(
-                        /* translators: %d: character count */
-                        __('Meta title length optimal: %d chars', 'seopulse'),
-                        $length,
-                    ),
-                ];
-            } elseif ($length > $this->config['title_max_length']) {
-                $checks[] = [
-                    'name'    => 'meta_title_length',
-                    'status'  => 'warning',
-                    'message' => sprintf(
-                        /* translators: %d: character count */
-                        __('Meta title too long: %d chars', 'seopulse'),
-                        $length,
-                    ),
-                ];
+            if ($length < $config['title_min_length']) {
+                $code = 'short';
+            } elseif ($length >= $config['title_optimal_min'] && $length <= $config['title_optimal_max']) {
+                $code = 'optimal';
+            } elseif ($length > $config['title_max_length']) {
+                $code = 'long';
             } else {
-                $checks[] = [
-                    'name'    => 'meta_title_length',
-                    'status'  => 'success',
-                    'message' => sprintf(
-                        /* translators: %d: character count */
-                        __('Meta title length good: %d chars', 'seopulse'),
-                        $length,
-                    ),
-                ];
+                $code = 'good';
             }
+            $add('meta_title_length', $code, [$length]);
         }
 
-        // Check: Pixel width (more precise than length)
-        if ($pixel_width > $this->config['title_max_pixels']) {
-            $penalty          += 15;
-            $issues[]          = [
-                'type'     => 'meta_title_too_long',
-                'severity' => 'medium',
-                'message'  => __('Meta title is too long', 'seopulse'),
-            ];
-            $recommendations[] = [
-                'type'             => 'meta_title',
-                'priority'         => 'high',
-                'message'          => sprintf(
-                    /* translators: %d: estimated pixel width */
-                    __('Your meta title is approximately %d pixels wide. Google typically displays up to 600 pixels.', 'seopulse'),
-                    $pixel_width,
-                ),
-                'action'           => __('Shorten your meta title to prevent truncation in search results', 'seopulse'),
-                'estimated_impact' => 15,
-            ];
-            $checks[]          = [
-                'name'    => 'meta_title_pixel_width',
-                'status'  => 'error',
-                'message' => sprintf(
-                    /* translators: %d: estimated pixel width */
-                    __('Meta title too wide: ~%d pixels', 'seopulse'),
-                    $pixel_width,
-                ),
-            ];
-        } elseif ($pixel_width > $this->config['title_optimal_pixels']) {
-            $checks[] = [
-                'name'    => 'meta_title_pixel_width',
-                'status'  => 'warning',
-                'message' => sprintf(
-                    /* translators: %d: estimated pixel width */
-                    __('Meta title width: ~%d pixels (acceptable)', 'seopulse'),
-                    $pixel_width,
-                ),
-            ];
+        if ($pixel_width > $config['title_max_pixels']) {
+            $code = 'wide';
+        } elseif ($pixel_width > $config['title_optimal_pixels']) {
+            $code = 'acceptable';
         } else {
-            $checks[] = [
-                'name'    => 'meta_title_pixel_width',
-                'status'  => 'success',
-                'message' => sprintf(
-                    /* translators: %d: estimated pixel width */
-                    __('Meta title width optimal: ~%d pixels', 'seopulse'),
-                    $pixel_width,
-                ),
-            ];
+            $code = 'optimal';
         }
+        $add('meta_title_pixel_width', $code, [$pixel_width]);
 
-        // Check: Keyword in meta title
-        if (!empty($this->focus_keywords)) {
-            if ($data['has_keyword']) {
-                $checks[] = [
-                    'name'    => 'keyword_in_meta_title',
-                    'status'  => 'success',
-                    'message' => __('Focus keyword in meta title', 'seopulse'),
-                ];
-
-                // Bonus if at the beginning
+        if (!empty($keywords)) {
+            if (KeywordScoring::perKeyword()) {
+                // Each keyword on its own: it costs the weighted average of the keywords' penalties.
+                $codes   = array_map(static fn (bool $f): string => $f ? 'found' : 'missing', $data['keywords_found']);
+                $r       = KeywordScoring::resolve('keyword_in_meta_title', $codes);
+                $missing = array_values(array_filter(array_values($keywords), static fn ($kw, $i): bool => !$data['keywords_found'][ $i ], ARRAY_FILTER_USE_BOTH));
+                if ('found' === $r['code']) {
+                    $add('keyword_in_meta_title', 'found');
+                } else {
+                    $add('keyword_in_meta_title', 'missing', [], [implode(', ', $missing)], ['penalty' => $r['penalty']]);
+                }
+                if ($data['has_keyword'] && $data['keyword_position'] < 10) {
+                    $add('keyword_meta_title_position', 'start');
+                }
+            } elseif ($data['has_keyword']) {
+                $add('keyword_in_meta_title', 'found');
                 if ($data['keyword_position'] < 10) {
-                    $checks[] = [
-                        'name'    => 'keyword_meta_title_position',
-                        'status'  => 'success',
-                        'message' => __('Focus keyword at the beginning (optimal)', 'seopulse'),
-                    ];
+                    $add('keyword_meta_title_position', 'start');
                 }
             } else {
-                $penalty          += 12;
-                $recommendations[] = [
-                    'type'             => 'keyword_meta_title',
-                    'priority'         => 'high',
-                    'message'          => sprintf(
-                        /* translators: %s: focus keyword(s) */
-                        __('None of your focus keywords ("%s") are in the meta title.', 'seopulse'),
-                        implode(', ', $this->focus_keywords),
-                    ),
-                    'action'           => __('Include your focus keyword in the meta title, preferably at the beginning', 'seopulse'),
-                    'estimated_impact' => 12,
-                ];
-                $checks[]          = [
-                    'name'    => 'keyword_in_meta_title',
-                    'status'  => 'error',
-                    'message' => __('Focus keyword not in meta title', 'seopulse'),
-                ];
+                $add('keyword_in_meta_title', 'missing', [], [implode(', ', $keywords)]);
             }
         }
 
-        return [
-            'penalty'         => $penalty,
-            'issues'          => $issues,
-            'recommendations' => $recommendations,
-            'data'            => $data,
-            'checks'          => $checks,
-        ];
+        return self::collect($parts, $data);
     }
 
     /**
-     * Analyzes the meta description - Improved version
+     * Gathers CheckResults into the array shape the analyzer returns.
+     *
+     * @param list<CheckResult>   $parts
+     * @param array<string,mixed> $data
+     * @return array{penalty: int, issues: array, recommendations: array, data: array, checks: array}
+     */
+    private static function collect(array $parts, array $data): array
+    {
+        $out = ['penalty' => 0, 'issues' => [], 'recommendations' => [], 'data' => $data, 'checks' => []];
+        foreach ($parts as $part) {
+            $out['penalty']        += $part->penalty;
+            $out['issues']          = array_merge($out['issues'], $part->issues);
+            $out['recommendations'] = array_merge($out['recommendations'], $part->recommendations);
+            $out['checks'][]        = ['name' => $part->name, 'status' => $part->status, 'message' => $part->message];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Analyzes the meta description.
      *
      * @param string $meta_description Meta description
      * @return array{penalty: int, issues: array, recommendations: array, data: array, checks: array}
      */
     private function analyze_meta_description(string $meta_description): array
     {
-        $penalty         = 0;
-        $issues          = [];
-        $recommendations = [];
-        $checks          = [];
+        return self::analyzeDescriptionText($meta_description, $this->focus_keywords, $this->config);
+    }
 
-        $length     = mb_strlen($meta_description);
-        $word_count = \SEOPulse\Core\Text\Words::count($meta_description);
-        $has_cta    = $this->has_call_to_action($meta_description);
+    /**
+     * Meta description checks on a text: pure, like analyzeTitleText().
+     *
+     * @param list<string>        $keywords Focus keywords.
+     * @param array<string,mixed> $config   Thresholds (desc_*).
+     * @return array{penalty: int, issues: array, recommendations: array, data: array, checks: array}
+     */
+    public static function analyzeDescriptionText(string $meta_description, array $keywords, array $config): array
+    {
+        $length  = mb_strlen($meta_description);
+        $has_cta = self::hasCallToAction($meta_description);
 
         $data = [
             'value'       => $meta_description,
             'length'      => $length,
-            'word_count'  => $word_count,
+            'word_count'  => \SEOPulse\Core\Text\Words::count($meta_description),
             'has_cta'     => $has_cta,
-            'has_keyword' => false,
+            'has_keyword' => !empty($keywords) && self::hasAnyKeywordIn($meta_description, $keywords),
+            'keywords_found' => array_map(static fn ($kw): bool => self::hasKeywordIn($meta_description, (string) $kw), array_values($keywords)),
         ];
 
-        // Check for keyword presence (any of the focus keywords)
-        if (!empty($this->focus_keywords)) {
-            if (self::hasAnyKeywordIn($meta_description, $this->focus_keywords)) {
-                $data['has_keyword'] = true;
-            }
-        }
+        $parts = [];
+        $add   = static function (string $check, string $code, array $vars = [], array $extra = []) use (&$parts): void {
+            $parts[] = AnalysisRules::result($check, $code, $vars, $extra);
+        };
 
-        // Check: Empty meta description
-        if (empty($meta_description)) {
-            $penalty          += 25;
-            $issues[]          = [
-                'type'     => 'meta_description_missing',
-                'severity' => 'high',
-                'message'  => __('Meta description is missing', 'seopulse'),
-            ];
-            $recommendations[] = [
-                'type'             => 'meta_description',
-                'priority'         => 'high',
-                'message'          => __('No meta description is set. Search engines will generate one automatically, which may not be optimal.', 'seopulse'),
-                'action'           => __('Write a compelling meta description (140-155 characters) that summarizes your content and includes a call-to-action', 'seopulse'),
-                'estimated_impact' => 25,
-            ];
-            $checks[]          = [
-                'name'    => 'meta_description_present',
-                'status'  => 'error',
-                'message' => __('Meta description is missing', 'seopulse'),
-            ];
-        } else {
-            $checks[] = [
-                'name'    => 'meta_description_present',
-                'status'  => 'success',
-                'message' => __('Meta description is set', 'seopulse'),
-            ];
-        }
+        $add('meta_description_present', empty($meta_description) ? 'missing' : 'ok');
 
-        // Check: Length
         if ($length > 0) {
-            if ($length < $this->config['desc_min_length']) {
-                $penalty          += 10;
-                $recommendations[] = [
-                    'type'             => 'meta_description',
-                    'priority'         => 'medium',
-                    'message'          => sprintf(
-                        /* translators: %d: current length */
-                        __('Your meta description is %d characters. It should be longer to maximize visibility.', 'seopulse'),
-                        $length,
-                    ),
-                    'action'           => __('Expand your meta description to 140-155 characters', 'seopulse'),
-                    'estimated_impact' => 10,
-                ];
-                $checks[]          = [
-                    'name'    => 'meta_description_length',
-                    'status'  => 'warning',
-                    'message' => sprintf(
-                        /* translators: %d: character count */
-                        __('Meta description too short: %d chars', 'seopulse'),
-                        $length,
-                    ),
-                ];
-            } elseif ($length > $this->config['desc_max_length']) {
-                $penalty          += 15;
-                $issues[]          = [
-                    'type'     => 'meta_description_too_long',
-                    'severity' => 'medium',
-                    'message'  => __('Meta description is too long', 'seopulse'),
-                ];
-                $recommendations[] = [
-                    'type'             => 'meta_description',
-                    'priority'         => 'high',
-                    'message'          => sprintf(
-                        /* translators: %d: current length */
-                        __('Your meta description is %d characters. Google typically shows up to 155-160 characters.', 'seopulse'),
-                        $length,
-                    ),
-                    'action'           => __('Shorten your meta description while keeping the key message and call-to-action', 'seopulse'),
-                    'estimated_impact' => 15,
-                ];
-                $checks[]          = [
-                    'name'    => 'meta_description_length',
-                    'status'  => 'error',
-                    'message' => sprintf(
-                        /* translators: %d: character count */
-                        __('Meta description too long: %d chars', 'seopulse'),
-                        $length,
-                    ),
-                ];
-            } elseif ($length >= $this->config['desc_optimal_min'] && $length <= $this->config['desc_optimal_max']) {
-                $checks[] = [
-                    'name'    => 'meta_description_length',
-                    'status'  => 'success',
-                    'message' => sprintf(
-                        /* translators: %d: character count */
-                        __('Meta description length optimal: %d chars', 'seopulse'),
-                        $length,
-                    ),
-                ];
+            if ($length < $config['desc_min_length']) {
+                $code = 'short';
+            } elseif ($length > $config['desc_max_length']) {
+                $code = 'long';
+            } elseif ($length >= $config['desc_optimal_min'] && $length <= $config['desc_optimal_max']) {
+                $code = 'optimal';
             } else {
-                $checks[] = [
-                    'name'    => 'meta_description_length',
-                    'status'  => 'success',
-                    'message' => sprintf(
-                        /* translators: %d: character count */
-                        __('Meta description length good: %d chars', 'seopulse'),
-                        $length,
-                    ),
-                ];
+                $code = 'good';
+            }
+            $add('meta_description_length', $code, [$length]);
+        }
+
+        if (!empty($keywords)) {
+            if (KeywordScoring::perKeyword()) {
+                $codes = array_map(static fn (bool $f): string => $f ? 'found' : 'missing', $data['keywords_found']);
+                $r     = KeywordScoring::resolve('keyword_in_meta_description', $codes);
+                $add('keyword_in_meta_description', $r['code'], [], ['penalty' => $r['penalty']]);
+            } else {
+                $add('keyword_in_meta_description', $data['has_keyword'] ? 'found' : 'missing');
             }
         }
 
-        // Check: Keyword in description
-        if (!empty($this->focus_keywords)) {
-            if ($data['has_keyword']) {
-                $checks[] = [
-                    'name'    => 'keyword_in_meta_description',
-                    'status'  => 'success',
-                    'message' => __('Focus keyword in meta description', 'seopulse'),
-                ];
-            } else {
-                $penalty          += 8;
-                $recommendations[] = [
-                    'type'             => 'keyword_meta_description',
-                    'priority'         => 'medium',
-                    'message'          => __('Your focus keyword is not in the meta description.', 'seopulse'),
-                    'action'           => __('Include your focus keyword naturally in the meta description', 'seopulse'),
-                    'estimated_impact' => 8,
-                ];
-                $checks[]          = [
-                    'name'    => 'keyword_in_meta_description',
-                    'status'  => 'warning',
-                    'message' => __('Focus keyword not in meta description', 'seopulse'),
-                ];
-            }
-        }
-
-        // Check : Call-to-action
         if ($length > 0 && !$has_cta) {
-            $penalty          += 3;
-            $recommendations[] = [
-                'type'             => 'meta_description_cta',
-                'priority'         => 'low',
-                'message'          => __('Your meta description doesn\'t appear to have a call-to-action.', 'seopulse'),
-                'action'           => __('Add an action phrase like "Learn more", "Read now", "Discover how" to encourage clicks', 'seopulse'),
-                'estimated_impact' => 3,
-            ];
-            $checks[]          = [
-                'name'    => 'meta_description_cta',
-                'status'  => 'warning',
-                'message' => __('No call-to-action detected', 'seopulse'),
-            ];
+            $add('meta_description_cta', 'missing');
         } elseif ($has_cta) {
-            $checks[] = [
-                'name'    => 'meta_description_cta',
-                'status'  => 'success',
-                'message' => __('Call-to-action present', 'seopulse'),
-            ];
+            $add('meta_description_cta', 'ok');
         }
 
-        return [
-            'penalty'         => $penalty,
-            'issues'          => $issues,
-            'recommendations' => $recommendations,
-            'data'            => $data,
-            'checks'          => $checks,
-        ];
+        return self::collect($parts, $data);
     }
 
     /**
@@ -850,7 +652,7 @@ class MetaAnalyzer extends Module
      * @param string $text Text to measure
      * @return int Estimated width in pixels
      */
-    private function estimate_pixel_width(string $text): int
+    public static function estimatePixelWidth(string $text): int
     {
         $width  = 0;
         $length = mb_strlen($text);
@@ -905,9 +707,27 @@ class MetaAnalyzer extends Module
      * @param string $text Text to analyze
      * @return bool
      */
-    private function has_call_to_action(string $text): bool
+    public static function hasCallToAction(string $text): bool
     {
-        $cta_phrases = [
+        $text_lower = mb_strtolower($text);
+
+        foreach (self::ctaPhrases() as $phrase) {
+            if (strpos($text_lower, $phrase) !== false) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Phrases that make a meta description read as a call to action (English and French).
+     *
+     * @return list<string>
+     */
+    public static function ctaPhrases(): array
+    {
+        return [
             // English
             'learn more',
             'read more',
@@ -939,15 +759,6 @@ class MetaAnalyzer extends Module
             'abonnez-vous',
             'rejoignez',
         ];
-
-        $text_lower = mb_strtolower($text);
-
-        foreach ($cta_phrases as $phrase) {
-            if (strpos($text_lower, $phrase) !== false) {
-                return true;
-            }
-        }
-
-        return false;
     }
+
 }

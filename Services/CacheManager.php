@@ -86,7 +86,15 @@ class CacheManager
             return null;
         }
 
-        return $cached['data'] ?? null;
+        // An analysis made with other scoring rules (older plugin version) is not shown again.
+        $data = $cached['data'] ?? null;
+        if (!is_array($data) || ($data['version'] ?? '') !== ScoreCalculator::VERSION) {
+            $this->delete_analysis($post_id);
+
+            return null;
+        }
+
+        return $data;
     }
 
     /**

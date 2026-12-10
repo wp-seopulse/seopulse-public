@@ -15,7 +15,9 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Modules\Content\AnalysisRules;
 use SEOPulse\Modules\Content\CheckResult;
+use SEOPulse\Modules\Content\KeywordScoring;
 
 /**
  * IntroKeywordCheck class
@@ -33,27 +35,12 @@ class IntroKeywordCheck implements ContentCheck
             return CheckResult::pass($this->getName(), '');
         }
 
-        if (AnalysisContext::hasAnyKeywordIn($context->firstParagraphText, $context->focusKeywords)) {
-            return CheckResult::pass(
-                $this->getName(),
-                __('Focus keyword appears in the introduction', 'seopulse'),
-            );
+        if (KeywordScoring::perKeyword()) {
+            return KeywordScoring::presence($context, $this->getName()) ?? CheckResult::pass($this->getName(), '');
         }
 
-        return CheckResult::warning(
-            $this->getName(),
-            __('Focus keyword not in first paragraph', 'seopulse'),
-            5,
-            [],
-            [
-                [
-                    'type'             => 'keyword_intro',
-                    'priority'         => 'low',
-                    'message'          => __('Your focus keyword doesn\'t appear in the first paragraph.', 'seopulse'),
-                    'action'           => __('Add your focus keyword in the introduction for better relevance', 'seopulse'),
-                    'estimated_impact' => 5,
-                ],
-            ],
-        );
+        $found = AnalysisContext::hasAnyKeywordIn($context->firstParagraphText, $context->focusKeywords);
+
+        return AnalysisRules::result($this->getName(), $found ? 'found' : 'missing');
     }
 }

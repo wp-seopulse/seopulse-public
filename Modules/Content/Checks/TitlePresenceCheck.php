@@ -15,6 +15,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Modules\Content\AnalysisRules;
 use SEOPulse\Modules\Content\CheckResult;
 
 /**
@@ -29,30 +30,6 @@ class TitlePresenceCheck implements ContentCheck
 
     public function run(AnalysisContext $context): CheckResult
     {
-        if (empty($context->title)) {
-            return CheckResult::error(
-                $this->getName(),
-                __('Post title is missing', 'seopulse'),
-                30,
-                [
-                    [
-                        'type'     => 'title_missing',
-                        'severity' => 'critical',
-                        'message'  => __('Title is missing', 'seopulse'),
-                    ],
-                ],
-                [
-                    [
-                        'type'             => 'title_missing',
-                        'priority'         => 'critical',
-                        'message'          => __('Your post has no title. This is critical for SEO.', 'seopulse'),
-                        'action'           => __('Add a descriptive, keyword-rich title (50-60 characters)', 'seopulse'),
-                        'estimated_impact' => 30,
-                    ],
-                ],
-            );
-        }
-
-        return CheckResult::pass($this->getName(), __('Post title is present', 'seopulse'));
+        return AnalysisRules::result($this->getName(), empty($context->title) ? 'missing' : 'ok');
     }
 }

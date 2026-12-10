@@ -15,6 +15,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Modules\Content\AnalysisRules;
 use SEOPulse\Modules\Content\CheckResult;
 
 /**
@@ -39,43 +40,10 @@ class KeywordDensitySpamCheck implements ContentCheck
         $totalDensity = 0;
         foreach ($context->focusKeywords as $kw) {
             $normKw        = AnalysisContext::normalizeForMatch(trim($kw));
-            $count         = $normKw !== '' ? mb_substr_count($normContent, $normKw) : 0;
+            $count         = \SEOPulse\Core\Text\KeywordMatcher::countPhrase($normContent, $normKw, true);
             $totalDensity += ($count / $totalWords) * 100;
         }
 
-        if ($totalDensity > 5.0) {
-            return CheckResult::warning(
-                $this->getName(),
-                /* translators: %.2f: total keyword density percentage */
-                sprintf(__('Total keyword density: %.2f%% (spam risk)', 'seopulse'), $totalDensity),
-                8,
-                [
-                    [
-                        'type'     => 'total_keyword_density_spam',
-                        'severity' => 'medium',
-                        'message'  => __('Total keyword density exceeds 5% — spam risk', 'seopulse'),
-                    ],
-                ],
-                [
-                    [
-                        'type'             => 'keyword_density_total',
-                        'priority'         => 'high',
-                        'message'          => sprintf(
-                            /* translators: %.2f: combined keyword density percentage */
-                            __('Combined keyword density is %.2f%%. This may be flagged as keyword stuffing by search engines.', 'seopulse'),
-                            $totalDensity,
-                        ),
-                        'action'           => __('Reduce keyword repetition across all focus keywords', 'seopulse'),
-                        'estimated_impact' => 8,
-                    ],
-                ],
-            );
-        }
-
-        return CheckResult::pass(
-            $this->getName(),
-            /* translators: %.2f: total keyword density percentage */
-            sprintf(__('Total keyword density: %.2f%% (OK)', 'seopulse'), $totalDensity),
-        );
+        return AnalysisRules::result($this->getName(), $totalDensity > 5.0 ? 'spam' : 'ok', [$totalDensity]);
     }
 }

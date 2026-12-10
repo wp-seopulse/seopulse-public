@@ -5,6 +5,7 @@
  *
  * - Data removal on uninstall (opt-in; the SEOPULSE_REMOVE_DATA constant wins).
  * - How SEOPulse behaves when another SEO plugin is active (defer | force).
+ * - The language of the readability tests when no multilingual plugin sets one.
  *
  * Kept apart from the module settings so "Reset all settings" does not change
  * a deliberate choice about uninstall behaviour.
@@ -18,6 +19,7 @@ declare(strict_types=1);
 namespace SEOPulse\Core\Settings;
 
 use SEOPulse\Core\Compat\ConflictGuard;
+use SEOPulse\Modules\Content\ReadabilityLanguage;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -41,7 +43,9 @@ final class Preferences
      *     delete_data_locked: bool,
      *     conflict_mode: string,
      *     conflict_mode_overridden: bool,
-     *     detected_plugins: list<string>
+     *     detected_plugins: list<string>,
+     *     readability_language: string,
+     *     readability_languages: list<array{value: string, label: string}>
      * }
      */
     public static function get(): array
@@ -59,6 +63,13 @@ final class Preferences
             // A filter changed the behaviour the stored value asks for.
             'conflict_mode_overridden' => ConflictGuard::mode() !== $stored,
             'detected_plugins'         => array_values(ConflictGuard::detected()),
+            // '' = automatic: the language Polylang/WPML gives to the content, else the site locale.
+            'readability_language'     => ReadabilityLanguage::manual(),
+            'readability_languages'    => array_map(
+                static fn (string $code, string $label): array => ['value' => $code, 'label' => $label],
+                array_keys(ReadabilityLanguage::choices()),
+                array_values(ReadabilityLanguage::choices()),
+            ),
         ];
     }
 
@@ -103,6 +114,19 @@ final class Preferences
         ) {
             // Autoloaded: read on every front request while another SEO plugin is active.
             update_option(ConflictGuard::MODE_OPTION, $changes['conflict_mode'], true);
+        }
+
+        if (array_key_exists('readability_language', $changes) && is_string($changes['readability_language'])) {
+            $before = ReadabilityLanguage::manual();
+
+            if (ReadabilityLanguage::saveManual($changes['readability_language']) && ReadabilityLanguage::manual() !== $before) {
+                // The analyses already made used the other language: they are made again when a content is next opened.
+                $cache = function_exists('SEOPulse\\seopulse_get_service') ? \SEOPulse\seopulse_get_service('CacheManager') : null;
+
+                if ($cache instanceof \SEOPulse\Services\CacheManager) {
+                    $cache->clear_all();
+                }
+            }
         }
 
         return self::get();

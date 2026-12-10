@@ -15,7 +15,9 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Modules\Content\AnalysisRules;
 use SEOPulse\Modules\Content\CheckResult;
+use SEOPulse\Modules\Content\KeywordScoring;
 
 /**
  * KeywordInContentCheck class
@@ -33,37 +35,12 @@ class KeywordInContentCheck implements ContentCheck
             return CheckResult::pass($this->getName(), '');
         }
 
-        if (AnalysisContext::hasAnyKeywordIn($context->textContent, $context->focusKeywords)) {
-            return CheckResult::pass(
-                $this->getName(),
-                __('Focus keyword found in content', 'seopulse'),
-            );
+        if (KeywordScoring::perKeyword()) {
+            return KeywordScoring::presence($context, $this->getName()) ?? CheckResult::pass($this->getName(), '');
         }
 
-        return CheckResult::error(
-            $this->getName(),
-            __('Focus keyword not found in content', 'seopulse'),
-            15,
-            [
-                [
-                    'type'     => 'keyword_not_in_content',
-                    'severity' => 'high',
-                    'message'  => __('Focus keywords not found in content', 'seopulse'),
-                ],
-            ],
-            [
-                [
-                    'type'             => 'keyword_usage',
-                    'priority'         => 'high',
-                    'message'          => sprintf(
-                        /* translators: %s: focus keyword */
-                        __('Your focus keyword "%s" doesn\'t appear in the content.', 'seopulse'),
-                        $context->primaryKeyword,
-                    ),
-                    'action'           => __('Naturally incorporate your focus keyword throughout the text', 'seopulse'),
-                    'estimated_impact' => 15,
-                ],
-            ],
-        );
+        $found = AnalysisContext::hasAnyKeywordIn($context->textContent, $context->focusKeywords);
+
+        return AnalysisRules::result($this->getName(), $found ? 'found' : 'missing', [$context->primaryKeyword]);
     }
 }

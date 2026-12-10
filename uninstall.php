@@ -124,11 +124,14 @@ $seopulse_options_to_delete = [
     'seopulse_log_settings',
     'seopulse_redirect_debug',
     'seopulse_classmap',
+    'seopulse_kw_index_version',
+    'seopulse_kw_index_cursor',
     'seopulse_url_hash_schema',
     'seopulse_url_hash_backfill',
     'seopulse_score_history',
     'seopulse_redirects_state',
     'seopulse_conflict_mode',
+    'seopulse_readability_manual_language',
     'seopulse_migration_state',
     'seopulse_migration_log',
     'seopulse_migration_lock',
@@ -145,6 +148,7 @@ $seopulse_post_meta_keys = [
     '_seopulse_score',
     '_seopulse_last_analysis',
     '_seopulse_scores',
+    '_seopulse_score_cap',
     '_seopulse_recommendations_count',
     '_seopulse_dismissed_recommendations',
     '_seopulse_meta_seo',
@@ -156,6 +160,8 @@ $seopulse_post_meta_keys = [
     '_seopulse_sitemap_changefreq',
     '_seopulse_news_keywords',
     '_seopulse_stock_tickers',
+    '_seopulse_kw_idx', // Normalised keyword index (language variants: see the pattern below).
+    '_seopulse_kw_main',
 ];
 
 $seopulse_term_meta_keys = [
@@ -175,6 +181,7 @@ $seopulse_cron_hooks = [
     'seopulse_indexing_health_check',
     'seopulse_indexing_process_submission',
     'seopulse_head_warm',
+    'seopulse_kw_index_backfill',
     'seopulse_404_cleanup_cron',
     'seopulse_404_stats_cron',
     'seopulse_404_weekly_report',
@@ -330,15 +337,17 @@ $seopulse_cleanup_site = static function () use (
             $wpdb->delete($wpdb->postmeta, ['meta_key' => $meta_key], ['%s']);
         }
 
-        // Focus keywords can be localized as _seopulse_focus_keywords_{language}.
-        $localized_key_pattern = $wpdb->esc_like('_seopulse_focus_keywords_') . '%';
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-        $wpdb->query(
-            $wpdb->prepare(
-                "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
-                $localized_key_pattern,
-            ),
-        );
+        // Focus keywords can be localized as _seopulse_focus_keywords_{language}; so can their index rows.
+        foreach (['_seopulse_focus_keywords_', '_seopulse_kw_idx_', '_seopulse_kw_main_'] as $seopulse_localized_prefix) {
+            $localized_key_pattern = $wpdb->esc_like($seopulse_localized_prefix) . '%';
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+            $wpdb->query(
+                $wpdb->prepare(
+                    "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
+                    $localized_key_pattern,
+                ),
+            );
+        }
 
         // ADM-01: capabilities granted to roles through the role manager.
         foreach (wp_roles()->role_objects as $seopulse_role) {

@@ -15,10 +15,17 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Core\Text\Readability\Metrics;
+use SEOPulse\Modules\Content\AnalysisRules;
 use SEOPulse\Modules\Content\CheckResult;
+use SEOPulse\Modules\Content\ReadabilityLanguage;
 
 /**
  * ReadabilityCheck class
+ *
+ * The quick readability test of the content analysis: the formula and the syllable rules of the language of the
+ * content (the same engine as the readability module). A language without a profile gets no test here: the check is
+ * silent, and the readability module says that readability is not available.
  */
 class ReadabilityCheck implements ContentCheck
 {
@@ -29,101 +36,31 @@ class ReadabilityCheck implements ContentCheck
 
     public function run(AnalysisContext $context): CheckResult
     {
-        $text = $context->textContent;
         if ($context->wordCount < 50) {
             return CheckResult::pass($this->getName(), '');
         }
 
-        $sentences     = preg_split('/[.!?]+/', $text, -1, PREG_SPLIT_NO_EMPTY);
-        $sentences     = array_filter($sentences, fn ($s) => \SEOPulse\Core\Text\Words::count(trim($s)) > 0);
-        $sentenceCount = count($sentences);
+        $profile = ReadabilityLanguage::profileFor($context->post);
 
-        if ($sentenceCount === 0) {
+        // No rules for this language: no score, and nothing to say here (see ReadabilityAnalyzer).
+        if (null === $profile) {
             return CheckResult::pass($this->getName(), '');
         }
 
-        $wordCount     = $context->wordCount;
-        $syllableCount = self::countSyllables($text);
+        $score = Metrics::score(Metrics::stats($context->textContent, $profile), $profile);
 
-        // Flesch Reading Ease
-        $score = 206.835 - (1.015 * ($wordCount / $sentenceCount)) - (84.6 * ($syllableCount / $wordCount));
-        $score = max(0, min(100, $score));
-
-        if ($score < 30) {
-            return CheckResult::warning(
-                $this->getName(),
-                /* translators: %.0f: Flesch readability score */
-                sprintf(__('Readability score: %.0f (very difficult)', 'seopulse'), $score),
-                5,
-                [],
-                [
-                    [
-                        'type'             => 'readability',
-                        'priority'         => 'medium',
-                        'message'          => sprintf(
-                            /* translators: %.0f: Flesch readability score */
-                            __('Your content has a Flesch readability score of %.0f (very difficult to read). Aim for 60+ for general audiences.', 'seopulse'),
-                            $score,
-                        ),
-                        'action'           => __('Use shorter sentences and simpler words to improve readability', 'seopulse'),
-                        'estimated_impact' => 5,
-                    ],
-                ],
-            );
+        if (null === $score) {
+            return CheckResult::pass($this->getName(), '');
         }
 
-        if ($score < 50) {
-            return CheckResult::warning(
-                $this->getName(),
-                /* translators: %.0f: Flesch readability score */
-                sprintf(__('Readability score: %.0f (difficult)', 'seopulse'), $score),
-                3,
-                [],
-                [
-                    [
-                        'type'             => 'readability',
-                        'priority'         => 'low',
-                        'message'          => sprintf(
-                            /* translators: %.0f: Flesch readability score */
-                            __('Your content has a Flesch readability score of %.0f (difficult). Consider simplifying for a wider audience.', 'seopulse'),
-                            $score,
-                        ),
-                        'action'           => __('Break up complex sentences and use more common vocabulary', 'seopulse'),
-                        'estimated_impact' => 3,
-                    ],
-                ],
-            );
+        if ($score < $profile->bands['error']) {
+            $code = 'very_difficult';
+        } elseif ($score < $profile->bands['warning']) {
+            $code = 'difficult';
+        } else {
+            $code = 'good';
         }
 
-        return CheckResult::pass(
-            $this->getName(),
-            /* translators: %.0f: Flesch readability score */
-            sprintf(__('Readability score: %.0f (good)', 'seopulse'), $score),
-        );
-    }
-
-    /**
-     * Approximate English syllable count
-     */
-    private static function countSyllables(string $text): int
-    {
-        $words = \SEOPulse\Core\Text\Words::list(mb_strtolower($text));
-        $total = 0;
-
-        foreach ($words as $word) {
-            $word = preg_replace('/[^a-z]/', '', $word);
-            if (mb_strlen($word) <= 3) {
-                $total += 1;
-                continue;
-            }
-            // Remove trailing silent e
-            $word = preg_replace('/e$/', '', $word);
-            // Count vowel groups
-            preg_match_all('/[aeiouy]+/', $word, $m);
-            $count  = count($m[0]);
-            $total += max(1, $count);
-        }
-
-        return $total;
+        return AnalysisRules::result($this->getName(), $code, [$profile->formulaName(), $score, $profile->target()]);
     }
 }

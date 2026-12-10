@@ -15,6 +15,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Modules\Content\AnalysisRules;
 use SEOPulse\Modules\Content\CheckResult;
 
 /**
@@ -45,32 +46,8 @@ class ParagraphLengthCheck implements ContentCheck
             }
         }
 
-        if ($longParagraphs > 0) {
-            return CheckResult::warning(
-                $this->getName(),
-                /* translators: %d: number of long paragraphs */
-                sprintf(__('%d paragraph(s) are too long', 'seopulse'), $longParagraphs),
-                3,
-                [],
-                [
-                    [
-                        'type'             => 'paragraph_length',
-                        'priority'         => 'low',
-                        'message'          => sprintf(
-                            /* translators: %d: number of paragraphs exceeding the word limit */
-                            __('%d paragraph(s) exceed 150 words. Shorter paragraphs improve readability.', 'seopulse'),
-                            $longParagraphs,
-                        ),
-                        'action'           => __('Break long paragraphs into shorter ones', 'seopulse'),
-                        'estimated_impact' => 3,
-                    ],
-                ],
-            );
-        }
-
-        return CheckResult::pass(
-            $this->getName(),
-            __('All paragraphs have a reasonable length', 'seopulse'),
-        );
+        return $longParagraphs > 0
+            ? AnalysisRules::result($this->getName(), 'long', [$longParagraphs])
+            : AnalysisRules::result($this->getName(), 'ok');
     }
 }

@@ -16,6 +16,7 @@ if (!defined('ABSPATH')) {
 }
 
 use SEOPulse\Core\Contracts\ExecuteHooksAdmin;
+use SEOPulse\Modules\Content\ScoreCap;
 
 /**
  * MetaBox class
@@ -148,6 +149,13 @@ class MetaBoxAnalysis implements ExecuteHooksAdmin
         $scores     = get_post_meta($post_id, '_seopulse_scores', true);
         $recs_count = (int) get_post_meta($post_id, '_seopulse_recommendations_count', true);
 
+        // The score may be held under "excellent": say why, as the full analysis does in its summary.
+        $cap     = ScoreCap::stored($post_id);
+        $summary = __('Analysis data partially available. Run a new analysis for full details.', 'seopulse');
+        if ($cap !== null) {
+            $summary = ScoreCap::explanation($cap) . ' ' . $summary;
+        }
+
         return [
             'total_score'     => (int) $score,
             'level'           => MetaBoxHelper::get_score_level((int) $score),
@@ -165,7 +173,8 @@ class MetaBoxAnalysis implements ExecuteHooksAdmin
                 'top'        => [],
                 'total'      => $recs_count,
             ],
-            'summary'         => __('Analysis data partially available. Run a new analysis for full details.', 'seopulse'),
+            'summary'         => $summary,
+            'score_cap'       => $cap,
         ];
     }
 

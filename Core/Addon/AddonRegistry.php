@@ -8,7 +8,7 @@
  *
  *     $register = static function (\SEOPulse\Core\Addon\AddonRegistry $registry): void {
  *         $registry->register(
- *             new \SEOPulse\Core\Addon\AddonDescriptor('my-addon', 'My add-on', '1.0.0', contract: 1, minCore: '1.10.0'),
+ *             new \SEOPulse\Core\Addon\AddonDescriptor('my-addon', 'My add-on', '1.0.0', contract: 1, minCore: '1.9.5'),
  *             static function (\SEOPulse\Core\Addon\AddonApi $api): void { ... },
  *         );
  *     };
@@ -23,7 +23,7 @@
  * failing halfway.
  *
  * @package SEOPulse
- * @since   1.10.0
+ * @since   1.9.5
  */
 
 declare(strict_types=1);
@@ -66,8 +66,8 @@ final class AddonRegistry
     /**
      * Registers an add-on and boots it.
      *
-     * @param AddonDescriptor         $descriptor Identity and requirements.
-     * @param callable(AddonApi):void $boot       Called once, with the add-on's own API, when it is accepted.
+     * @param AddonDescriptor $descriptor Identity and requirements.
+     * @param callable(AddonApi):void $boot Called once, with the add-on's own API, when it is accepted.
      * @return bool True when the add-on was accepted and booted.
      */
     public function register(AddonDescriptor $descriptor, callable $boot): bool
@@ -95,7 +95,7 @@ final class AddonRegistry
         /**
          * Fires once an add-on has been accepted and booted.
          *
-         * @since 1.10.0
+         * @since 1.9.5
          * @param AddonDescriptor $descriptor The add-on.
          */
         do_action('seopulse_addon_registered', $descriptor);
@@ -160,9 +160,9 @@ final class AddonRegistry
         /**
          * Fires when an add-on is refused.
          *
-         * @since 1.10.0
+         * @since 1.9.5
          * @param AddonDescriptor $descriptor The add-on.
-         * @param string          $reason     Why it was refused.
+         * @param string $reason Why it was refused.
          */
         do_action('seopulse_addon_rejected', $d, $reason);
 

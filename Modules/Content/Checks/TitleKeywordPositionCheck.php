@@ -17,7 +17,9 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Modules\Content\AnalysisRules;
 use SEOPulse\Modules\Content\CheckResult;
+use SEOPulse\Modules\Content\KeywordScoring;
 
 /**
  * TitleKeywordPositionCheck class
@@ -35,28 +37,18 @@ class TitleKeywordPositionCheck implements ContentCheck
             return CheckResult::pass($this->getName(), '');
         }
 
+        if (KeywordScoring::perKeyword()) {
+            return KeywordScoring::presence($context, $this->getName()) ?? CheckResult::pass($this->getName(), '');
+        }
+
         if (!AnalysisContext::hasAnyKeywordIn($context->title, $context->focusKeywords)) {
-            // No keyword in title — position check is moot
-            return CheckResult::warning(
-                $this->getName(),
-                __('Cannot check keyword position — keyword not in title', 'seopulse'),
-            );
+            return AnalysisRules::result($this->getName(), 'not_in_title');
         }
 
         $normTitle = AnalysisContext::normalizeForMatch($context->title);
         $normKw    = AnalysisContext::normalizeForMatch(trim($context->primaryKeyword));
-        $pos       = $normKw !== '' ? mb_strpos($normTitle, $normKw) : false;
+        $pos       = \SEOPulse\Core\Text\KeywordMatcher::positionOf($normTitle, $normKw, true);
 
-        if ($pos !== false && $pos < 10) {
-            return CheckResult::pass(
-                $this->getName(),
-                __('Focus keyword is at the beginning of the title (optimal)', 'seopulse'),
-            );
-        }
-
-        return CheckResult::warning(
-            $this->getName(),
-            __('Focus keyword is not at the beginning of the title', 'seopulse'),
-        );
+        return AnalysisRules::result($this->getName(), $pos >= 0 && $pos < 10 ? 'start' : 'later');
     }
 }

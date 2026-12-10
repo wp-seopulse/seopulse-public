@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace SEOPulse\Modules\Content\Checks;
 
+use SEOPulse\Core\Text\KeywordMatcher;
 use SEOPulse\Modules\PageBuilders\BuilderDetector;
 
 if (!defined('ABSPATH')) {
@@ -119,7 +120,8 @@ final class AnalysisContext
 
         if (!isset(self::$contentCache[ $cacheKey ])) {
             $content     = self::resolveContent($post);
-            $textContent = wp_strip_all_tags($content);
+            // Shortcodes left in the rendered content (builder or plugin no longer active) are markup, not words.
+            $textContent = wp_strip_all_tags(self::stripResidualShortcodes($content));
 
             // Featured image
             $hasFeatured = has_post_thumbnail($post->ID);
@@ -146,9 +148,7 @@ final class AnalysisContext
             }
 
             // Normalized text
-            $norm = mb_strtolower($textContent);
-            $norm = preg_replace('/[^\p{L}\p{N}\s]/u', ' ', $norm);
-            $norm = preg_replace('/\s+/', ' ', $norm);
+            $norm = KeywordMatcher::normalize($textContent);
 
             self::$contentCache[ $cacheKey ] = [
                 'content'               => $content,
@@ -185,6 +185,15 @@ final class AnalysisContext
         $setReadonly('normalizedTextContent', $cached['normalizedTextContent']);
 
         return $ctx;
+    }
+
+    /**
+     * Removes shortcode tags that were not rendered ("[et_pb_section fb_built=\"1\"]", "[/vc_row]").
+     * A tag must start with a letter or underscore, so "[1]" or "[...]" stay.
+     */
+    public static function stripResidualShortcodes(string $content): string
+    {
+        return (string) preg_replace('/\[\/?[a-z_][\w-]*(?:\s[^\]]*)?\]/i', ' ', $content);
     }
 
     /**
@@ -412,11 +421,7 @@ final class AnalysisContext
      */
     public static function normalizeForMatch(string $str): string
     {
-        $str = mb_strtolower($str);
-        $str = preg_replace('/[^\p{L}\p{N}\s]/u', ' ', $str);
-        $str = preg_replace('/\s+/', ' ', $str);
-
-        return trim($str);
+        return KeywordMatcher::normalize($str);
     }
 
     /**
@@ -427,12 +432,33 @@ final class AnalysisContext
         $normText = self::normalizeForMatch($text);
 
         foreach ($keywords as $keyword) {
-            $kwList = array_filter(array_map('trim', explode(',', $keyword)), fn ($k) => $k !== '');
-            foreach ($kwList as $kw) {
-                $normKw = self::normalizeForMatch($kw);
-                if ($normKw !== '' && mb_strpos($normText, $normKw) !== false) {
-                    return true;
-                }
+            if (self::hasKeywordInNormalized($normText, (string) $keyword)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether one focus keyword entry is found in a text. An entry may list variants separated by
+     * commas ("vélo cargo, transport familial"): it is found when any of them is.
+     */
+    public static function hasKeywordIn(string $text, string $keyword): bool
+    {
+        return self::hasKeywordInNormalized(self::normalizeForMatch($text), $keyword);
+    }
+
+    /**
+     * Same as hasKeywordIn() for a text that is already normalised.
+     */
+    public static function hasKeywordInNormalized(string $normText, string $keyword): bool
+    {
+        $kwList = array_filter(array_map('trim', explode(',', $keyword)), fn ($k) => $k !== '');
+        foreach ($kwList as $kw) {
+            $normKw = self::normalizeForMatch($kw);
+            if ($normKw !== '' && KeywordMatcher::containsPhrase($normText, $normKw, true)) {
+                return true;
             }
         }
 

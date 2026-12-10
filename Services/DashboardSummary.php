@@ -24,6 +24,7 @@ if (!defined('ABSPATH')) {
 
 use SEOPulse\Core\Cache\ObjectCache;
 use SEOPulse\Core\Constants\Options;
+use SEOPulse\Core\Constants\PostMeta;
 use SEOPulse\Core\Kernel;
 use SEOPulse\Core\Module\ModuleManager;
 use SEOPulse\Modules\MetaSeo\Archives\ArchiveSettingsManager;
@@ -346,6 +347,18 @@ final class DashboardSummary
             ),
         );
 
+        // Analyzed posts whose score is held under "excellent" (no focus keyword, or too little text).
+        $score_capped = (int) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT COUNT(DISTINCT p.ID)
+                 FROM {$wpdb->posts} p
+                 INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = %s
+                 WHERE p.post_status = 'publish'
+                 AND p.post_type IN ('post', 'page')",
+                PostMeta::SCORE_CAP,
+            ),
+        );
+
         return [
             'analyzed_count'         => $analyzed_count,
             'avg_score'              => $avg_score,
@@ -353,6 +366,7 @@ final class DashboardSummary
             'missing_meta'           => $missing_meta,
             'missing_featured_image' => $missing_featured_image,
             'missing_alt'            => $missing_alt,
+            'score_capped'           => $score_capped,
         ];
     }
 
@@ -652,6 +666,31 @@ final class DashboardSummary
             ];
         }
 
+        if (($content_stats['score_capped'] ?? 0) > 0) {
+            $wins[] = [
+                'key'              => 'score_capped',
+                'type'             => 'content',
+                'label'            => sprintf(
+                    /* translators: %d: number of posts whose score is limited */
+                    _n(
+                        'Give %d post what its score needs to go further',
+                        'Give %d posts what their scores need to go further',
+                        $content_stats['score_capped'],
+                        'seopulse',
+                    ),
+                    $content_stats['score_capped'],
+                ),
+                'description'      => __('Their score stays below "excellent" until they have a focus keyword and enough text. Open a post to see why.', 'seopulse'),
+                'action_url'       => admin_url('edit.php'),
+                'priority'         => 'medium',
+                'category'         => RecommendationPrioritizer::CATEGORY_IMPROVEMENT,
+                'estimated_impact' => 8,
+                'difficulty'       => 'easy',
+                'icon'             => 'chart-line',
+                'pro_only'         => false,
+            ];
+        }
+
         if ($content_stats['analyzed_count'] === 0) {
             $wins[] = [
                 'key'              => 'first_analysis',
@@ -755,7 +794,7 @@ final class DashboardSummary
          * "dashicons-" prefix, pro_only). When an add-on adds entries the list is ordered by
          * priority (core entries keep their relative order) and capped at 10.
          *
-         * @since 1.10.0
+         * @since 1.9.5
          * @param array<int, array<string, mixed>> $wins Quick wins (at most 5 core entries).
          */
         $filtered = apply_filters('seopulse_dashboard_quick_wins', $wins);

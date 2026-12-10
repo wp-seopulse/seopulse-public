@@ -17,7 +17,7 @@
  * `manage_options` users can open: these capabilities never let someone grant themselves more.
  *
  * @package SEOPulse
- * @since   1.10.0
+ * @since   1.9.5
  */
 
 declare(strict_types=1);
@@ -67,7 +67,7 @@ final class Capabilities
      * Whoever can manage the site's options holds every SEOPulse capability.
      *
      * @param array<string,bool> $allcaps Capabilities of the user.
-     * @param array<int,string>  $caps    Capabilities being checked.
+     * @param array<int,string> $caps Capabilities being checked.
      * @return array<string,bool>
      */
     public static function grantToAdministrators(array $allcaps, array $caps): array

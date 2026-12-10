@@ -74,20 +74,9 @@ final class LanguageDetector
     public static function locale(?int $post_id = null): string
     {
         if ($post_id !== null) {
-            // Polylang locale
-            if (function_exists('pll_get_post_language')) {
-                $locale = pll_get_post_language($post_id, 'locale');
-                if (is_string($locale) && $locale !== '') {
-                    return str_replace('-', '_', $locale);
-                }
-            }
-
-            // WPML locale
-            if (function_exists('wpml_get_language_information')) {
-                $info = wpml_get_language_information(null, $post_id);
-                if (is_array($info) && !empty($info['locale'])) {
-                    return str_replace('-', '_', (string) $info['locale']);
-                }
+            $plugin_locale = self::plugin_locale($post_id);
+            if ($plugin_locale !== '') {
+                return $plugin_locale;
             }
         }
 
@@ -111,6 +100,36 @@ final class LanguageDetector
         $lang = get_bloginfo('language');
 
         return !empty($lang) ? str_replace('-', '_', $lang) : 'en';
+    }
+
+    /**
+     * Locale of a post as set by Polylang or WPML ("fr_FR"), or '' when none of them gives one.
+     *
+     * Unlike locale(), it never falls back to the site locale: the caller can tell a language that was
+     * chosen for the content from the default one.
+     *
+     * @param int $post_id Post ID
+     * @return string Locale string, or ''
+     */
+    public static function plugin_locale(int $post_id): string
+    {
+        // Polylang locale
+        if (function_exists('pll_get_post_language')) {
+            $locale = pll_get_post_language($post_id, 'locale');
+            if (is_string($locale) && $locale !== '') {
+                return str_replace('-', '_', $locale);
+            }
+        }
+
+        // WPML locale
+        if (function_exists('wpml_get_language_information')) {
+            $info = wpml_get_language_information(null, $post_id);
+            if (is_array($info) && !empty($info['locale'])) {
+                return str_replace('-', '_', (string) $info['locale']);
+            }
+        }
+
+        return '';
     }
 
     /**

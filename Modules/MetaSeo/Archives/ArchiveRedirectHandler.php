@@ -165,8 +165,8 @@ final class ArchiveRedirectHandler implements ExecuteHooks
         /**
          * Filters where an attachment page redirects. Return '' to leave the page alone.
          *
-         * @since 1.10.0
-         * @param string   $target     Parent permalink, or file URL.
+         * @since 1.9.5
+         * @param string $target Parent permalink, or file URL.
          * @param \WP_Post $attachment The attachment.
          */
         return (string) apply_filters('seopulse_attachment_redirect_url', $target, $attachment);

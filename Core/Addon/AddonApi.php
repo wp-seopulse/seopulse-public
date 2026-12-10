@@ -14,7 +14,7 @@
  * docs/EXTENSION-POINTS.md and the REST namespace seopulse/v1.
  *
  * @package SEOPulse
- * @since   1.10.0
+ * @since   1.9.5
  */
 
 declare(strict_types=1);
@@ -61,7 +61,7 @@ final class AddonApi
     {
         $rows = [];
 
-        foreach ((new ModuleDiscovery())->discover([ $directory => $namespace ]) as $definition) {
+        foreach ((new ModuleDiscovery())->discover([$directory => $namespace]) as $definition) {
             $rows[] = self::toRow($definition);
         }
 
@@ -140,7 +140,7 @@ final class AddonApi
      * Add-ons must use this, not the "seopulse_modules_enabled" option: writing the option directly
      * skips the licence and dependency checks and the action.
      *
-     * @since 1.10.0 Added to contract v1: an add-on that calls it declares minCore 1.10.0 or later.
+     * @since 1.9.5 Added to contract v1: an add-on that calls it declares minCore 1.9.5 or later.
      */
     public function enableModule(string $key): bool
     {
@@ -153,7 +153,7 @@ final class AddonApi
      * An add-on listens to that action to unschedule the events of its modules (nothing else
      * does). False when the module is unknown.
      *
-     * @since 1.10.0 Added to contract v1: an add-on that calls it declares minCore 1.10.0 or later.
+     * @since 1.9.5 Added to contract v1: an add-on that calls it declares minCore 1.9.5 or later.
      */
     public function disableModule(string $key): bool
     {
@@ -164,7 +164,7 @@ final class AddonApi
      * Counters of the 404 monitor (total, active, ... as the monitor reports them).
      *
      * @return array<string, mixed> Empty when the monitor is not available.
-     * @since 1.10.0 Added to contract v1: an add-on that calls it declares minCore 1.10.0 or later.
+     * @since 1.9.5 Added to contract v1: an add-on that calls it declares minCore 1.9.5 or later.
      */
     public function monitor404Summary(): array
     {
@@ -179,7 +179,7 @@ final class AddonApi
      * Redirect counters: total, active, disabled, scheduled, total_hits.
      *
      * @return array<string, int> Empty when the redirect manager is not available.
-     * @since 1.10.0 Added to contract v1: an add-on that calls it declares minCore 1.10.0 or later.
+     * @since 1.9.5 Added to contract v1: an add-on that calls it declares minCore 1.9.5 or later.
      */
     public function redirectStats(): array
     {
@@ -194,7 +194,7 @@ final class AddonApi
      * Redirect chains and loops currently stored.
      *
      * @return array{chains: array[], loops: array[]}
-     * @since 1.10.0 Added to contract v1: an add-on that calls it declares minCore 1.10.0 or later.
+     * @since 1.9.5 Added to contract v1: an add-on that calls it declares minCore 1.9.5 or later.
      */
     public function redirectProblems(): array
     {
@@ -210,7 +210,7 @@ final class AddonApi
      *
      * @param string $description Free text kept with the redirect (e.g. the add-on feature).
      * @return bool True when a redirect was created, false when it already existed or could not be created.
-     * @since 1.10.0 Added to contract v1: an add-on that calls it declares minCore 1.10.0 or later.
+     * @since 1.9.5 Added to contract v1: an add-on that calls it declares minCore 1.9.5 or later.
      */
     public function createRedirectIfMissing(string $source, string $target, int $type = 301, string $description = ''): bool
     {
@@ -240,8 +240,8 @@ final class AddonApi
      *
      * @param array{since?: string, until?: string, status?: string, limit?: int} $filters
      * @return array{hits: int, unique_urls: int, fixed: int, top: array<int, array{url: string, hits: int, referrer: string, last_hit: string}>}
-     *         Zeroes and an empty list when the 404 monitor is not available.
-     * @since 1.10.0 Added to contract v1: an add-on that calls it declares minCore 1.10.0 or later.
+     *                                                                                                                                            Zeroes and an empty list when the 404 monitor is not available.
+     * @since 1.9.5 Added to contract v1: an add-on that calls it declares minCore 1.9.5 or later.
      */
     public function monitor404Report(array $filters = []): array
     {
@@ -303,8 +303,8 @@ final class AddonApi
      *
      * @param int $limit Rows of `top` (0 to 50, default 10).
      * @return array{active: int, hits: int, top: array<int, array{source_url: string, target_url: string, redirect_type: int, hits: int}>}
-     *         Zeroes and an empty list when the redirect manager is not available.
-     * @since 1.10.0 Added to contract v1: an add-on that calls it declares minCore 1.10.0 or later.
+     *                                                                                                                                      Zeroes and an empty list when the redirect manager is not available.
+     * @since 1.9.5 Added to contract v1: an add-on that calls it declares minCore 1.9.5 or later.
      */
     public function redirectReport(int $limit = 10): array
     {
@@ -350,7 +350,7 @@ final class AddonApi
      * SEO analysis of a post by the Core analyzers (score, checks, recommendations).
      *
      * @return array<string, mixed> Empty when the analyzers are not available.
-     * @since 1.10.0 Added to contract v1: an add-on that calls it declares minCore 1.10.0 or later.
+     * @since 1.9.5 Added to contract v1: an add-on that calls it declares minCore 1.9.5 or later.
      */
     public function analyzePost(\WP_Post $post): array
     {
@@ -366,7 +366,7 @@ final class AddonApi
      * and overlay are handled by the Core, the add-on only prints its content.
      *
      * @param callable():void $content Prints the page body.
-     * @since 1.10.0 Added to contract v1: an add-on that calls it declares minCore 1.10.0 or later.
+     * @since 1.9.5 Added to contract v1: an add-on that calls it declares minCore 1.9.5 or later.
      */
     public function renderModulePage(string $moduleKey, string $pageTitle, callable $content): void
     {
@@ -378,7 +378,7 @@ final class AddonApi
     /**
      * Prints the Core admin header (breadcrumb bar) for a page that does not use renderModulePage().
      *
-     * @since 1.10.0 Added to contract v1: an add-on that calls it declares minCore 1.10.0 or later.
+     * @since 1.9.5 Added to contract v1: an add-on that calls it declares minCore 1.9.5 or later.
      */
     public function renderAdminHeader(string $pageTitle): void
     {

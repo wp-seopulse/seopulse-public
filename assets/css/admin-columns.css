@@ -63,6 +63,14 @@
 	opacity: 0.85;
 }
 
+/* Score held under "excellent": written out next to the badge, the tooltip gives the reasons. */
+.seopulse-col-score__cap {
+	display: block;
+	margin-top: 2px;
+	font-size: var(--sp-text-xs, 11px);
+	color: var(--sp-text-secondary, #50575e);
+}
+
 .seopulse-col-score--green {
 	background: var(--sp-success-subtle);
 	color: var(--sp-success-text);

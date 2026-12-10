@@ -9,7 +9,7 @@
  * and a choice that is no longer one of the post's categories is ignored.
  *
  * @package SEOPulse
- * @since   1.10.0
+ * @since   1.9.5
  */
 
 declare(strict_types=1);
@@ -68,9 +68,9 @@ final class PrimaryCategory
     /**
      * Filter for `post_link_category`: the %category% of the permalink follows the primary category.
      *
-     * @param \WP_Term       $category   Category WordPress picked.
+     * @param \WP_Term $category Category WordPress picked.
      * @param list<\WP_Term> $categories Categories of the post.
-     * @param \WP_Post       $post       The post.
+     * @param \WP_Post $post The post.
      */
     public static function filterPermalinkCategory($category, $categories, $post)
     {

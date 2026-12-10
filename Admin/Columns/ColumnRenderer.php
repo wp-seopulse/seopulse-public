@@ -18,6 +18,8 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Modules\Content\ScoreCap;
+
 /**
  * ColumnRenderer — HTML output for each custom column.
  */
@@ -53,13 +55,24 @@ final class ColumnRenderer
 
         $edit_url = get_edit_post_link($post_id, 'raw');
 
+        /* translators: %d: SEO score percentage */
+        $title = sprintf(__('SEO Score: %d%%', 'seopulse'), $score);
+
+        // A score held under "excellent" says so, in words and in the tooltip, not by colour alone.
+        $cap = ScoreCap::stored($post_id);
+        if ($cap !== null && $score <= $cap['max_score']) {
+            $title .= ' — ' . ScoreCap::explanation($cap);
+        } else {
+            $cap = null;
+        }
+
         printf(
-            '<a href="%s" class="seopulse-col-score seopulse-col-score--%s" title="%s">%d%%</a>',
+            '<a href="%s" class="seopulse-col-score seopulse-col-score--%s" title="%s">%d%%</a>%s',
             esc_url((string) $edit_url),
             esc_attr($color_class),
-            /* translators: %d: SEO score percentage */
-            esc_attr(sprintf(__('SEO Score: %d%%', 'seopulse'), $score)),
+            esc_attr($title),
             (int) $score,
+            $cap === null ? '' : wp_kses('<span class="seopulse-col-score__cap">' . esc_html__('Limited', 'seopulse') . '</span>', ['span' => ['class' => []]]),
         );
     }
 

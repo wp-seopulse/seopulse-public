@@ -57,6 +57,10 @@ class Assets implements ExecuteHooks
      */
     public function enqueue_schema_editor_assets(): void
     {
+        if ($this->is_block_editor_without_post()) {
+            return;
+        }
+
         $asset_path = SEOPULSE_PLUGIN_DIR . 'assets/build/schema-editor.asset.php';
 
         if (!file_exists($asset_path) || !Module\ModuleManager::instance()->isModuleEnabled('meta_seo')) {
@@ -307,9 +311,26 @@ class Assets implements ExecuteHooks
     }
 
     /**
+     * Whether the current block editor screen edits no post.
+     *
+     * Templates in the Site Editor, widgets and the Customizer use the block editor
+     * but have no post to analyse, and their IDs are not post IDs (a template ID looks
+     * like "theme//home"). The post-based scripts are not loaded there.
+     *
+     * @return bool
+     */
+    private function is_block_editor_without_post(): bool
+    {
+        $screen = get_current_screen();
+
+        return $screen && in_array($screen->base, ['site-editor', 'widgets', 'customize'], true);
+    }
+
+    /**
      * Enqueues the Gutenberg editor sidebar script.
      *
-     * Fires on `enqueue_block_editor_assets` — only in the block editor.
+     * Fires on `enqueue_block_editor_assets` — only in the block editor, and not in
+     * the Site Editor, widgets or Customizer screens (no post to analyse there).
      * Loads the separate editor-sidebar webpack entry that registers a
      * PluginSidebar with score, category breakdown and recommendations.
      *
@@ -317,6 +338,10 @@ class Assets implements ExecuteHooks
      */
     public function enqueue_sidebar_assets(): void
     {
+        if ($this->is_block_editor_without_post()) {
+            return;
+        }
+
         $asset_path = SEOPULSE_PLUGIN_DIR . 'assets/build/editor-sidebar.asset.php';
 
         if (!file_exists($asset_path)) {
@@ -355,6 +380,7 @@ class Assets implements ExecuteHooks
                 'nonce'    => wp_create_nonce('wp_rest'),
                 'postId'   => $current_post_id,
                 'language' => \SEOPulse\Services\GoogleSuggestClient::detectLanguage(),
+                'softKeywordMatch' => \SEOPulse\Core\Text\KeywordMatcher::isSoft(),
                 'i18n'     => [
                     'analyzeButton'        => __('Analyze SEO', 'seopulse'),
                     'analysisFailed'       => __('Analysis failed. Please try again.', 'seopulse'),
@@ -364,6 +390,19 @@ class Assets implements ExecuteHooks
                 'settings' => $this->get_plugin_settings(),
             ],
         );
+
+        // Rules of the instant text analysis (same table as the PHP checks). Absent when the analysis module is off.
+        $analyzer = \SEOPulse\seopulse()->get_module('content_analyzer');
+        if ($analyzer instanceof \SEOPulse\Modules\Content\ContentAnalyzer) {
+            wp_localize_script(
+                'seopulse-editor-sidebar',
+                'seopulseAnalysisRules',
+                \SEOPulse\Modules\Content\AnalysisRules::export(
+                    $analyzer->getConfig(),
+                    $post instanceof \WP_Post ? $post : ($current_post_id > 0 ? get_post($current_post_id) : null),
+                ),
+            );
+        }
 
         // Sidebar CSS
         $css_path = SEOPULSE_PLUGIN_DIR . 'assets/build/editor-sidebar.css';

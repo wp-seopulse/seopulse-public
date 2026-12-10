@@ -174,11 +174,18 @@ class RecommendationPrioritizer {
 			'sentence_length'     => 8,
 			'word_complexity'     => 5,
 			'paragraph_length'    => 5,
+			// Title tests: click-through habits, not ranking factors (1 point each at most)
+			'title_number'        => 2,
+			'title_power_words'   => 2,
+			'title_sentiment'     => 2,
 			// Image SEO
 			'image_alt'           => 8,
 			'featured_image'      => 10,
 			'featured_image_size' => 4,
 			'image_filenames'     => 3,
+			'content_media'       => 8,
+			'table_of_contents'   => 2,
+			'keyword_unique'      => 5,
 		);
 
 		$base_impact = $base_impacts[ $type ] ?? 10;
@@ -252,6 +259,7 @@ class RecommendationPrioritizer {
 			'image_alt',
 			'featured_image',
 			'image_filenames',
+			'content_media',
 		);
 
 		$medium_types = array(

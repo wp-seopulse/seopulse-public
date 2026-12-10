@@ -32,6 +32,9 @@ final class PostMeta
     /** @var string Global SEO score (0-100) */
     public const SCORE = '_seopulse_score';
 
+    /** @var string Why the global score is held under "excellent" (reasons, limit, uncapped score), absent when it is not */
+    public const SCORE_CAP = '_seopulse_score_cap';
+
     /** @var string Last analysis timestamp */
     public const LAST_ANALYSIS = '_seopulse_last_analysis';
 

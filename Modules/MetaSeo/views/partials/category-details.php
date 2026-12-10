@@ -30,18 +30,16 @@ if (isset($analysis['detailed_checks'][ $seopulse_category ])) {
     }
 
 // Then display data according to the category type
+// Content and readability: the checks list above already shows these figures.
 switch ($seopulse_category) {
     case 'content':
     case 'content_analyzer':
-        include SEOPULSE_PLUGIN_DIR . 'Modules/MetaSeo/views/partials/content-details.php';
+    case 'readability':
+    case 'readability_analyzer':
         break;
     case 'meta':
     case 'meta_analyzer':
         include SEOPULSE_PLUGIN_DIR . 'Modules/MetaSeo/views/partials/meta-details.php';
-        break;
-    case 'readability':
-    case 'readability_analyzer':
-        include SEOPULSE_PLUGIN_DIR . 'Modules/MetaSeo/views/partials/readability-details.php';
         break;
     default:
         include SEOPULSE_PLUGIN_DIR . 'Modules/MetaSeo/views/partials/generic-details.php';

@@ -15,7 +15,9 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Modules\Content\AnalysisRules;
 use SEOPulse\Modules\Content\CheckResult;
+use SEOPulse\Modules\Content\KeywordScoring;
 
 /**
  * TitleKeywordCheck class
@@ -33,41 +35,12 @@ class TitleKeywordCheck implements ContentCheck
             return CheckResult::pass($this->getName(), '');
         }
 
-        if (AnalysisContext::hasAnyKeywordIn($context->title, $context->focusKeywords)) {
-            return CheckResult::pass(
-                $this->getName(),
-                sprintf(
-                    /* translators: %s: focus keyword */
-                    __('Focus keyword "%s" is in the title', 'seopulse'),
-                    $context->primaryKeyword,
-                ),
-            );
+        if (KeywordScoring::perKeyword()) {
+            return KeywordScoring::presence($context, $this->getName()) ?? CheckResult::pass($this->getName(), '');
         }
 
-        return CheckResult::error(
-            $this->getName(),
-            __('Focus keyword is not in the title', 'seopulse'),
-            12,
-            [
-                [
-                    'type'     => 'keyword_not_in_title',
-                    'severity' => 'high',
-                    'message'  => __('Focus keyword not found in title', 'seopulse'),
-                ],
-            ],
-            [
-                [
-                    'type'             => 'keyword_title',
-                    'priority'         => 'high',
-                    'message'          => sprintf(
-                        /* translators: %s: focus keyword */
-                        __('Your focus keyword "%s" doesn\'t appear in the title.', 'seopulse'),
-                        $context->primaryKeyword,
-                    ),
-                    'action'           => __('Include your focus keyword in the title, preferably near the beginning', 'seopulse'),
-                    'estimated_impact' => 12,
-                ],
-            ],
-        );
+        $found = AnalysisContext::hasAnyKeywordIn($context->title, $context->focusKeywords);
+
+        return AnalysisRules::result($this->getName(), $found ? 'found' : 'missing', [$context->primaryKeyword]);
     }
 }

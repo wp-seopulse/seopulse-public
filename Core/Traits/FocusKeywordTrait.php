@@ -226,11 +226,7 @@ trait FocusKeywordTrait
      */
     private static function normalizeForMatch(string $str): string
     {
-        $str = mb_strtolower($str);
-        $str = preg_replace('/[^\p{L}\p{N}\s]/u', ' ', $str);
-        $str = preg_replace('/\s+/', ' ', $str);
-
-        return trim($str);
+        return \SEOPulse\Core\Text\KeywordMatcher::normalize($str);
     }
 
     /**
@@ -275,7 +271,7 @@ trait FocusKeywordTrait
                 continue;
             }
             // Exact phrase match
-            if (str_contains($normText, $normKw)) {
+            if (\SEOPulse\Core\Text\KeywordMatcher::containsPhrase($normText, $normKw, true)) {
                 return true;
             }
             // Fallback: all significant words present
@@ -285,7 +281,7 @@ trait FocusKeywordTrait
             }
             $allPresent = true;
             foreach ($kwWords as $w) {
-                if (!str_contains($normText, $w)) {
+                if (!\SEOPulse\Core\Text\KeywordMatcher::containsPhrase($normText, $w, true)) {
                     $allPresent = false;
                     break;
                 }

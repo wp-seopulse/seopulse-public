@@ -9,7 +9,7 @@
  * script written with letters.
  *
  * @package SEOPulse
- * @since   1.10.0
+ * @since   1.9.5
  */
 
 declare(strict_types=1);

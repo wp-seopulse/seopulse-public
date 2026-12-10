@@ -4,8 +4,8 @@ Contributors: citrusdevlab, Alexandre Jacquin
 Donate link: https://www.seopulse.citrus-design.fr
 Tags: seo, xml sitemap, schema, local seo, redirections
 Requires at least: 6.0
-Tested up to: 7.1
-Stable tag: 1.9.4
+Tested up to: 7.2
+Stable tag: 1.9.5
 Requires PHP: 8.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -378,6 +378,53 @@ Use the WordPress.org support forum.
 Yes. All features are accessible via REST endpoints under `/wp-json/seopulse/v1/`.
 
 == Changelog ==
+
+= 1.9.5 =
+
+* NEW: Instant analysis in the editor: text checks update as you type, without a request. The server score stays the reference
+* NEW: Meta title and description checks update instantly in the editor sidebar
+* NEW: Readability in Spanish, German and Italian, each with its own formula and word lists (see `docs/READABILITY-LANGUAGES.md`). Filter: `seopulse_readability_profiles`
+* NEW: Readability language setting (Tools > Preferences). Polylang and WPML take priority. Filter: `seopulse_readability_language`
+* NEW: Focus keywords match their word forms in French and English ("vélos cargos" = "vélo cargo"). Filters: `seopulse_keyword_stemming`, `seopulse_keyword_stemming_language`
+* NEW: Keywords tab shows where each focus keyword is used (title, meta, headings, text, URL, density)
+* NEW: Cannibalisation check: lists other contents using the same focus keywords. Filter: `seopulse_keyword_unique_check_enabled`
+* NEW: Internal link suggestions can insert the link for you ("Link selected text") and are ranked by relevance. Filters: `seopulse_internal_links_post_types`, `seopulse_internal_links_min_score`, `seopulse_internal_links_per_type`
+* NEW: Table of contents check on long content (1 point, improvement only). Filter: `seopulse_toc_check_enabled`
+* NEW: Three title checks: number, power word, emotional tone (1 point each). Filters: `seopulse_title_number_check_enabled`, `seopulse_title_power_words_check_enabled`, `seopulse_title_sentiment_check_enabled`
+* NEW: Optional highlighting of paragraphs over 150 words in the block editor
+* FIX: Keyword matching ignores accents, ligatures and typographic apostrophes, and matches whole words only. Filter: `seopulse_keyword_soft_match`
+* FIX: Sidebar keyword count, density and "in title" indicator always showed 0
+* FIX: Dashboard counter of images without alt text stayed at 0
+* FIX: Unrendered shortcodes are no longer counted as words
+* FIX: Meta checks refresh after the meta or social fields are saved
+* FIX: Server analysis now follows every change in the editor, and uses the unsaved slug
+* FIX: No more "404 Not Found" in the console when a content has no saved analysis
+* FIX: Opening a sidebar tab no longer changes the score
+* FIX: The sidebar and the schema editor no longer load in the Site Editor, where they sent requests for templates (404 in the console)
+* FIX: No provisional score is shown when the sidebar opens
+* IMPROVED: Content length uses five levels (300 to 2,500 words) and a progressive penalty. Config keys: `length_tiers`, `length_penalties`
+* IMPROVED: "Images in content" became "media in content": video, audio and embeds count too
+* IMPROVED: Sidebar opens with the last saved analysis instead of empty
+* IMPROVED: A score held under "excellent" is explained in the metabox, the posts list and the dashboard
+* IMPROVED: Internal link suggestions leave out drafts, private, noindex and already linked contents
+* IMPROVED: Checks now share one rules table (`AnalysisRules`) used by PHP and the editor. Scores do not change. Filter: `seopulse_analysis_rules_export`
+* IMPROVED: Each focus keyword is analysed on its own (title, headings, text, intro, URL, density)
+* IMPROVED: Sidebar score shown as a ring, like the dashboard gauge
+* IMPROVED: Sidebar checks list problems first and fold the passed ones
+* IMPROVED: Sidebar shows placeholders while the analysis loads, and the issues list uses a coloured edge per severity
+* IMPROVED: The editor sidebar uses the WordPress 6.6+ editor API (no more deprecation notice), with a fallback for older versions
+* IMPROVED: Social tab follows the SEO title and description typed in the Search tab, shows an error with a retry button, and its network tabs work with the keyboard
+* IMPROVED: Social cards warn when the image is missing, cannot be loaded or is too small, and give the recommended size
+* IMPROVED: Facebook and LinkedIn cards show title and description counters, like the X card
+* IMPROVED: The Open Graph checks moved from the Search tab to the Social tab
+* IMPROVED: Sidebar tabs work with the keyboard (arrows, Home, End), and the sidebar renders less often while typing
+* IMPROVED: The sidebar reads the post content only when a block changes, not on every editor change
+* CHANGED: Score stays below "excellent" (79 max) without a focus keyword or under 300 words. Filter: `seopulse_score_cap`
+* CHANGED: With several focus keywords, each one counts in the score (primary keyword twice). Filters: `seopulse_keyword_primary_weight`, `seopulse_keyword_scoring`
+* CHANGED: A language without readability rules is left out of the score instead of using English rules
+* CHANGED: Readability and content stats are no longer repeated next to the checks (sidebar and metabox)
+* CHANGED: The quick readability check uses the formula of the content's language. French scores rise by about 10 points
+* Tested up to WordPress 7.2
 
 = 1.9.4 =
 

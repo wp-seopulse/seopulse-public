@@ -458,7 +458,7 @@ class DashboardController extends RestController
          * "Dashboard sections visibility" panel), `icon` (a dashicons class) and `column`
          * ('left' or 'right', the default column). Return nothing for users who must not see them.
          *
-         * @since 1.10.0
+         * @since 1.9.5
          * @param array<int, array<string, string>> $widgets Block definitions.
          */
         $raw = apply_filters('seopulse_dashboard_widgets', []);

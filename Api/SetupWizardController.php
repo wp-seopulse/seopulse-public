@@ -18,8 +18,17 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Admin\SetupWizard\FirstAudit;
+use SEOPulse\Admin\SetupWizard\HealthCheck;
+use SEOPulse\Admin\SetupWizard\ImportBackup;
+use SEOPulse\Admin\SetupWizard\ImportPreview;
+use SEOPulse\Admin\SetupWizard\SeoPluginDeactivation;
+use SEOPulse\Admin\SetupWizard\WizardMetrics;
+use SEOPulse\Admin\SetupWizard\WizardSettings;
 use SEOPulse\Core\Abstracts\RestController;
 use SEOPulse\Core\Constants\Options;
+use SEOPulse\Core\Settings\ConfigImportSanitizer;
+use SEOPulse\Core\Traits\ExportableConfigTrait;
 use SEOPulse\Modules\LocalSeo\LocalSeoDefaults;
 use SEOPulse\Modules\LocalSeo\LocalSeoValidator;
 use WP_REST_Request;
@@ -27,6 +36,13 @@ use WP_REST_Response;
 
 class SetupWizardController extends RestController
 {
+    use ExportableConfigTrait;
+
+    /**
+     * Version of the wizard flow, stored in the profile once it is completed.
+     */
+    public const WIZARD_VERSION = '2.1.0';
+
     /**
      * Allowed values for the site profile fields.
      */
@@ -73,6 +89,7 @@ class SetupWizardController extends RestController
                     'methods'             => 'GET',
                     'callback'            => [$this, 'get_wizard_data'],
                     'permission_callback' => [$this, 'check_admin_permissions'],
+                    'args'                => [],
                 ],
             ],
         );
@@ -86,6 +103,7 @@ class SetupWizardController extends RestController
                     'methods'             => 'POST',
                     'callback'            => [$this, 'save_profile'],
                     'permission_callback' => [$this, 'check_admin_permissions'],
+                    'args'                => $this->args_for('profile'),
                 ],
             ],
         );
@@ -99,6 +117,7 @@ class SetupWizardController extends RestController
                     'methods'             => 'POST',
                     'callback'            => [$this, 'save_meta_seo'],
                     'permission_callback' => [$this, 'check_admin_permissions'],
+                    'args'                => $this->args_for('meta-seo'),
                 ],
             ],
         );
@@ -112,6 +131,21 @@ class SetupWizardController extends RestController
                     'methods'             => 'POST',
                     'callback'            => [$this, 'save_local_seo'],
                     'permission_callback' => [$this, 'check_admin_permissions'],
+                    'args'                => $this->args_for('local-seo'),
+                ],
+            ],
+        );
+
+        // POST remember "Skip for now"
+        register_rest_route(
+            $this->namespace,
+            '/' . $this->rest_base . '/dismiss',
+            [
+                [
+                    'methods'             => 'POST',
+                    'callback'            => [$this, 'dismiss_wizard'],
+                    'permission_callback' => [$this, 'check_admin_permissions'],
+                    'args'                => [],
                 ],
             ],
         );
@@ -125,6 +159,7 @@ class SetupWizardController extends RestController
                     'methods'             => 'POST',
                     'callback'            => [$this, 'complete_wizard'],
                     'permission_callback' => [$this, 'check_admin_permissions'],
+                    'args'                => [],
                 ],
             ],
         );
@@ -138,6 +173,127 @@ class SetupWizardController extends RestController
                     'methods'             => 'GET',
                     'callback'            => [$this, 'get_environment'],
                     'permission_callback' => [$this, 'check_admin_permissions'],
+                    'args'                => [],
+                ],
+            ],
+        );
+
+        // GET import preview (read-only): what an import would pick up, and what it would meet
+        register_rest_route(
+            $this->namespace,
+            '/' . $this->rest_base . '/import/preview',
+            [
+                [
+                    'methods'             => 'GET',
+                    'callback'            => [$this, 'preview_import'],
+                    'permission_callback' => [$this, 'check_admin_permissions'],
+                    'args'                => array_map(
+                        static fn (array $arg): array => $arg + ['required' => true],
+                        $this->args_for('import'),
+                    ),
+                ],
+            ],
+        );
+
+        // GET: is there a backup taken before the import that can be put back?
+        register_rest_route(
+            $this->namespace,
+            '/' . $this->rest_base . '/import/backup',
+            [
+                [
+                    'methods'             => 'GET',
+                    'callback'            => [$this, 'get_import_backup'],
+                    'permission_callback' => [$this, 'check_admin_permissions'],
+                    'args'                => [],
+                ],
+            ],
+        );
+
+        // POST: put back the settings saved before the import (post meta is not touched)
+        register_rest_route(
+            $this->namespace,
+            '/' . $this->rest_base . '/import/restore',
+            [
+                [
+                    'methods'             => 'POST',
+                    'callback'            => [$this, 'restore_import_backup'],
+                    'permission_callback' => [$this, 'check_admin_permissions'],
+                    'args'                => [],
+                ],
+            ],
+        );
+
+        // POST: deactivate the SEO plugin that was just imported from (nothing is deleted)
+        register_rest_route(
+            $this->namespace,
+            '/' . $this->rest_base . '/import/deactivate',
+            [
+                [
+                    'methods'             => 'POST',
+                    'callback'            => [$this, 'deactivate_seo_plugin'],
+                    'permission_callback' => [$this, 'check_admin_permissions'],
+                    'args'                => array_map(
+                        static fn (array $arg): array => $arg + ['required' => true],
+                        $this->args_for('import'),
+                    ),
+                ],
+            ],
+        );
+
+        // GET site health check (read-only), shown on the last screen
+        register_rest_route(
+            $this->namespace,
+            '/' . $this->rest_base . '/health',
+            [
+                [
+                    'methods'             => 'GET',
+                    'callback'            => [$this, 'get_health'],
+                    'permission_callback' => [$this, 'check_admin_permissions'],
+                    'args'                => [],
+                ],
+            ],
+        );
+
+        // POST first audit: scores the home page and the latest content
+        register_rest_route(
+            $this->namespace,
+            '/' . $this->rest_base . '/audit',
+            [
+                [
+                    'methods'             => 'POST',
+                    'callback'            => [$this, 'run_audit'],
+                    'permission_callback' => [$this, 'check_admin_permissions'],
+                    'args'                => $this->args_for('audit'),
+                ],
+            ],
+        );
+
+        // POST — indexing, identity and advanced options (one route per step)
+        foreach (['indexing' => 'save_indexing', 'identity' => 'save_identity', 'advanced' => 'save_advanced'] as $path => $callback) {
+            register_rest_route(
+                $this->namespace,
+                '/' . $this->rest_base . '/' . $path,
+                [
+                    [
+                        'methods'             => 'POST',
+                        'callback'            => [$this, $callback],
+                        'permission_callback' => [$this, 'check_admin_permissions'],
+                        'args'                => $this->args_for($path),
+                    ],
+                ],
+            );
+        }
+
+        // POST one anonymous counter of where a wizard run is (see WizardMetrics)
+        register_rest_route(
+            $this->namespace,
+            '/' . $this->rest_base . '/metrics',
+            [
+                [
+                    'methods'             => 'POST',
+                    'callback'            => [$this, 'record_metric'],
+                    'permission_callback' => [$this, 'check_admin_permissions'],
+                    'args'                => $this->args_for('metrics'),
                 ],
             ],
         );
@@ -151,9 +307,116 @@ class SetupWizardController extends RestController
                     'methods'             => 'POST',
                     'callback'            => [$this, 'import_from_plugin'],
                     'permission_callback' => [$this, 'check_admin_permissions'],
+                    'args'                => $this->args_for('import'),
                 ],
             ],
         );
+    }
+
+    /**
+     * REST `args` of a route: type, allowed values and shape of what the wizard sends.
+     *
+     * WordPress validates these before the callback runs, so a wrong type or an unknown
+     * value is a 400 `rest_invalid_param`, never a half-saved step. Sanitizing stays with
+     * the code that stores the value (WizardSettings, LocalSeoValidator, the sanitize_*
+     * methods below), which also protects callers that do not go through REST. Local SEO
+     * fields are checked by LocalSeoValidator, so only the provenance metadata is declared here.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function args_for(string $route): array
+    {
+        $text   = static fn (int $max = 500): array => ['type' => 'string', 'maxLength' => $max];
+        $flag   = ['type' => 'boolean'];
+        $flags  = ['type' => 'object', 'additionalProperties' => ['type' => 'boolean']];
+        $recmeta = ['type' => 'object'];
+
+        switch ($route) {
+            case 'metrics':
+                return [
+                    'run'     => ['type' => 'string', 'pattern' => '^[a-z0-9]{8,32}$', 'required' => true],
+                    'event'   => ['type' => 'string', 'enum' => WizardMetrics::EVENTS, 'required' => true],
+                    'step'    => ['type' => 'string', 'pattern' => '^[a-z0-9-]{1,40}$', 'required' => true],
+                    'seconds' => ['type' => 'integer', 'minimum' => 0, 'maximum' => WizardMetrics::MAX_SECONDS],
+                ];
+
+            case 'profile':
+                return [
+                    'site_type'       => ['type' => 'string', 'enum' => self::SITE_TYPES],
+                    'activity_type'   => ['type' => 'string', 'enum' => self::ACTIVITY_TYPES],
+                    'seo_preset'      => ['type' => 'string', 'enum' => self::SEO_PRESETS],
+                    'wants_analytics' => $flag,
+                    'wants_local_seo' => $flag,
+                ];
+
+            case 'meta-seo':
+                $args = [
+                    'separator'            => ['type' => 'string', 'enum' => WizardSettings::SEPARATORS],
+                    'title_template'       => $text(300),
+                    'description_template' => $text(300),
+                    'recommendationMeta'   => $recmeta,
+                    'gtm_enabled'          => $flag,
+                    'ga4_enabled'          => $flag,
+                    'remove_generator'     => $flag,
+                ];
+                foreach (['title', 'author', 'robots', 'theme_color', 'geo_region', 'geo_placename', 'geo_position', 'og_title', 'og_type', 'og_site_name', 'twitter_card', 'twitter_title', 'twitter_site', 'twitter_creator', 'gtm_id', 'ga4_id'] as $field) {
+                    $args[ $field ] = $text();
+                }
+                foreach (['description', 'og_description', 'twitter_description'] as $field) {
+                    $args[ $field ] = $text(1000);
+                }
+                foreach (['canonical', 'og_url', 'og_image', 'twitter_image'] as $field) {
+                    $args[ $field ] = $text(2000);
+                }
+
+                return $args;
+
+            case 'local-seo':
+                return ['recommendationMeta' => $recmeta];
+
+            case 'indexing':
+                return [
+                    'postTypes'  => $flags,
+                    'taxonomies' => $flags,
+                    'archives'   => $flags,
+                    'verification' => [
+                        'type'                 => 'object',
+                        'properties'           => ['google' => $text(500), 'bing' => $text(500)],
+                        'additionalProperties' => false,
+                    ],
+                ];
+
+            case 'identity':
+                return [
+                    'entityType' => ['type' => 'string', 'enum' => ['Organization', 'Person']],
+                    'name'       => $text(200),
+                    'logo'       => $text(2000),
+                    'twitter'    => $text(100),
+                    'defaultImage' => $text(2000),
+                    'social'     => ['type' => 'object', 'additionalProperties' => $text(2000)],
+                    'extraUrls'  => ['type' => 'array', 'maxItems' => 50, 'items' => $text(2000)],
+                ];
+
+            case 'advanced':
+                return [
+                    'redirectAttachments' => $flag,
+                    'autoAlt'             => $flag,
+                    'stripCategoryBase'   => $flag,
+                    'stripProductBase'    => $flag,
+                ];
+
+            case 'audit':
+                return [
+                    'refresh' => $flag,
+                ];
+
+            case 'import':
+                return [
+                    'plugin' => ['type' => 'string', 'enum' => ['yoast', 'rankmath', 'seopress', 'aioseo']],
+                ];
+        }
+
+        return [];
     }
 
     /**
@@ -180,11 +443,18 @@ class SetupWizardController extends RestController
                 'profile'             => $this->get_profile_with_defaults($profile),
                 'metaSeo'             => array_merge($meta_seo, $tracking),
                 'localSeo'            => $local_seo,
+                'separator'           => WizardSettings::separator(),
+                'templates'           => WizardSettings::global_templates(),
+                'indexing'            => WizardSettings::indexing_state(),
+                'identity'            => WizardSettings::identity_state(),
+            'multilingual'        => WizardSettings::multilingual_state(),
+                'advanced'            => WizardSettings::advanced_state(),
                 'recommendationState' => [
                     'metaSeo'  => (array) get_option(Options::WIZARD_META_SEO_RECOMMENDATIONS, []),
                     'localSeo' => (array) get_option(Options::WIZARD_LOCAL_SEO_RECOMMENDATIONS, []),
                 ],
                 'setupComplete'       => $setup_complete,
+                'dismissed'           => (bool) get_option(Options::WIZARD_DISMISSED, false),
                 'siteInfo'            => [
                     'name'        => get_bloginfo('name'),
                     'description' => get_bloginfo('description'),
@@ -199,7 +469,8 @@ class SetupWizardController extends RestController
      */
     public function save_profile(WP_REST_Request $request): WP_REST_Response
     {
-        $data = $request->get_json_params();
+        // Only the declared fields, as validated by the route's args.
+        $data = array_intersect_key((array) $request->get_json_params(), $this->args_for('profile'));
 
         if (empty($data) || !is_array($data)) {
             return new WP_REST_Response($this->error_response('Invalid data.'), 400);
@@ -236,6 +507,25 @@ class SetupWizardController extends RestController
         );
         unset($data['recommendationMeta']);
 
+        // The title separator lives in the global template (what %%sep%% reads), not in the meta option.
+        $separator = null;
+        if (array_key_exists('separator', $data)) {
+            $separator = WizardSettings::save_separator((string) $data['separator']);
+            unset($data['separator']);
+        }
+
+        // Global title / description templates: same store as the separator.
+        $templates = [];
+        foreach (['title_template' => 'title', 'description_template' => 'description'] as $key => $field) {
+            if (array_key_exists($key, $data)) {
+                $templates[ $field ] = (string) $data[ $key ];
+                unset($data[ $key ]);
+            }
+        }
+        if (!empty($templates)) {
+            WizardSettings::save_global_templates($templates);
+        }
+
         $sanitized = $this->sanitize_meta_seo($data);
 
         // Separate tracking fields → save to analytics settings
@@ -248,6 +538,8 @@ class SetupWizardController extends RestController
             }
         }
 
+        // Merge: other screens store keys the wizard does not send; replacing would erase them.
+        $sanitized = array_merge((array) get_option(Options::META_SEO_GLOBAL, []), $sanitized);
         update_option(Options::META_SEO_GLOBAL, $sanitized);
         if (!empty($tracking)) {
             // Merge tracking into existing analytics settings
@@ -261,7 +553,77 @@ class SetupWizardController extends RestController
             [
                 'message'            => __('MetaSEO settings saved successfully.', 'seopulse'),
                 'data'               => $sanitized,
+                'separator'          => $separator ?? WizardSettings::separator(),
                 'recommendationMeta' => $recommendation_meta,
+            ],
+        );
+    }
+
+    /**
+     * POST — Save the indexing choices (post types, taxonomies, archives)
+     */
+    public function save_indexing(WP_REST_Request $request): WP_REST_Response
+    {
+        $data = $request->get_json_params();
+
+        if (empty($data) || !is_array($data)) {
+            return new WP_REST_Response($this->error_response('Invalid data.'), 400);
+        }
+
+        return $this->success(
+            [
+                'message' => __('Indexing settings saved successfully.', 'seopulse'),
+                'data'    => WizardSettings::save_indexing($data),
+            ],
+        );
+    }
+
+    /**
+     * POST — Save the site identity (entity, name, logo, social accounts)
+     */
+    public function save_identity(WP_REST_Request $request): WP_REST_Response
+    {
+        $data = $request->get_json_params();
+
+        if (empty($data) || !is_array($data)) {
+            return new WP_REST_Response($this->error_response('Invalid data.'), 400);
+        }
+
+        $result = WizardSettings::save_identity($data);
+
+        if (!empty($result['errors'])) {
+            return new WP_REST_Response(
+                array_merge(
+                    $this->error_response(__('Some addresses are not valid. Nothing was saved.', 'seopulse')),
+                    ['errors' => $result['errors']],
+                ),
+                400,
+            );
+        }
+
+        return $this->success(
+            [
+                'message' => __('Identity saved successfully.', 'seopulse'),
+                'data'    => $result['state'],
+            ],
+        );
+    }
+
+    /**
+     * POST — Save the advanced options (attachments, image alt, category base)
+     */
+    public function save_advanced(WP_REST_Request $request): WP_REST_Response
+    {
+        $data = $request->get_json_params();
+
+        if (empty($data) || !is_array($data)) {
+            return new WP_REST_Response($this->error_response('Invalid data.'), 400);
+        }
+
+        return $this->success(
+            [
+                'message' => __('Advanced options saved successfully.', 'seopulse'),
+                'data'    => WizardSettings::save_advanced($data),
             ],
         );
     }
@@ -300,17 +662,72 @@ class SetupWizardController extends RestController
     }
 
     /**
+     * POST — Remember that the user skipped the wizard ("Skip for now").
+     *
+     * Stops the activation redirect and the "complete the setup" notification. It does
+     * not mark the setup as complete: the dashboard keeps offering the wizard.
+     */
+    public function dismiss_wizard(WP_REST_Request $request): WP_REST_Response
+    {
+        update_option(Options::WIZARD_DISMISSED, true);
+
+        return $this->success(
+            [
+                'message' => __('Setup wizard skipped. You can start it again from the dashboard.', 'seopulse'),
+            ],
+        );
+    }
+
+    /**
+     * POST — Counts one wizard event on this site (never sent anywhere).
+     */
+    public function record_metric(WP_REST_Request $request): WP_REST_Response
+    {
+        if (!WizardMetrics::enabled()) {
+            return $this->success(['recorded' => false]);
+        }
+
+        $stored = get_option(Options::WIZARD_METRICS, []);
+        $before = is_array($stored) ? $stored : [];
+        $after  = WizardMetrics::record(
+            $before,
+            (string) $request->get_param('run'),
+            (string) $request->get_param('event'),
+            (string) $request->get_param('step'),
+            (int) $request->get_param('seconds'),
+            WizardMetrics::step_ids(),
+            time(),
+        );
+
+        if ($after !== $before) {
+            update_option(Options::WIZARD_METRICS, $after, false);
+        }
+
+        return $this->success(['recorded' => $after !== $before]);
+    }
+
+    /**
      * POST — Mark wizard as complete and store completion metadata.
      */
     public function complete_wizard(WP_REST_Request $request): WP_REST_Response
     {
+        $first_completion = !get_option(Options::SETUP_COMPLETE, false);
+
         update_option(Options::SETUP_COMPLETE, true);
+        delete_option(Options::WIZARD_DISMISSED);
 
         // Persist completion metadata in the profile
         $profile                   = (array) get_option(Options::WIZARD_PROFILE, []);
         $profile['completed_at']   = current_time('mysql');
-        $profile['wizard_version'] = '2.1.0';
+        $profile['wizard_version'] = self::WIZARD_VERSION;
         update_option(Options::WIZARD_PROFILE, $profile);
+
+        // An import or a settings change made during the wizard can alter what the
+        // sitemap, redirections or archives register. Refresh the rewrite rules once,
+        // the first time the wizard is completed (soft flush: the .htaccess is untouched).
+        if ($first_completion) {
+            flush_rewrite_rules(false);
+        }
 
         return $this->success(
             [
@@ -341,7 +758,164 @@ class SetupWizardController extends RestController
     }
 
     /**
+     * GET — Preview of an import: what it would pick up and what it would meet. Writes nothing.
+     */
+    public function preview_import(WP_REST_Request $request): WP_REST_Response
+    {
+        $plugin = sanitize_key((string) $request->get_param('plugin'));
+
+        try {
+            $preview = ImportPreview::run($plugin);
+        } catch (\Throwable $e) {
+            return new WP_REST_Response($this->error_response(__('The preview could not be built.', 'seopulse')), 500);
+        }
+
+        if ($preview === null) {
+            return new WP_REST_Response($this->error_response(__('No data found to import.', 'seopulse')), 404);
+        }
+
+        return $this->success($preview);
+    }
+
+    /**
+     * GET — The backup taken before an import, if the wizard can put it back.
+     */
+    public function get_import_backup(WP_REST_Request $request): WP_REST_Response
+    {
+        $info = ImportBackup::describe(get_option(Options::CONFIG_BACKUP, []));
+
+        return $this->success($info === null ? ['available' => false] : ['available' => true] + $info);
+    }
+
+    /**
+     * POST — Puts back the options saved before the import.
+     *
+     * Each module goes through the same cleaning as a configuration file. The current settings
+     * are saved first (reason `pre_restore`), which also stops the wizard from offering the same
+     * restore twice. Post meta imported on posts is not undone.
+     */
+    public function restore_import_backup(WP_REST_Request $request): WP_REST_Response
+    {
+        $plan = ImportBackup::plan(get_option(Options::CONFIG_BACKUP, []), self::getExportableOptions());
+
+        if ($plan === []) {
+            return new WP_REST_Response($this->error_response(__('There is no backup to restore.', 'seopulse')), 404);
+        }
+
+        $this->createConfigBackup('pre_restore');
+
+        $restored = [];
+        $ignored  = [];
+        $failed   = [];
+        $options  = self::getExportableOptions();
+
+        foreach ($plan as $key => $values) {
+            $clean   = ConfigImportSanitizer::sanitize($key, $values);
+            $ignored = array_merge($ignored, $clean['ignored']);
+
+            // update_option() is false when nothing changes: that is not a failure.
+            if (update_option($options[ $key ], $clean['data']) || get_option($options[ $key ], []) === $clean['data']) {
+                $restored[] = $key;
+            } else {
+                $failed[] = $key;
+            }
+        }
+
+        if ($failed !== []) {
+            return new WP_REST_Response(
+                $this->error_response(
+                    sprintf(
+                        /* translators: %s: comma-separated list of module keys */
+                        __('Failed to restore the following modules: %s', 'seopulse'),
+                        implode(', ', $failed),
+                    ),
+                ),
+                500,
+            );
+        }
+
+        return $this->success(
+            [
+                'message'  => __('Settings restored.', 'seopulse'),
+                'restored' => $restored,
+                'ignored'  => $ignored,
+            ],
+        );
+    }
+
+    /**
+     * POST — Deactivates the SEO plugin the settings were imported from.
+     *
+     * Only the four importable plugins, only their own files, and only what the current user may
+     * deactivate. Nothing is deleted. A network-activated plugin is left alone and reported.
+     */
+    public function deactivate_seo_plugin(WP_REST_Request $request): WP_REST_Response
+    {
+        $class = ImportPreview::MIGRATORS[ sanitize_key((string) $request->get_param('plugin')) ] ?? null;
+
+        if ($class === null || !class_exists($class)) {
+            return new WP_REST_Response($this->error_response(__('Unsupported plugin.', 'seopulse')), 400);
+        }
+
+        if (!function_exists('deactivate_plugins')) {
+            require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        }
+
+        $migrator = new $class();
+        $active   = $migrator->activePluginFiles();
+        $split    = SeoPluginDeactivation::split($active, array_values(array_filter($active, 'is_plugin_active_for_network')));
+        $allowed  = array_values(array_filter(
+            $split['deactivate'],
+            static fn (string $file): bool => current_user_can('deactivate_plugin', $file),
+        ));
+
+        if ($split['deactivate'] !== [] && $allowed === []) {
+            return new WP_REST_Response(
+                $this->error_response(__('You are not allowed to deactivate this plugin.', 'seopulse')),
+                403,
+            );
+        }
+
+        if ($allowed !== []) {
+            deactivate_plugins($allowed, false, false);
+        }
+
+        return $this->success(
+            [
+                'deactivated' => $allowed,
+                // True when a copy is still running (network-activated): the wizard says so.
+                'stillActive' => $migrator->activePluginFiles() !== [],
+                'network'     => $split['network'],
+            ],
+        );
+    }
+
+    /**
+     * GET — Site health check: settings that keep a site out of search results.
+     */
+    public function get_health(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->success(HealthCheck::run());
+    }
+
+    /**
+     * POST — First audit: average score of the home page and the latest content, and the fixes
+     * that would help the most pages. Changes no setting; analyses go to the cache only.
+     */
+    public function run_audit(WP_REST_Request $request): WP_REST_Response
+    {
+        $params = (array) $request->get_json_params();
+
+        return $this->success(FirstAudit::run(!empty($params['refresh'])));
+    }
+
+    /**
      * POST — Import settings from another SEO plugin.
+     *
+     * @deprecated 2.1.0 Runs the whole import in a single request, which can hit the PHP
+     *             time limit on large sites. The wizard now calls the resumable
+     *             `tools/{plugin}/import-batch` route (see MigrationController). Kept so
+     *             that third-party callers of this route keep working.
      */
     public function import_from_plugin(WP_REST_Request $request): WP_REST_Response
     {

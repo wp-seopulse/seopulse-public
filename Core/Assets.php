@@ -597,10 +597,36 @@ class Assets implements ExecuteHooks
             $this->enqueue_dashboard_assets();
         }
 
-        // Admin Page Header SPA — on all pages
-        if ($this->is_seopulse_page($hook)) {
+        // Admin Page Header SPA — on all pages that render its mount point
+        if ($this->is_seopulse_page($hook) && $this->shows_admin_header($hook)) {
             $this->enqueue_adminpageheader_assets($hook);
         }
+    }
+
+    /**
+     * Returns true when the screen renders the admin header mount point.
+     *
+     * The header script logs "Root element not found" when #seopulse-admin-header-root is
+     * missing, so screens that do not call AdminHeaderRoot::render() must not load it.
+     * The Setup Wizard is one of them: it is a full-screen guided flow with its own header.
+     *
+     * @param string $hook Current admin page hook.
+     * @return bool
+     */
+    private function shows_admin_header(string $hook): bool
+    {
+        $shows = $hook !== 'admin_page_seopulse-setup-wizard';
+
+        /**
+         * Filters whether a SEOPulse admin screen loads the admin header bundle.
+         *
+         * Return false for a screen that does not render AdminHeaderRoot::render().
+         *
+         * @since 2.1.0
+         * @param bool   $shows Whether the screen has the admin header.
+         * @param string $hook  Current admin page hook.
+         */
+        return (bool) apply_filters('seopulse_admin_header_visible', $shows, $hook);
     }
 
     /**

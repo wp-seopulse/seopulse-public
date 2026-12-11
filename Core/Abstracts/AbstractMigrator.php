@@ -196,6 +196,57 @@ abstract class AbstractMigrator
     }
 
     /**
+     * Plugin files of the source plugin that are active right now (free and premium).
+     *
+     * @return list<string> Paths relative to the plugins directory, e.g. `wordpress-seo/wp-seo.php`.
+     */
+    public function activePluginFiles(): array
+    {
+        if (!function_exists('is_plugin_active')) {
+            require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        }
+
+        return array_values(array_filter(
+            $this->getPluginSlugs(),
+            static fn (string $file): bool => is_plugin_active($file),
+        ));
+    }
+
+    /**
+     * Number of posts that hold source data AND already have SEOPulse SEO data
+     * (meta, focus keyword). Without "overwrite" the import keeps their values; with it, it
+     * replaces them. It is an estimate: the source field may be one SEOPulse has no value for.
+     *
+     * Read-only. Used by the setup wizard's preview.
+     */
+    public function countPostsWithSeopulseData(): int
+    {
+        global $wpdb;
+
+        $source_keys = $this->getScannableMetaKeys();
+        $own_keys    = [PostMeta::META_SEO, PostMeta::FOCUS_KEYWORD, PostMeta::FOCUS_KEYWORDS];
+
+        if ($source_keys === []) {
+            return 0;
+        }
+
+        $source_in = implode(',', array_fill(0, count($source_keys), '%s'));
+        $own_in    = implode(',', array_fill(0, count($own_keys), '%s'));
+
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Hardcoded sets of %s tokens; values go through prepare().
+        return (int) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT COUNT(DISTINCT s.post_id) FROM {$wpdb->postmeta} s
+                 INNER JOIN {$wpdb->postmeta} t ON t.post_id = s.post_id
+                 WHERE s.meta_key IN ({$source_in})
+                   AND t.meta_key IN ({$own_in})
+                   AND t.meta_value NOT IN ('', 'a:0:{}')",
+                ...array_merge($source_keys, $own_keys),
+            ),
+        );
+    }
+
+    /**
      * Executes the complete import from source plugin to SEOPulse
      *
      * @param bool $overwrite If true, overwrites existing data

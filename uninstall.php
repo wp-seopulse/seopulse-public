@@ -117,7 +117,9 @@ $seopulse_options_to_delete = [
     'seopulse_image_alt_settings',
     'seopulse_admin_columns_settings',
     'seopulse_setup_complete',
+    'seopulse_wizard_dismissed',
     'seopulse_wizard_profile',
+    'seopulse_wizard_metrics',
     'seopulse_wizard_meta_seo_recommendations',
     'seopulse_wizard_local_seo_recommendations',
     'seopulse_config_backup',
@@ -137,6 +139,8 @@ $seopulse_options_to_delete = [
     'seopulse_migration_log',
     'seopulse_migration_lock',
     'seopulse_delete_data_on_uninstall', // The opt-in flag itself.
+    'seopulse_strip_category_base',
+    'seopulse_strip_product_category_base',
 ];
 
 // Pro-owned options (for example Search Console and white-label settings) are

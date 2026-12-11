@@ -67,7 +67,7 @@ class Installer implements ActivationHook, DeactivationHook
         update_option(Options::ACTIVATED_TIME, time());
 
         // Flag for auto-redirect to setup wizard on first activation
-        if (!get_option(Options::SETUP_COMPLETE)) {
+        if (!get_option(Options::SETUP_COMPLETE) && !get_option(Options::WIZARD_DISMISSED)) {
             set_transient('seopulse_activation_redirect', true, 30);
         }
     }

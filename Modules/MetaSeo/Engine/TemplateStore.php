@@ -45,7 +45,7 @@ final class TemplateStore
     // ------------------------------------------------------------------
 
     /** @var array<string, string> */
-    private const FALLBACKS = [
+    public const FALLBACKS = [
         'title'               => '%%post.title%% %%sep%% %%site.name%%',
         'description'         => '%%truncate:160:post.excerpt | site.tagline%%',
         'og_title'            => '%%post.title%%',
@@ -102,6 +102,32 @@ final class TemplateStore
     // ------------------------------------------------------------------
 
     /**
+     * Makes the default image the fallback of the social image templates.
+     *
+     * Only a template that is still the built-in one (`%%post.thumbnail%%`) changes: a global image
+     * or a template somebody wrote is theirs and stays as it is, and so does a site with no default
+     * image. The featured image still comes first.
+     *
+     * @param array<string, string> $templates Templates resolved so far.
+     * @param string                $default   The default image URL ('' when none).
+     * @return array<string, string>
+     */
+    public static function withDefaultImage(array $templates, string $default): array
+    {
+        if (trim($default) === '') {
+            return $templates;
+        }
+
+        foreach (['og_image', 'twitter_image'] as $field) {
+            if (($templates[ $field ] ?? '') === self::FALLBACKS[ $field ]) {
+                $templates[ $field ] = '%%post.thumbnail | site.default_image%%';
+            }
+        }
+
+        return $templates;
+    }
+
+    /**
      * Get the resolved template map for a given context, applying priority.
      *
      * @return array<string, string> field → template string
@@ -156,6 +182,10 @@ final class TemplateStore
                     $templates[ $field ] = (string) $legacyGlobal[ $field ];
                 }
             }
+
+            // A default image chosen by the person (setup wizard, Open Graph settings) is the fallback
+            // of pages that have no featured image. Nothing changes for a site that chose none.
+            $templates = self::withDefaultImage($templates, (string) ($legacyGlobal['default_og_image'] ?? ''));
         }
 
         // A WooCommerce product is a product for Open Graph, not an article. This sits above the global value

@@ -114,7 +114,7 @@ final class OrgSchemaProvider implements SchemaProvider
 
         $org = [
             '@context' => 'https://schema.org',
-            '@type'    => 'Organization',
+            '@type'    => $this->entity_type(),
             '@id'      => $site_url . '#organization',
             'name'     => $name,
             'url'      => $site_url,
@@ -188,6 +188,17 @@ final class OrgSchemaProvider implements SchemaProvider
     public function get_error(): ?string
     {
         return $this->error;
+    }
+
+    /**
+     * Schema type of the site owner: Organization (default) or Person, chosen in the setup wizard.
+     * The @id stays "#organization" so the other nodes keep pointing at it.
+     */
+    private function entity_type(): string
+    {
+        $general = get_option(Options::GENERAL, []);
+
+        return is_array($general) && 'Person' === ($general['entity_type'] ?? '') ? 'Person' : 'Organization';
     }
 
     /**

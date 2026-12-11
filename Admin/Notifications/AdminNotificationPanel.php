@@ -361,7 +361,8 @@ final class AdminNotificationPanel
     {
         $setup_complete = get_option(Options::SETUP_COMPLETE, false);
 
-        if ($setup_complete) {
+        // Someone who chose "Skip for now" is not nagged; the dashboard card stays.
+        if ($setup_complete || get_option(Options::WIZARD_DISMISSED, false)) {
             return [];
         }
 

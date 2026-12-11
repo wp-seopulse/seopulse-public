@@ -374,7 +374,8 @@ class TaxonomySettingsController extends RestController
                     } elseif ($safeKey === 'thin_threshold') {
                         $sanitizedSettings[ $safeTax ][ $safeKey ] = max(1, (int) $value);
                     } else {
-                        $sanitizedSettings[ $safeTax ][ $safeKey ] = sanitize_text_field((string) $value);
+                        // Prefix and suffix can hold %%variables%%: sanitize_text_field() would corrupt them.
+                        $sanitizedSettings[ $safeTax ][ $safeKey ] = MetaEngineController::sanitize_template($value);
                     }
                 }
             }

@@ -74,8 +74,14 @@ final class Options
     /** @var string Boolean — wizard marked as complete */
     public const SETUP_COMPLETE = 'seopulse_setup_complete';
 
+    /** @var string Boolean — the user chose "Skip for now" on the wizard welcome screen */
+    public const WIZARD_DISMISSED = 'seopulse_wizard_dismissed';
+
     /** @var string Site profile collected during the wizard (site_type, activity_type, etc.) */
     public const WIZARD_PROFILE = 'seopulse_wizard_profile';
+
+    /** @var string Local counters of where each setup wizard run stops (anonymous, never sent anywhere) */
+    public const WIZARD_METRICS = 'seopulse_wizard_metrics';
 
     /** @var string Recommendation provenance stored for wizard Meta SEO fields */
     public const WIZARD_META_SEO_RECOMMENDATIONS = 'seopulse_wizard_meta_seo_recommendations';

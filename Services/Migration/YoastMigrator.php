@@ -35,6 +35,9 @@ class YoastMigrator extends AbstractMigrator
     private const YO_SOCIAL   = 'wpseo_social';
     private const YO_TAX_META = 'wpseo_taxonomy_meta';
 
+    /** Option holding the redirections of Yoast SEO Premium: rows of origin / url / type / format. */
+    private const YO_REDIRECTS_OPTION = 'wpseo-premium-redirects-base';
+
     // ── Yoast post meta keys ─────────────────────
     private const YO_META_FOCUS_KW    = '_yoast_wpseo_focuskw';
     private const YO_META_TITLE       = '_yoast_wpseo_title';
@@ -182,6 +185,11 @@ class YoastMigrator extends AbstractMigrator
             }
         }
 
+        $redirections = count($this->getPremiumRedirects());
+        if ($redirections > 0) {
+            $modules['redirections'] = $redirections;
+        }
+
         return $modules;
     }
 
@@ -192,6 +200,97 @@ class YoastMigrator extends AbstractMigrator
     {
         $this->importMetaSeoGlobal($result, $overwrite);
         $this->importYoastVerificationCodes($result, $overwrite);
+        $this->importPremiumRedirects($result, $overwrite);
+    }
+
+    /**
+     * The rows of the Yoast Premium redirections option (empty without Premium).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function getPremiumRedirects(): array
+    {
+        $rows = get_option(self::YO_REDIRECTS_OPTION, []);
+
+        return is_array($rows) ? array_values(array_filter($rows, 'is_array')) : [];
+    }
+
+    /**
+     * Imports the redirections of Yoast SEO Premium as SEOPulse redirection rules.
+     *
+     * Each row goes through {@see YoastRedirectRule}; the rule is created by RedirectRepository,
+     * which validates patterns and hashes the address. A rule already on the same address is kept
+     * unless overwrite is on. Regular-expression rows are imported switched off.
+     *
+     * @param array<string, mixed> &$result Accumulated result.
+     */
+    private function importPremiumRedirects(array &$result, bool $overwrite): void
+    {
+        $rows = $this->getPremiumRedirects();
+
+        if ([] === $rows) {
+            return;
+        }
+
+        $repository = new \SEOPulse\Modules\Redirections\RedirectRepository();
+        $counts     = [];
+        $created    = 0;
+
+        if (!$repository->tableExists()) {
+            $counts['unavailable'] = count($rows);
+        } else {
+            $home_host = (string) wp_parse_url(home_url(), PHP_URL_HOST);
+
+            foreach ($rows as $row) {
+                $converted = YoastRedirectRule::from($row, $home_host);
+
+                if ([] === $converted['rules']) {
+                    $counts[ $converted['skipped'] ] = ($counts[ $converted['skipped'] ] ?? 0) + 1;
+                    continue;
+                }
+
+                $outcome = 'created';
+
+                foreach ($converted['rules'] as $rule) {
+                    $existing = $repository->findBySource((string) $rule['source_url']);
+
+                    if ([] !== $existing) {
+                        if (!$overwrite) {
+                            $outcome = 'exists';
+                            continue;
+                        }
+
+                        $repository->update((int) $existing[0]['id'], $rule);
+                        continue;
+                    }
+
+                    if (false === $repository->create($rule)) {
+                        $outcome = 'invalid';
+                        break;
+                    }
+                }
+
+                if ('created' !== $outcome) {
+                    $counts[ $outcome ] = ($counts[ $outcome ] ?? 0) + 1;
+                    continue;
+                }
+
+                ++$created;
+
+                if ('' !== $converted['review']) {
+                    $counts[ $converted['review'] ] = ($counts[ $converted['review'] ] ?? 0) + 1;
+                }
+            }
+        }
+
+        if ($created > 0) {
+            \SEOPulse\Modules\Redirections\RedirectState::invalidate();
+            $result['options_imported'][] = 'redirections';
+        }
+
+        foreach (YoastRedirectRule::warnings($counts) as $warning) {
+            $result['warnings'][] = $warning;
+        }
     }
 
     /**

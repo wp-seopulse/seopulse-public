@@ -17,6 +17,10 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Admin\SetupWizard\WizardMetrics;
+use SEOPulse\Admin\SetupWizard\WizardSettings;
+use SEOPulse\Admin\SetupWizard\WizardSteps;
+use SEOPulse\Admin\SetupWizard\WizardTranslations;
 use SEOPulse\Core\Constants\Options;
 use SEOPulse\Core\Contracts\ExecuteHooksAdmin;
 use SEOPulse\Modules\LocalSeo\LocalSeoDefaults;
@@ -31,6 +35,12 @@ class SetupWizardPage implements ExecuteHooksAdmin
         add_action('admin_menu', [$this, 'register_page'], 20);
         add_action('admin_enqueue_scripts', [$this, 'enqueue_assets']);
         add_action('admin_init', [$this, 'maybe_redirect_after_activation']);
+
+        // The lazy steps are separate files: bring their translations into the wizard's own.
+        (new WizardTranslations())->hooks();
+
+        // Where runs stop, read in Tools > Site Health > Info.
+        add_filter('debug_information', [new WizardMetrics(), 'add_debug_section']);
     }
 
     /**
@@ -43,6 +53,11 @@ class SetupWizardPage implements ExecuteHooksAdmin
         }
 
         delete_transient('seopulse_activation_redirect');
+
+        // "Skip for now" is remembered: never send that user back to the wizard.
+        if (get_option(Options::WIZARD_DISMISSED, false)) {
+            return;
+        }
 
         // Don't redirect during bulk activation or AJAX/CLI requests
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only check for bulk activation flag, no form data processed.
@@ -109,49 +124,87 @@ class SetupWizardPage implements ExecuteHooksAdmin
         wp_enqueue_script(
             'seopulse-setup-wizard',
             SEOPULSE_PLUGIN_URL . 'assets/build/setup-wizard.js',
-            $script_asset['dependencies'],
+            // `seopulse-admin-global` provides window.SEOPulse.notify (shared snackbar).
+            array_values(array_unique(array_merge($script_asset['dependencies'], ['seopulse-admin-global']))),
             $script_asset['version'],
             true,
         );
 
         wp_set_script_translations('seopulse-setup-wizard', 'seopulse', SEOPULSE_PLUGIN_DIR . 'languages');
 
+        // Page shell shared by every module page (title, step sidebar, content area).
         wp_enqueue_style(
-            'seopulse-setup-wizard',
-            SEOPULSE_PLUGIN_URL . 'assets/build/setup-wizard.css',
+            'seopulse-setup-wizard-shell',
+            SEOPULSE_PLUGIN_URL . 'assets/css/seopulse-settings.min.css',
             ['wp-components', 'seopulse-admin-global'],
             $script_asset['version'],
         );
 
+        wp_enqueue_style(
+            'seopulse-setup-wizard',
+            SEOPULSE_PLUGIN_URL . 'assets/build/setup-wizard.css',
+            ['wp-components', 'seopulse-admin-global', 'seopulse-setup-wizard-shell'],
+            $script_asset['version'],
+        );
+
         // Provide data for the wizard
+        $data = [
+            'restUrl'             => rest_url('seopulse/v1/setup-wizard'),
+            'toolsRestUrl'        => rest_url('seopulse/v1/tools'),
+            'nonce'               => wp_create_nonce('wp_rest'),
+            'setupComplete'       => (bool) get_option(Options::SETUP_COMPLETE, false),
+            'dismissed'           => (bool) get_option(Options::WIZARD_DISMISSED, false),
+            'dashboardUrl'        => admin_url('admin.php?page=seopulse'),
+            'editPostUrl'         => admin_url('edit.php'),
+            'settingsUrl'         => admin_url('admin.php?page=seopulse-settings'),
+            'siteInfo'            => [
+                'name'        => get_bloginfo('name'),
+                'description' => get_bloginfo('description'),
+                'url'         => home_url(),
+            ],
+            'profile'             => $this->get_profile_with_defaults(),
+            'metaSeo'             => (array) get_option(Options::META_SEO_GLOBAL, []),
+            'metaSeoTracking'     => array_intersect_key(
+                (array) get_option(Options::ANALYTICS, []),
+                array_flip(['gtm_enabled', 'gtm_id', 'ga4_enabled', 'ga4_id']),
+            ),
+            'localSeo'            => (array) get_option(Options::LOCAL_SEO, LocalSeoDefaults::get_default_settings()),
+            'separator'           => WizardSettings::separator(),
+            'separators'          => WizardSettings::SEPARATORS,
+            'templates'           => WizardSettings::global_templates(),
+            'engineRestUrl'       => rest_url('seopulse/v1/meta-engine'),
+            'indexing'            => WizardSettings::indexing_state(),
+            'identity'            => WizardSettings::identity_state(),
+            'multilingual'        => WizardSettings::multilingual_state(),
+            'metrics'             => WizardMetrics::enabled(),
+            'advanced'            => WizardSettings::advanced_state(),
+            'recommendationState' => $this->get_recommendation_state(),
+            'ogTypes'             => MetaSeoDefaults::get_og_type_options(),
+            'twitterCards'        => MetaSeoDefaults::get_twitter_card_options(),
+            'geoTypes'            => LocalSeoDefaults::get_allowed_types(),
+            'daysOfWeek'          => LocalSeoDefaults::get_days_of_week(),
+            'environment'         => $this->get_environment_info(),
+            'importLogos'         => $this->get_import_logos(),
+            'steps'               => WizardSteps::get(),
+        ];
+
+        /**
+         * Filters the data the wizard receives as `window.seopulseWizard`.
+         *
+         * Add keys for your own code; do not remove the ones the wizard reads
+         * (`restUrl`, `nonce`, `profile`…). A filter that returns something other than an
+         * array is ignored.
+         *
+         * @since 2.1.0
+         *
+         * @param array<string, mixed> $data Localized data.
+         */
+        $filtered = apply_filters('seopulse_wizard_data', $data);
+
         wp_localize_script(
             'seopulse-setup-wizard',
             'seopulseWizard',
-            [
-                'restUrl'             => rest_url('seopulse/v1/setup-wizard'),
-                'nonce'               => wp_create_nonce('wp_rest'),
-                'dashboardUrl'        => admin_url('admin.php?page=seopulse'),
-                'editPostUrl'         => admin_url('edit.php'),
-                'settingsUrl'         => admin_url('admin.php?page=seopulse-settings'),
-                'siteInfo'            => [
-                    'name'        => get_bloginfo('name'),
-                    'description' => get_bloginfo('description'),
-                    'url'         => home_url(),
-                ],
-                'profile'             => $this->get_profile_with_defaults(),
-                'metaSeo'             => (array) get_option(Options::META_SEO_GLOBAL, []),
-                'metaSeoTracking'     => array_intersect_key(
-                    (array) get_option(Options::ANALYTICS, []),
-                    array_flip(['gtm_enabled', 'gtm_id', 'ga4_enabled', 'ga4_id']),
-                ),
-                'localSeo'            => (array) get_option(Options::LOCAL_SEO, LocalSeoDefaults::get_default_settings()),
-                'recommendationState' => $this->get_recommendation_state(),
-                'ogTypes'             => MetaSeoDefaults::get_og_type_options(),
-                'twitterCards'        => MetaSeoDefaults::get_twitter_card_options(),
-                'geoTypes'            => LocalSeoDefaults::get_allowed_types(),
-                'daysOfWeek'          => LocalSeoDefaults::get_days_of_week(),
-                'environment'         => $this->get_environment_info(),
-            ],
+            is_array($filtered) ? $filtered : $data,
         );
     }
 
@@ -168,6 +221,29 @@ class SetupWizardPage implements ExecuteHooksAdmin
     <div id="seopulse-setup-wizard-root"></div>
 </div>
 <?php
+    }
+
+    /**
+     * Logos of the SEO plugins the import step can read from, by plugin slug.
+     *
+     * @return array<string, string>
+     */
+    private function get_import_logos(): array
+    {
+        $files = [
+            'yoast'    => 'logo-yoast.png',
+            'rankmath' => 'logo-rankmath.png',
+            'seopress' => 'logo-seopress.svg',
+            'aioseo'   => 'logo-aioseo.png',
+        ];
+
+        $logos = [];
+
+        foreach ($files as $slug => $file) {
+            $logos[$slug] = SEOPULSE_PLUGIN_URL . 'assets/images/import/' . $file;
+        }
+
+        return $logos;
     }
 
     /**

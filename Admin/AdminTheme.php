@@ -174,6 +174,7 @@ class AdminTheme implements ExecuteHooks
 
         $themed = $id === 'toplevel_page_seopulse'
             || (str_starts_with($id, 'seopulse_page_') && !str_starts_with($id, 'seopulse_page_seopulse-pro-'))
+            || $id === 'admin_page_seopulse-setup-wizard'
             || ($screen->base === 'post' && $screen->post_type !== 'attachment');
 
         /**

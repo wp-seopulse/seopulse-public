@@ -135,7 +135,7 @@ class MetaEngineController extends RestController
                         'template' => [
                             'required'          => true,
                             'type'              => 'string',
-                            'sanitize_callback' => 'sanitize_text_field',
+                            'sanitize_callback' => [self::class, 'sanitize_template'],
                         ],
                         'context'  => [
                             'type'    => 'object',
@@ -262,6 +262,21 @@ class MetaEngineController extends RestController
                 'count'     => count($definitions),
             ],
         );
+    }
+
+    /**
+     * Cleans a template string without touching its `%%variables%%`.
+     *
+     * sanitize_text_field() removes every "%" followed by two hex characters, which turns
+     * `%%date%%` into `%te%%`. Tags are stripped and whitespace is collapsed, as it does.
+     *
+     * @param mixed $value Raw request value.
+     */
+    public static function sanitize_template($value): string
+    {
+        $value = wp_kses(is_scalar($value) ? (string) $value : '', []);
+
+        return trim((string) preg_replace('/[\r\n\t ]+/', ' ', $value));
     }
 
     /**
@@ -566,7 +581,8 @@ class MetaEngineController extends RestController
                     } elseif ($safeKey === 'thin_threshold') {
                         $sanitizedSettings[ $safeTax ][ $safeKey ] = max(1, (int) $value);
                     } else {
-                        $sanitizedSettings[ $safeTax ][ $safeKey ] = sanitize_text_field((string) $value);
+                        // Text fields can hold %%variables%%: sanitize_text_field() would corrupt them.
+                        $sanitizedSettings[ $safeTax ][ $safeKey ] = self::sanitize_template($value);
                     }
                 }
             }

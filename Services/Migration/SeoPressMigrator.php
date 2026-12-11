@@ -55,6 +55,11 @@ class SeoPressMigrator extends AbstractMigrator
     private const SP_META_REDIRECT_ON   = '_seopress_redirections_enabled';
     private const SP_META_REDIRECT_URL  = '_seopress_redirections_value';
     private const SP_META_REDIRECT_TYPE = '_seopress_redirections_type';
+    private const SP_META_REDIRECT_REGEX  = '_seopress_redirections_enabled_regex';
+    private const SP_META_REDIRECT_LOGGED = '_seopress_redirections_logged_status';
+
+    /** Post type of the entries of SEOPress's redirection manager. */
+    private const SP_REDIRECT_MANAGER_TYPE = 'seopress_404';
     private const SP_META_NOIMAGE       = '_seopress_robots_imageindex';
     private const SP_META_NOSNIPPET     = '_seopress_robots_snippet';
     private const SP_META_NOARCHIVE     = '_seopress_robots_archive';
@@ -79,6 +84,16 @@ class SeoPressMigrator extends AbstractMigrator
 
     /** @var array<string, mixed>|null */
     private ?array $cachedAdvanced = null;
+
+    /**
+     * Manager entries not imported, by reason, since the last warnings were written.
+     *
+     * @var array<string, int>
+     */
+    private array $managerSkipped = [];
+
+    /** Manager entries turned into a rule since the last report. */
+    private int $managerCreated = 0;
 
     // ──────────────────────────────────────────────
     // ABSTRACT IMPLEMENTATIONS
@@ -142,6 +157,8 @@ class SeoPressMigrator extends AbstractMigrator
             self::SP_META_REDIRECT_ON,
             self::SP_META_REDIRECT_URL,
             self::SP_META_REDIRECT_TYPE,
+            self::SP_META_REDIRECT_REGEX,
+            self::SP_META_REDIRECT_LOGGED,
             self::SP_META_NOIMAGE,
             self::SP_META_NOSNIPPET,
             self::SP_META_NOARCHIVE,
@@ -191,6 +208,11 @@ class SeoPressMigrator extends AbstractMigrator
             if ($verif_count > 0) {
                 $modules['verification'] = $verif_count;
             }
+        }
+
+        $redirections = $this->countManagerRedirections();
+        if ($redirections > 0) {
+            $modules['redirections'] = $redirections;
         }
 
         return $modules;
@@ -261,6 +283,12 @@ class SeoPressMigrator extends AbstractMigrator
 
         $imported = 0;
 
+        // An entry of SEOPress's redirection manager is a rule on its own, not the settings of a page:
+        // it becomes a SEOPulse redirection, and none of the page-level imports below applies to it.
+        if (get_post_type($post_id) === self::SP_REDIRECT_MANAGER_TYPE) {
+            return $this->importManagerRedirection($post_id, $all_meta, $overwrite);
+        }
+
         // ── Focus keyword ──
         $sp_kw = $this->extractMeta($all_meta, self::SP_META_FOCUS_KW);
         if ($sp_kw !== '') {
@@ -298,6 +326,143 @@ class SeoPressMigrator extends AbstractMigrator
     // ──────────────────────────────────────────────
     // SEOPRESS-SPECIFIC PRIVATE METHODS
     // ──────────────────────────────────────────────
+
+    /**
+     * Entries in SEOPress's redirection manager (the ones in the trash do not count).
+     */
+    private function countManagerRedirections(): int
+    {
+        global $wpdb;
+
+        return (int) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = %s AND post_status NOT IN ('trash', 'auto-draft')",
+                self::SP_REDIRECT_MANAGER_TYPE,
+            ),
+        );
+    }
+
+    /**
+     * Imports one entry of SEOPress's redirection manager as a SEOPulse redirection rule.
+     *
+     * Before this, such an entry went through the page-level import: the post (a hidden
+     * `seopress_404` entry with no address of its own) could not become a rule, kept the value in a
+     * legacy meta and was still counted as imported, so the redirection never worked.
+     *
+     * What SEOPulse cannot express (a pattern, a rule for logged-in visitors only) is skipped and
+     * said in the warnings; an existing rule on the same address is kept unless overwrite is on.
+     *
+     * @param array<string, mixed> $all_meta Meta of the entry.
+     * @return int Number of imported fields (0 or 2), like the redirection of a page.
+     */
+    private function importManagerRedirection(int $post_id, array $all_meta, bool $overwrite): int
+    {
+        $post = get_post($post_id);
+
+        if (!$post instanceof \WP_Post) {
+            return 0;
+        }
+
+        $converted = SeoPressRedirectRule::from(
+            (string) $post->post_title,
+            $this->extractMeta($all_meta, self::SP_META_REDIRECT_ON),
+            $this->extractMeta($all_meta, self::SP_META_REDIRECT_TYPE),
+            $this->extractMeta($all_meta, self::SP_META_REDIRECT_URL),
+            $this->extractMeta($all_meta, self::SP_META_REDIRECT_REGEX),
+            $this->extractMeta($all_meta, self::SP_META_REDIRECT_LOGGED),
+        );
+
+        if (null === $converted['rule']) {
+            $this->managerSkipped[ $converted['skipped'] ] = ($this->managerSkipped[ $converted['skipped'] ] ?? 0) + 1;
+
+            return 0;
+        }
+
+        $repository = new \SEOPulse\Modules\Redirections\RedirectRepository();
+
+        if (!$repository->tableExists()) {
+            $this->managerSkipped['unavailable'] = ($this->managerSkipped['unavailable'] ?? 0) + 1;
+
+            return 0;
+        }
+
+        $rule     = $converted['rule'];
+        $existing = $repository->findBySource((string) $rule['source_url']);
+
+        if ([] !== $existing) {
+            if (!$overwrite) {
+                $this->managerSkipped['exists'] = ($this->managerSkipped['exists'] ?? 0) + 1;
+
+                return 0;
+            }
+
+            return $repository->update((int) $existing[0]['id'], $rule) ? 2 : 0;
+        }
+
+        if (false === $repository->create($rule)) {
+            $this->managerSkipped['invalid'] = ($this->managerSkipped['invalid'] ?? 0) + 1;
+
+            return 0;
+        }
+
+        ++$this->managerCreated;
+
+        return 2;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Same report as importBatch(), for the single-request import.
+     */
+    public function import(bool $overwrite = false): array
+    {
+        $this->managerSkipped = [];
+        $this->managerCreated = 0;
+
+        $result = parent::import($overwrite);
+
+        return $this->withManagerReport($result);
+    }
+
+    /**
+     * Adds what happened to the redirection-manager entries to a result.
+     *
+     * @param array<string, mixed> $result Result of an import or of a batch.
+     * @return array<string, mixed>
+     */
+    private function withManagerReport(array $result): array
+    {
+        if ($this->managerCreated > 0) {
+            \SEOPulse\Modules\Redirections\RedirectState::invalidate();
+
+            if (!in_array('redirections', $result['options_imported'], true)) {
+                $result['options_imported'][] = 'redirections';
+            }
+        }
+
+        foreach (SeoPressRedirectRule::warnings($this->managerSkipped) as $warning) {
+            $result['warnings'][] = $warning;
+        }
+
+        return $result;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Adds what happened to the redirection-manager entries of this batch: each batch is its own
+     * request, so the report is made here and not once at the end.
+     */
+    public function importBatch(bool $overwrite, int $offset = 0, int $limit = 200): array
+    {
+        $this->managerSkipped = [];
+        $this->managerCreated = 0;
+
+        $result = parent::importBatch($overwrite, $offset, $limit);
+
+        return $this->withManagerReport($result);
+    }
 
     /**
      * Imports global SEO meta from SEOPress (titles, OG, Twitter, robots)

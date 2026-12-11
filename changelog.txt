@@ -1,0 +1,350 @@
+== Full Changelog ==
+
+= 2.1.0 =
+
+* NEW: Setup wizard: new Indexing, Identity and Advanced steps (what search engines may index, who owns the site, attachment pages, image alt text, category base)
+* NEW: Setup wizard: Search Console and Bing Webmaster codes, sitemap address with a copy button, and a default social image
+* NEW: Setup wizard: title separator, search result preview and a variable picker with live preview in the Meta SEO step
+* NEW: Setup wizard: on Polylang and WPML sites, lists the languages that have their own title and description templates
+* NEW: Setup wizard: import from another SEO plugin in batches, with live progress and a "Resume import" button
+* NEW: Setup wizard: preview of an import before running it, "Restore previous settings" afterwards, and a button to deactivate the old plugin
+* NEW: Setup wizard: option to overwrite existing SEOPulse data when importing (off by default), and a warning when the imported plugin is still active
+* NEW: Import of redirections from SEOPress, All in One SEO Pro and Yoast SEO Premium; rules that cannot be converted safely are imported switched off or listed in the warnings
+* NEW: Setup wizard: import and export of a SEOPulse configuration file (.json), with a backup before import
+* NEW: Setup wizard: site health check and first audit with a score on the last screen
+* NEW: Setup wizard: "Skip for now" on the welcome screen, remembered after activation
+* NEW: Setup wizard: the current step is in the URL, so Back, Forward and reload work
+* NEW: Setup wizard: drop-off figures per step, kept on the site only, in Tools > Site Health > Info
+* NEW: Dashboard: "Resume Setup Wizard" button while a setup is in progress
+* NEW: Schema: the site owner can be a Person instead of an Organization
+* NEW: Filters let add-ons change the wizard steps, data and health checks, and switch off the drop-off figures
+* FIX: Setup wizard: the last step no longer reports success when saving Meta SEO or Local SEO failed
+* FIX: Setup wizard: Local SEO is only saved when the site profile asks for it
+* FIX: Setup wizard: saving Meta SEO no longer erases settings stored by other screens
+* FIX: Setup wizard: Local SEO opening hours fields shared the same id
+* FIX: Template preview and taxonomy title prefix/suffix no longer corrupt template variables
+* FIX: Setup wizard: no more "Root element not found" error in the browser console
+* IMPROVE: Setup wizard design matches the module pages, follows the light, dark and auto theme, and works on small screens and right-to-left sites
+* IMPROVE: Setup wizard fields and buttons use the WordPress components, with a lighter stylesheet
+* IMPROVE: Setup wizard accessibility: step list, "Skip to content" link, focus on the step title, announced messages and progress, keyboard-friendly help bubbles, reduced motion
+* IMPROVE: Setup wizard: every save shows the server's error message, and save messages use snackbar notifications
+* IMPROVE: Setup wizard: the welcome screen shows the real number of steps and time estimate, and the page title follows the current step
+* IMPROVE: Setup wizard: running a completed setup again shows a notice and keeps the current settings
+* IMPROVE: Setup wizard: each field is checked for type, allowed values and length, and a wrong value is refused
+* IMPROVE: Setup wizard: the Local SEO and Summary steps load only when you reach them
+* IMPROVE: Setup wizard: the import step shows the logo of each SEO plugin
+* IMPROVE: Configuration import refuses files over 1 MB, cleans each module and lists the settings it left out
+* IMPROVE: Rewrite rules are refreshed once when the setup wizard is completed
+* IMPROVE: French translation of the setup wizard completed
+* CHANGE: Setup wizard: the import step is always shown, so a configuration file can be imported when no other SEO plugin is found
+* CHANGE: The wizard's single-request import is deprecated in favour of the batch import
+
+= 2.0.0 =
+
+* NEW: Redirect a post from its own editor (switch, destination, redirect type)
+* NEW: Role restriction: block the SEO box or the content analysis per role in Tools > Roles
+* NEW: "Check the published page" in the sidebar compares what the page prints with what SEOPulse builds
+* NEW: "SEO check" panel in the block editor pre-publish checklist (it never blocks publishing)
+* NEW: Primary category and "Exclude from the sitemap" switch in the block editor sidebar
+* NEW: The search preview switches between desktop and mobile and shows the title and description width in pixels
+* NEW: Variations of a variable product are listed as variants in its Product schema
+* NEW: The product SEO box is saved with the product form, and add-ons can add tabs to it
+* NEW: Add-ons and themes can add panels to the SEOPulse sidebar
+* NEW: Universal SEO bubble for page builders without an adapter (Beaver Builder, Avada, Oxygen, Divi, Breakdance, Brizy, Visual Composer, Themify)
+* NEW: Fallback for sites where the REST API is blocked
+* NEW: In the block editor, SEO fields are saved with the post and join its undo history
+* NEW: Dark mode for the SEOPulse admin (light, dark or auto), saved per user
+* FIX: A variable or grouped WooCommerce product prints its Product schema with the price range
+* FIX: Per-post redirections imported from Yoast, SEOPress and All in One SEO are applied as real Redirections rules
+* FIX: The classic SEO box no longer saves during an autosave or on a revision
+* FIX: The desktop / mobile switch was drawn twice on the WooCommerce product screen
+* FIX: The front bubble no longer vanishes in Divi, and typing in it no longer triggers page builder shortcuts
+* FIX: An extension panel that fails now shows a notice instead of breaking the sidebar
+* IMPROVE: The robots directive is four switches (noindex, nofollow, noimageindex, nosnippet); the stored value is unchanged
+* IMPROVE: "Freeze modified date" is a toggle in the Publish box and the post status panel
+* IMPROVE: Redesigned Score tab in the classic editor box
+* IMPROVE: Richer front bubble panel: summary, live preview, Social, Advanced and Settings tabs
+* IMPROVE: Lighter package: import tool logos resized
+* CHANGE: Sitemap settings of a content moved into the SEOPulse box (classic) and the "Advanced" section (block editor)
+* CHANGE: The classic editor shows the React SEO box for all content types
+
+= 1.9.6 =
+
+* NEW: A WooCommerce product page prints the Open Graph product tags (price, currency, availability)
+* NEW: The SEO tab of a product shows a rich result preview: price, availability and rating
+* NEW: The product SEO score checks the product sheet, the sales data and the content (price, short description, image alt text, category, SKU, GTIN, gallery, attributes, reviews, up-sells)
+* NEW: Eleven product template variables: price, discount, sale end, availability, categories, tags, GTIN, type, variation count and any attribute
+* NEW: Add-ons can adapt the product checks and the product SEO box
+* FIX: The SEO data of a post or product can no longer be read through the REST API by users who cannot edit it
+* FIX: Removing the last focus keyword now sticks after saving
+* FIX: An invalid request to the Meta SEO route returns a clear error instead of a PHP error
+* FIX: Edits typed just before clicking Update on a product, or before leaving a tab, are no longer lost
+* FIX: A failed save of the focus keywords on a product is shown, with a way to try again
+* FIX: Pressing Enter in a text field of the product SEO box no longer sends the product form
+* FIX: The product brand variable no longer raises a deprecation notice on PHP 8.4
+* FIX: The price of a simple product in its Product schema is the price the visitor sees (tax display applied)
+* FIX: Saving the social sharing window no longer copies the displayed defaults into the post, and it shows the Open Graph type "product" by default for a product
+* IMPROVE: The product SEO box follows the product form through events instead of timers, and asks the server once for the same data
+* IMPROVE: The product SEO score is shown on the Score tab and updates while you type, then the server analysis confirms it
+* IMPROVE: The product SEO analysis uses the title, content and slug currently in the form
+* IMPROVE: Product SEO tabs work with the keyboard and screen readers, the desktop / mobile switch is announced as a toggle, and tabs scroll on narrow screens
+* IMPROVE: The product SEO box respects "reduce motion" and shows a clear focus outline
+* CHANGE: A WooCommerce product has the Open Graph type "product" instead of "article", so its page no longer prints the article date and author tags
+* CHANGE: The product category variable gives the main category when one is set, instead of the first one
+* CHANGE: The new product checks can take up to 19 points off a product's content score at its next analysis
+* CHANGE: SEOPulse declares its compatibility with WooCommerce high-performance order storage
+* CHANGE: Removed an unused security field from the product SEO box
+
+= 1.9.5 =
+
+* NEW: Instant analysis in the editor: text checks and meta title and description checks update as you type, without a request
+* NEW: Readability in Spanish, German and Italian, and a readability language setting (Polylang and WPML take priority)
+* NEW: Focus keywords match their word forms in French and English ("vélos cargos" = "vélo cargo")
+* NEW: The Keywords tab shows where each focus keyword is used (title, meta, headings, text, URL, density)
+* NEW: Cannibalisation check: lists other contents using the same focus keywords
+* NEW: Internal link suggestions can insert the link for you and are ranked by relevance
+* NEW: Table of contents check on long content, and three title checks: number, power word, emotional tone
+* NEW: Optional highlighting of paragraphs over 150 words in the block editor
+* FIX: Keyword matching ignores accents, ligatures and typographic apostrophes, and matches whole words only
+* FIX: Sidebar keyword count, density and "in title" indicator always showed 0
+* FIX: The dashboard counter of images without alt text stayed at 0
+* FIX: Unrendered shortcodes are no longer counted as words
+* FIX: Meta checks refresh after the meta or social fields are saved
+* FIX: Server analysis follows every change in the editor and uses the unsaved slug
+* FIX: No more "404 Not Found" in the console when a content has no saved analysis
+* FIX: Opening a sidebar tab no longer changes the score, and no provisional score is shown when the sidebar opens
+* FIX: The sidebar and the schema editor no longer load in the Site Editor, where they caused 404 requests
+* IMPROVE: Content length uses five levels (300 to 2,500 words) and a progressive penalty
+* IMPROVE: "Images in content" became "media in content": video, audio and embeds count too
+* IMPROVE: The sidebar opens with the last saved analysis instead of empty, and shows placeholders while loading
+* IMPROVE: A score held under "excellent" is explained in the metabox, the posts list and the dashboard
+* IMPROVE: Internal link suggestions leave out drafts, private, noindex and already linked contents
+* IMPROVE: Each focus keyword is analysed on its own (title, headings, text, intro, URL, density)
+* IMPROVE: Sidebar score shown as a ring; checks list problems first and fold the passed ones; issues use a coloured edge per severity
+* IMPROVE: The editor sidebar uses the WordPress 6.6+ editor API, with a fallback for older versions
+* IMPROVE: Social tab follows the title and description typed in the Search tab, shows an error with a retry button, and its network tabs work with the keyboard
+* IMPROVE: Social cards warn when the image is missing, cannot be loaded or is too small, and give the recommended size
+* IMPROVE: Facebook and LinkedIn cards show title and description counters, and the Open Graph checks moved to the Social tab
+* IMPROVE: Sidebar tabs work with the keyboard, and the sidebar renders less often while typing
+* CHANGE: The score stays below "excellent" (79 max) without a focus keyword or under 300 words
+* CHANGE: With several focus keywords, each one counts in the score (the primary keyword twice)
+* CHANGE: A language without readability rules is left out of the score instead of using English rules
+* CHANGE: The quick readability check uses the formula of the content's language; French scores rise by about 10 points
+* CHANGE: Readability and content stats are no longer repeated next to the checks
+* Tested up to WordPress 7.2
+
+= 1.9.4 =
+
+* NEW: Instant Indexing is a module with its own switch in the dashboard; turning it off stops automatic submissions
+* NEW: Cookie consent: optional consent log (proof of consent) with adjustable retention, CSV download and deletion
+* NEW: Add-ons can extend the admin header, add dashboard blocks and add Quick Wins
+* NEW: The notifications panel also lists dashboard Quick Wins of priority critical, high or medium and failing technical checks
+* FIX: Multisite: SEOPulse no longer writes a physical robots.txt on a network; each site serves its own
+* FIX: French texts now use a French readability formula and French syllable and passive-voice rules
+* FIX: The command palette was empty on SEOPulse screens other than the Dashboard
+* FIX: The breadcrumb home link on the Dashboard no longer points to an empty URL
+* FIX: Dashboard section visibility choices are saved to the user account, a hidden section can be shown again, and the switches stay in sync with the dashboard
+* IMPROVE: Critical alerts ("Blocker") can no longer be dismissed from the notifications panel
+* IMPROVE: The command palette has a single source of entries and shows them without icons
+* IMPROVE: Module switches use the WordPress toggle and have an accessible label
+* CHANGE: The "OFF" badge is no longer shown next to the menu entries of disabled modules
+
+= 1.9.3 =
+
+* NEW: Add-ons can extend the dashboard data and show a Google connection block
+* FIX: Dashboard: the per-user layout never reached the dashboard
+* FIX: Cookie consent: the optional categories of the preferences modal are no longer pre-checked
+* FIX: Cookie consent: withdrawing "statistics" consent purges the analytics cookies and reloads the page
+* FIX: Cookie consent: Google Consent Mode defaults (all denied) are always sent when the consent module is active
+* FIX: Cookie consent: Microsoft Clarity receives the consent signals
+* IMPROVE: Cookie consent: default cookie lifetime lowered to 180 days and capped at 395 days (CNIL recommendations)
+* IMPROVE: Outbound link tracking: event renamed to avoid a GA4 conflict, and "www." is ignored when comparing the site host
+
+= 1.9.2 =
+
+* NEW: llms.txt: virtual file generated from the site content, with its own settings tab
+* NEW: Local SEO "Preview & Test" tab: server-built JSON-LD preview from unsaved settings with completeness warnings, and a URL test that reports the JSON-LD found
+* NEW: Local SEO and other settings screens: confirmation window when leaving with unsaved changes (Analytics, Meta SEO, Sitemap, Logs retention, 404 Monitor)
+* NEW: Image SEO: alt and title formats and auto rename are applied (existing values are never overwritten)
+* NEW: Image template variables (name, file name, title, caption, description, alt, parent title)
+* NEW: Add-ons can filter the Local SEO JSON-LD
+* FIX: 404 Monitor and Redirections show the server's error message, and 404 Monitor log actions report failures
+* FIX: Texts missing from the translation tables in Setup wizard, Meta SEO and 404 Monitor are displayed or removed
+* FIX: Descriptions in the variable picker are translatable, and a wrong link to the image diagnostics panel is fixed
+* FIX: Breadcrumbs: post types can be deselected one by one, the selection also applies to the shortcode, template tag and JSON-LD, and the separator you set is used on the front end
+* FIX: Local SEO: the JSON-LD is no longer printed when invalid (a business name is required, and an address for local business types)
+* FIX: Local SEO: saved opening hours, area served, number of employees or founder could be lost; the setup wizard no longer overwrites existing settings
+* FIX: Local SEO: a latitude or longitude of 0 was dropped; coordinates now accept a decimal comma and are range-checked
+* FIX: Local SEO: the URL test reported "JSON-LD detected" without loading the page and fetched external URLs without protection
+* FIX: Local SEO: the address, city, country and e-mail variables were empty or failed, and the e-mail fell back to the administrator address
+* FIX: JSON-LD: URLs containing "&" were HTML-encoded, address and social profiles of Organization were never output, and the Article publisher logo fallback read the wrong option
+* FIX: The Local SEO settings page assets no longer depend on the translated menu title
+* IMPROVE: All screens use WordPress translation functions, so their texts are picked up by translation files
+* IMPROVE: JSON-LD: WebSite, Organization and Local SEO are printed in a single graph, and other SEO plugins are detected more reliably
+* IMPROVE: JSON-LD validator accepts type arrays, requires a name and address for every local business subtype, and accepts a price of 0
+* IMPROVE: Local SEO: logo as an image object, founder as a person, validated opening hours, country and ratings
+* IMPROVE: Local SEO: address geocoding goes through the server (cached 24 hours) and fills the country code
+* IMPROVE: Local SEO: "Monday to Friday" shortcut for opening hours, warnings for ignored time slots, notice that Google ignores self-declared ratings
+* IMPROVE: Local SEO: the module score rewards name, address, phone, GPS and opening hours, and reports when another SEO plugin blocks the JSON-LD
+* IMPROVE: Clearer help text for the breadcrumbs post types, and missing translations updated
+* CHANGE: Meta keywords are removed (obsolete): field, templates and tag
+* CHANGE: Local SEO: "Person" and "Place" are no longer offered as business types; a saved value falls back to "LocalBusiness"
+* CHANGE: Local SEO: the old AJAX URL test is removed; the screen uses the REST route
+
+= 1.9.1 =
+
+* FIX: Google Consent Mode works better with Google Analytics 4: GA4 is no longer initialized or fired before consent, and follows the Statistics category
+* FIX: Consent Mode default values are kept and applied before tracking starts, consistently with Google Tag Manager
+* IMPROVE: Clearer consent handling for analytics, marketing and personalization cookies
+
+= 1.9.0 =
+
+* NEW: HTML Sitemap: shortcode and block with included and excluded post types, taxonomies, dates and a limit per group
+* NEW: Video Sitemap for YouTube, Vimeo and self-hosted videos, with a "Videos" switch in the Sitemap settings
+* NEW: Multilingual: hreflang alternates, per-language sitemaps and language-aware redirections for Polylang and WPML
+* NEW: Analytics: Matomo and Microsoft Clarity, loaded only after "statistics" consent
+* NEW: Bricks Builder: the SEOPulse SEO panel is available inside the editor
+* NEW: Structured data: Article, FAQPage, HowTo, Recipe, Event, Course, VideoObject and SoftwareApplication, with an editor and JSON-LD preview in the block editor sidebar
+* NEW: Abilities API (WordPress 6.9+): five abilities for AI agents (analyze content, preview meta, resolve templates, list and create redirects), with a switch in the Headless tab
+* NEW: Object cache support with an automatic fallback when none is active
+* NEW: Stored secrets use authenticated encryption; values encrypted before are still read
+* NEW: Analytics "Custom Code" tab, independent of Google Analytics 4 (previous values are migrated)
+* NEW: Analytics "Cookie" tab with sub-tabs: Appearance, Texts, Backdrop, Main settings, Primary and Secondary buttons
+* NEW: Cookie banner colors (background, text, links, buttons with hover) with a color picker and an optional backdrop
+* FIX: The Bricks adapter was never registered
+* FIX: The list of WPML languages was always empty
+* FIX: Clearing the sitemap cache could leave outdated data
+* FIX: Saving an analysis did not refresh the dashboard SEO overview
+* FIX: The Event location check rejected multiple or virtual locations
+* FIX: Custom head and footer code only worked when GA4 was enabled, and only ran on the next page load after consent
+* IMPROVE: WooCommerce: price range for variable and grouped products, GTIN and MPN support, sale end dates
+* IMPROVE: WooCommerce: Cart, Checkout and My Account pages are noindex and removed from the sitemaps
+* IMPROVE: Image Sitemap: images from the featured image, WooCommerce galleries, gallery shortcode and block, and lazy-loaded images (up to 50 per URL)
+* IMPROVE: Faster loading: compiled classmap, indexed 404 logs and redirections, and object cache for the dashboard, analysis, sitemaps and other caches
+* IMPROVE: Headless: saving a post clears only that post's cache
+* IMPROVE: Structured data: automatic Article, FAQ, HowTo and Event step aside when a type is set in the editor panel
+* IMPROVE: Admin assets only load on SEOPulse screens
+* IMPROVE: Analytics: the "Google Analytics" tab is now "Analytics" and gathers GA4, GTM, Matomo, Clarity, exclusions and event tracking
+* IMPROVE: With the consent banner, custom code runs once "statistics" is accepted, so cached pages hold no consent-dependent code
+* IMPROVE: Banner styles use CSS variables, so the look is unchanged until a color is set
+* IMPROVE: Dashboard: better drag and drop of blocks
+
+= 1.8.0 =
+
+* NEW: Headless: an endpoint returns the SEO head data (title, description, robots, canonical, Open Graph, Twitter Card, JSON-LD) for any public URL, and a matching field on the REST responses of all public content types
+* NEW: Headless: drafts, private and password-protected content are never exposed; payloads are cached and refreshed when content or settings change
+* NEW: Headless: "Frontend URL" setting rewrites page URLs to the frontend domain
+* NEW: Headless: HTTP caching, a batch endpoint for static builds and a signed revalidation webhook
+* NEW: Headless: URLs matching a Redirections rule return the redirect instead of a 404
+* NEW: Headless: translations (hreflang) for Polylang and WPML, breadcrumbs, ready-to-render head tags, locale, Twitter, article and pagination fields
+* NEW: Headless: each part can be switched off, with an optional head for the 404 page
+* NEW: "Headless" tab in Titles & Metas to set the frontend URL, the webhook and the switches without code
+* FIX: Headless: the endpoint returned a 404 for the home page
+* FIX: Headless: the BreadcrumbList is only included when breadcrumbs are enabled
+* FIX: Meta Engine: saving a post did not clear its cached titles and descriptions
+* FIX: Meta Engine: the public meta endpoint could return SEO data for password-protected posts
+* FIX: Gutenberg blocks (FAQ, HowTo, Table of Contents, Schema, Review, Product Grid) were missing after a fresh install from the ZIP
+* FIX: Titles & Metas: saving returned a 400 error while the global settings were still empty
+* FIX: Meta Engine: a post built with a Divi-style shortcode could cause a fatal error
+* FIX: Structured data: Organization and BreadcrumbList were printed twice, and Breadcrumb and Local SEO JSON-LD were printed even when another SEO plugin was active
+* FIX: Structured data: a FAQPage or HowTo from a Schema block was duplicated by the automatic providers
+* FIX: Structured data: Article publisher and Product seller now reference the page's Organization instead of repeating it
+* FIX: Headless: the payload includes the Local SEO Organization and the Schema block nodes
+* FIX: Site Editor: a PHP notice about unregistered style dependencies on block themes
+* IMPROVE: Headless: on a cold cache, at most 20 payloads are built per request, the others in the background
+* IMPROVE: Headless: payloads carry a version, the route publishes a JSON schema, and cache invalidation is scoped to the changed post
+* IMPROVE: Headless: short cache for "not found" results, and image sizes read for images outside the media library
+
+= 1.7.0 =
+
+* NEW: Page Builders module: the SEOPulse SEO analysis sidebar inside Live Composer, Kubio and the Elementor Page Settings panel
+* NEW: Rank Math import also migrates archive settings, the Organization, social profiles and the IndexNow key
+* NEW: Local SEO: 150+ business types grouped by category, and an "Additional Types" field (up to 3 in total)
+* FIX: Content Analysis: the "Open Graph tags are not configured" and "Twitter Cards are not configured" recommendations always appeared
+* FIX: Content Analysis: with several focus keywords, the meta title and description checks only evaluated the first
+* FIX: Rank Math import: no more raw placeholders in titles and descriptions, WooCommerce primary category and the "Include images" sitemap setting are imported
+* FIX: Migration: a fatal error could prevent SEOPress from being detected, and some SEO plugins were not detected as importable
+* FIX: Tools: the All in One SEO import panel was missing some styles, and the default path of import files is corrected
+* FIX: Dashboard: the Setup Wizard card, once auto-hidden, can be re-enabled from the visibility panel
+* FIX: Local SEO: the selected business type was reset on every save, and types offered in the form were rejected by the validator
+* FIX: Local SEO: REST routes now require the same permission as the settings page
+* FIX: Instant Indexing: enabling IndexNow could leave it disabled, Google Indexing submissions were skipped, and "Test Connection" always reported success
+* FIX: Instant Indexing: non-public post types are no longer submitted, and the Activity Log "Refresh" button sends a single request
+* IMPROVE: Setup wizard: general performance improvements
+* IMPROVE: Migration from SEOPress, Yoast SEO, Rank Math and All in One SEO runs in resumable batches with live progress, preventing timeouts on large sites
+* IMPROVE: Instant Indexing: submissions run in the background, so publishing is no longer slowed down
+
+= 1.6.0 =
+
+* NEW: WooCommerce Product SEO: a dedicated "SEOPulse SEO" box on the product edit screen
+* NEW: WooCommerce variables in the variable picker
+* NEW: Local SEO: opening hours use a clock-icon time picker, with AM/PM support
+* FIX: Meta Template Engine: the page URL variable gave the internal request URL in the admin live preview
+* FIX: Meta Template Engine: canonical and Open Graph URL could be empty for a product never saved
+* FIX: The WooCommerce product screen no longer shows the "SEO Analysis" panel twice
+* FIX: Fatal error on WooCommerce order edit pages with high-performance order storage
+* FIX: Sitemap: "Disable native WordPress sitemap" now really disables it
+* FIX: Redirects: the Nginx export no longer produces an invalid configuration (special characters, unsupported status codes, unclear order)
+* IMPROVE: Graphical improvements and optimized loading of styles
+
+= 1.5.0 =
+
+* NEW: Notification panel items have a "Dismiss" button; dismissed notifications are kept per user
+* FIX: Dismissed notifications could reappear when a module name contained uppercase or special characters
+* FIX: Toggling a module updates the notification panel and its badge without a page reload
+* FIX: Editor sidebar: the meta title and description counters and checks use the resolved value of dynamic variables
+* FIX: Posts list "SEO" column shows the resolved title and description instead of the raw variables
+* FIX: Score badge colors on the posts list were not applied
+* FIX: Module pages: the disabled state renders correctly, and module toggles redirect to the module page
+* IMPROVE: The admin stylesheet loads only when the module is enabled
+
+= 1.4.0 =
+
+* NEW: Robots.txt: "Load current robots.txt" button fills the editor with the current content
+* FIX: Sitemap settings: the "View Sitemap" link follows the "Disable native WordPress sitemap" setting
+* FIX: Robots.txt: no more duplicate headers after a load-edit-save cycle
+* FIX: Author variables resolve when only the post is known (headless API, editor preview)
+* FIX: Admin template live preview no longer resolves every contextual variable to empty
+* FIX: Editor sidebar: the modal loads its CSS, and the search and social previews show the resolved title and description
+* IMPROVE: Graphical improvements and a lighter React codebase
+
+= 1.3.0 =
+
+* NEW: Analytics & Cookie Consent: settings page for the Google Analytics 4 and Google Tag Manager scripts
+* NEW: Admin header on all React pages
+* FIX: Local SEO: number of employees and area served (region and country) reverted on page reload
+* IMPROVE: Lighter CSS files and reworked React pages
+
+= 1.2.1 =
+
+* FIX: Dashboard blank: mount errors are now shown instead of silently leaving the dashboard empty
+* FIX: Dashboard header: an unsafe access could crash the whole page
+
+= 1.2.0 =
+
+* NEW: Dashboard and SEO Overview widget fully migrated to React, with live data
+* NEW: "See all" toggle on the Recent Analyses widget
+* NEW: 404 Monitor: test email shows the SMTP error message when sending fails
+* FIX: 404 Monitor settings did not refresh after saving
+* FIX: Editor sidebar: the score gauge is drawn correctly despite Gutenberg style resets
+* FIX: Open Graph and Twitter Card global settings were saved but never applied on the front end
+* FIX: Third-party admin notices no longer appear on SEOPulse pages
+* FIX: French translations were not displayed on Meta SEO, Local SEO, Redirections, Sitemap and Log Viewer pages
+* IMPROVE: General CSS cleanup
+
+= 1.1.0 =
+
+* NEW: "See all" toggle on the Quick Wins and Images to Fix dashboard widgets
+* NEW: Command palette (Ctrl+K) and SEO score in the admin bar
+* NEW: The Modules Panel block can be dragged to the left or right column of the dashboard
+* FIX: Fatal error on the Setup Wizard
+* IMPROVE: SEO Health Status widget: animated score sparkline and live score in the KPI badge
+* IMPROVE: Recent Analyses widget
+
+= 1.0.1 =
+
+Tested up to WordPress 7.0
+
+= 1.0.0 =
+
+Initial release.

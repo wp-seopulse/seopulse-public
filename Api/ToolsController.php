@@ -21,6 +21,7 @@ use SEOPulse\Core\Constants\Options;
 use SEOPulse\Core\Constants\PostMeta;
 use SEOPulse\Core\Security\Capabilities;
 use SEOPulse\Core\Security\EditorAccess;
+use SEOPulse\Core\Settings\ConfigImportSanitizer;
 use SEOPulse\Core\Settings\Preferences;
 use SEOPulse\Core\Traits\ExportableConfigTrait;
 use WP_Error;
@@ -42,6 +43,11 @@ use WP_REST_Server;
 class ToolsController extends RestController
 {
     use ExportableConfigTrait;
+
+    /**
+     * Largest configuration file accepted by the import (bytes). A real export is a few tens of KB.
+     */
+    public const MAX_IMPORT_BYTES = 1048576;
 
     /**
      * Constructor
@@ -336,6 +342,13 @@ class ToolsController extends RestController
      */
     public function handle_import(WP_REST_Request $request): WP_REST_Response|WP_Error
     {
+        if (strlen((string) $request->get_body()) > self::MAX_IMPORT_BYTES) {
+            return $this->error(
+                __('The configuration file is too large.', 'seopulse'),
+                413,
+            );
+        }
+
         $body = $request->get_json_params();
 
         if (empty($body) || !is_array($body)) {
@@ -356,7 +369,8 @@ class ToolsController extends RestController
         $backup_created = $this->createConfigBackup('pre_import');
 
         // 3. Apply the configuration
-        $result = $this->apply_import($body['modules']);
+        $ignored = [];
+        $result  = $this->apply_import($body['modules'], $ignored);
 
         if (is_wp_error($result)) {
             return $result;
@@ -367,6 +381,7 @@ class ToolsController extends RestController
                 'message'         => __('Configuration imported successfully.', 'seopulse'),
                 'backup_created'  => $backup_created,
                 'modules_updated' => $result,
+                'ignored_keys'    => $ignored,
             ],
         );
     }
@@ -450,9 +465,10 @@ class ToolsController extends RestController
      * Applies the imported configuration
      *
      * @param array<string, array<string, mixed>> $modules Module data
+     * @param list<string> $ignored Receives the keys dropped by the cleaning ("module.key").
      * @return array<string>|WP_Error List of updated modules
      */
-    private function apply_import(array $modules)
+    private function apply_import(array $modules, array &$ignored = [])
     {
         $updated = [];
         $errors  = [];
@@ -463,6 +479,11 @@ class ToolsController extends RestController
             if (!isset($exportable[ $key ])) {
                 continue;
             }
+
+            // Nothing from the file reaches an option as it is.
+            $clean    = ConfigImportSanitizer::sanitize((string) $key, $data);
+            $data     = $clean['data'];
+            $ignored  = array_merge($ignored, $clean['ignored']);
 
             $option_name = $exportable[ $key ];
             $result      = update_option($option_name, $data);

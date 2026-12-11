@@ -129,6 +129,13 @@ class AIOSeoMigrator extends AbstractMigrator
             $modules['verification'] = $verif_count;
         }
 
+        if ($this->hasRedirectsTable()) {
+            $redirections = $this->countRedirectRows();
+            if ($redirections > 0) {
+                $modules['redirections'] = $redirections;
+            }
+        }
+
         return $modules;
     }
 
@@ -139,6 +146,113 @@ class AIOSeoMigrator extends AbstractMigrator
     {
         $this->importMetaSeoGlobal($result, $overwrite);
         $this->importAioseoVerificationCodes($result, $overwrite);
+        $this->importRedirections($result, $overwrite);
+    }
+
+    /**
+     * Whether the redirections table of AIOSEO Pro exists.
+     */
+    private function hasRedirectsTable(): bool
+    {
+        global $wpdb;
+
+        $table = $wpdb->prefix . self::AI_TABLE_REDIRECTS;
+
+        return $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) === $table;
+    }
+
+    /**
+     * Imports the rows of wp_aioseo_redirects (AIOSEO Pro) as SEOPulse redirection rules.
+     *
+     * The table is read in slices, each row goes through {@see AioseoRedirectRule} and the rule
+     * is created by RedirectRepository, which validates patterns and hashes the address. A
+     * rule already on the same address is kept unless overwrite is on.
+     *
+     * @param array<string, mixed> &$result Accumulated result.
+     */
+    private function importRedirections(array &$result, bool $overwrite): void
+    {
+        global $wpdb;
+
+        if (!$this->hasRedirectsTable()) {
+            return;
+        }
+
+        $repository = new \SEOPulse\Modules\Redirections\RedirectRepository();
+        $skipped    = [];
+        $created    = 0;
+
+        if (!$repository->tableExists()) {
+            $skipped['unavailable'] = $this->countRedirectRows();
+        } else {
+            $table  = $wpdb->prefix . self::AI_TABLE_REDIRECTS;
+            $offset = 0;
+            $slice  = 500;
+
+            do {
+                /** @var list<array<string, mixed>> $rows */
+                $rows = (array) $wpdb->get_results(
+                    $wpdb->prepare("SELECT * FROM {$table} ORDER BY id LIMIT %d OFFSET %d", $slice, $offset),
+                    ARRAY_A,
+                );
+
+                foreach ($rows as $row) {
+                    $converted = AioseoRedirectRule::from($row);
+
+                    if ([] === $converted['rules']) {
+                        $skipped[ $converted['skipped'] ] = ($skipped[ $converted['skipped'] ] ?? 0) + 1;
+                        continue;
+                    }
+
+                    $outcome = 'created';
+
+                    foreach ($converted['rules'] as $rule) {
+                        $existing = $repository->findBySource((string) $rule['source_url']);
+
+                        if ([] !== $existing) {
+                            if (!$overwrite) {
+                                $outcome = 'exists';
+                                continue;
+                            }
+
+                            $repository->update((int) $existing[0]['id'], $rule);
+                            continue;
+                        }
+
+                        if (false === $repository->create($rule)) {
+                            $outcome = 'invalid';
+                            break;
+                        }
+                    }
+
+                    if ('created' === $outcome) {
+                        ++$created;
+                    } else {
+                        $skipped[ $outcome ] = ($skipped[ $outcome ] ?? 0) + 1;
+                    }
+                }
+
+                $offset += $slice;
+            } while (count($rows) === $slice);
+        }
+
+        if ($created > 0) {
+            \SEOPulse\Modules\Redirections\RedirectState::invalidate();
+            $result['options_imported'][] = 'redirections';
+        }
+
+        foreach (AioseoRedirectRule::warnings($skipped) as $warning) {
+            $result['warnings'][] = $warning;
+        }
+    }
+
+    private function countRedirectRows(): int
+    {
+        global $wpdb;
+
+        $table = $wpdb->prefix . self::AI_TABLE_REDIRECTS;
+
+        return (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table}"); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
     }
 
     /**
@@ -195,8 +309,9 @@ class AIOSeoMigrator extends AbstractMigrator
      * {@inheritDoc}
      *
      * Queries wp_aioseo_posts in a single SELECT instead of per-field
-     * get_post_meta() calls. Redirects are fetched from wp_aioseo_redirects
-     * (available only in AIOSEO Pro — gracefully skipped otherwise).
+     * get_post_meta() calls. Redirections are not read here: every one of them, including those
+     * attached to a post, is a row of wp_aioseo_redirects and is imported as a whole by
+     * importRedirections().
      */
     protected function importSinglePostMeta(int $post_id, bool $overwrite): int
     {
@@ -238,12 +353,6 @@ class AIOSeoMigrator extends AbstractMigrator
         $primary_term = $this->extractPrimaryCategory((string) ($row['primary_term'] ?? ''));
         if ($primary_term > 0) {
             $imported += $this->importPrimaryCategory($post_id, $primary_term, $overwrite);
-        }
-
-        // ── Redirect (Pro only — table existence is checked inside) ──
-        $redirect = $this->fetchRedirect($post_id);
-        if ($redirect !== null) {
-            $imported += $this->importRedirection($post_id, $redirect['url'], $redirect['type'], $overwrite);
         }
 
         return $imported;
@@ -598,48 +707,6 @@ class AIOSeoMigrator extends AbstractMigrator
         }
 
         return 0;
-    }
-
-    /**
-     * Fetches a redirect entry from wp_aioseo_redirects for a given post.
-     *
-     * The redirects table only exists in AIOSEO Pro. Its presence is checked
-     * before querying; null is returned gracefully for the free version.
-     *
-     * @param int $post_id
-     * @return array{url: string, type: string}|null
-     */
-    private function fetchRedirect(int $post_id): ?array
-    {
-        global $wpdb;
-
-        $table = $wpdb->prefix . self::AI_TABLE_REDIRECTS;
-
-        // Use %s with LIKE only after escaping wildcards to avoid SQL issues
-        $like = $wpdb->esc_like($table);
-        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $like)) !== $table) {
-            return null;
-        }
-
-        /** @var array<string, string>|null $row */
-        $row = $wpdb->get_row(
-            $wpdb->prepare(
-                "SELECT target, type FROM {$table}
-                 WHERE source_post_id = %d AND enabled = 1
-                 ORDER BY id DESC LIMIT 1",
-                $post_id,
-            ),
-            ARRAY_A,
-        );
-
-        if (empty($row)) {
-            return null;
-        }
-
-        return [
-            'url'  => (string) ($row['target'] ?? ''),
-            'type' => (string) ($row['type']   ?? '301'),
-        ];
     }
 
     // ──────────────────────────────────────────────

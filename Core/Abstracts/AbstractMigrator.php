@@ -613,7 +613,7 @@ abstract class AbstractMigrator
      *
      * @param int $post_id Post ID
      * @param string $redirect_url Redirect URL
-     * @param string $redirect_type Redirect type (301, 302, 307)
+     * @param string $redirect_type Redirect type (301, 302, 307, 308)
      * @param bool $overwrite Overwrite existing data
      * @return int Number of imported fields (0 or 2)
      */
@@ -623,20 +623,16 @@ abstract class AbstractMigrator
             return 0;
         }
 
-        $existing_url = get_post_meta($post_id, PostMeta::REDIRECT_URL, true);
+        $post = get_post($post_id);
 
-        if (empty($existing_url) || $overwrite) {
-            update_post_meta($post_id, PostMeta::REDIRECT_URL, esc_url_raw($redirect_url));
-            update_post_meta(
-                $post_id,
-                PostMeta::REDIRECT_TYPE,
-                in_array($redirect_type, ['301', '302', '307'], true) ? $redirect_type : '301',
-            );
-
-            return 2;
+        if (!$post instanceof \WP_Post) {
+            return 0;
         }
 
-        return 0;
+        // Since 2.0.0 the redirection is a rule of the Redirections module. When it cannot be created yet
+        // (module off, post without address), the service keeps the value in the legacy meta and converts it
+        // the first time the post is opened.
+        return (new \SEOPulse\Modules\Redirections\PostRedirect())->import($post, $redirect_url, $redirect_type, $overwrite);
     }
 
     /**

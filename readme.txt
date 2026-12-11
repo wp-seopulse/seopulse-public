@@ -5,7 +5,7 @@ Donate link: https://www.seopulse.citrus-design.fr
 Tags: seo, xml sitemap, schema, local seo, redirections
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 1.9.6
+Stable tag: 2.0.0
 Requires PHP: 8.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -378,6 +378,38 @@ Use the WordPress.org support forum.
 Yes. All features are accessible via REST endpoints under `/wp-json/seopulse/v1/`.
 
 == Changelog ==
+
+= 2.0.0 =
+
+* NEW: Redirect a post from its own editor (switch, destination, type 301/302/307/308). It is stored as a Redirections rule and follows the post. Filter: `seopulse_post_redirect_capability`. REST: `/seopulse/v1/meta-seo/{id}/redirect`
+* NEW: Role restriction in the editor: Tools > Roles can block the SEO box and/or the content analysis per role. Filter: `seopulse_editor_access`. REST: `/tools/editor-access`
+* NEW: "Check the published page" in the sidebar compares what the page prints with what SEOPulse builds (title, description, noindex, canonical, Open Graph, H1, JSON-LD, other SEO plugins). REST: `/seopulse/v1/meta-seo/{id}/rendered-check`
+* NEW: "SEO check" panel in the pre-publish checklist of the block editor. It never blocks publishing
+* NEW: The primary category can be chosen in the block editor sidebar. REST: `/seopulse/v1/meta-seo/{id}/extras`
+* NEW: "Exclude from the sitemap" switch in the "Advanced" section of the block editor sidebar
+* NEW: The search preview switches between desktop and mobile and shows title and description width in pixels
+* NEW: Variations of a variable product are listed as variants in its Product schema (`ProductGroup`, `hasVariant`). Filters: `seopulse_product_schema_variants`, `seopulse_product_schema_variant_limit`
+* NEW: The product SEO box is also saved with the product form, so no edit is lost
+* NEW: Add-ons can add a tab to the product SEO box with the JS filter `seopulse.productMetabox.tabs`
+* NEW: Add-ons and themes can add panels to the SEOPulse sidebar with `window.SEOPulse.sidebar.registerPanel()`
+* NEW: Universal SEO bubble for page builders without an adapter (Beaver Builder, Avada, Oxygen, Divi, Breakdance, Brizy, Visual Composer, Themify)
+* NEW: admin-ajax fallback when `/wp-json/` is blocked, limited to the `seopulse/v1` namespace. Disable with the filter `seopulse_rest_ajax_fallback`
+* NEW: In the block editor, SEO fields are saved with the post (registered meta `_seopulse_meta_seo`) and join its undo history. Filter: `seopulse_entity_meta_save`
+* NEW: Dark mode for the SEOPulse admin (light, dark or auto), saved per user. Filters: `seopulse_admin_theme_default`, `seopulse_admin_theme_enabled`
+* FIX: A variable or grouped WooCommerce product now prints its Product schema with the price range (`AggregateOffer`)
+* FIX: Per-post redirections imported from Yoast, SEOPress and All in One SEO are now applied as real Redirections rules
+* FIX: The classic SEO box no longer saves during an autosave or on a revision
+* FIX: The desktop / mobile switch was drawn twice on the WooCommerce product screen
+* FIX: The front bubble no longer vanishes in Divi
+* FIX: Typing in the front bubble no longer triggers the page builder shortcuts
+* FIX: An extension panel that throws now shows a notice instead of breaking the sidebar
+* IMPROVED: The robots directive is now four switches (noindex, nofollow, noimageindex, nosnippet). The stored value is unchanged
+* IMPROVED: "Freeze modified date" is now a toggle in the Publish box and the post status panel
+* IMPROVED: Redesigned Score tab in the classic editor box
+* IMPROVED: Richer front bubble panel: summary, live preview, Social, Advanced and Settings tabs
+* IMPROVED: Lighter package: import tool logos resized (about 135 KB saved)
+* CHANGED: Sitemap settings of a content moved into the SEOPulse box (classic) and the "Advanced" section (block editor). Meta keys unchanged
+* CHANGED: The classic editor now shows the React SEO box for all content types. Filter `seopulse_classic_react_metabox` switches back to the PHP box
 
 = 1.9.6 =
 

@@ -392,7 +392,10 @@ class SchemaValidator
             $offers = $offers[0];
         }
 
-        if (!is_array($offers) || !isset($offers['price']) || $offers['price'] === '' || empty($offers['priceCurrency'])) {
+        // An AggregateOffer (variable or grouped product) gives a price range: lowPrice stands for price.
+        $price_key = is_array($offers) && ($offers['@type'] ?? '') === 'AggregateOffer' ? 'lowPrice' : 'price';
+
+        if (!is_array($offers) || !isset($offers[ $price_key ]) || $offers[ $price_key ] === '' || empty($offers['priceCurrency'])) {
             $this->error = 'Product offers must include price and priceCurrency';
 
             return false;

@@ -17,6 +17,7 @@ if (!defined('ABSPATH')) {
 
 use SEOPulse\Core\Abstracts\RestController;
 use SEOPulse\Core\Constants\PostMeta;
+use SEOPulse\Core\Security\EditorAccess;
 use SEOPulse\Modules\Content\KeywordStemming;
 use SEOPulse\Modules\Content\KeywordUsageFinder;
 use SEOPulse\Modules\Content\LinkSuggester;
@@ -57,6 +58,27 @@ class AnalysisController extends RestController
         $this->rest_base        = 'analyze';
         $this->score_calculator = new ScoreCalculator();
         $this->cache            = new CacheManager();
+    }
+
+    /**
+     * The analysis routes need the right to edit and a role that is not blocked from the content analysis.
+     *
+     * @param WP_REST_Request $request Request
+     * @return bool|WP_Error
+     */
+    public function check_permissions(WP_REST_Request $request)
+    {
+        $allowed = parent::check_permissions($request);
+
+        if (true !== $allowed) {
+            return $allowed;
+        }
+
+        if (!EditorAccess::can(EditorAccess::ANALYSIS)) {
+            return new WP_Error('rest_forbidden', __('Your role cannot use the content analysis.', 'seopulse'), ['status' => 403]);
+        }
+
+        return true;
     }
 
     /**

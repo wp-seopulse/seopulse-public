@@ -56,7 +56,8 @@ class PageBuildersModule implements ExecuteHooks, ModuleInterface
     }
 
     /**
-     * Registers WordPress hooks — admin-only, no frontend footprint.
+     * Registers WordPress hooks. The builder panels are admin-only; the only front-end hook is the bubble for
+     * builders without an adapter, which prints nothing unless one of them is editing a page.
      *
      * @return void
      */
@@ -67,6 +68,9 @@ class PageBuildersModule implements ExecuteHooks, ModuleInterface
         (new LiveComposerIntegration())->hooks();
         (new KubioIntegration())->hooks();
         (new BricksIntegration())->hooks();
+
+        // Builders without an adapter: a bubble on the front, while they edit a page.
+        (new FrontBubble())->hooks();
     }
 
     /**

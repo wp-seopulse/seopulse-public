@@ -20,6 +20,7 @@ use SEOPulse\Core\Abstracts\RestController;
 use SEOPulse\Core\Constants\Options;
 use SEOPulse\Core\Constants\PostMeta;
 use SEOPulse\Core\Security\Capabilities;
+use SEOPulse\Core\Security\EditorAccess;
 use SEOPulse\Core\Settings\Preferences;
 use SEOPulse\Core\Traits\ExportableConfigTrait;
 use WP_Error;
@@ -131,6 +132,30 @@ class ToolsController extends RestController
             ],
         );
 
+        // Who may use SEOPulse inside the editor (role blocking). Administrators only, like the role manager.
+        register_rest_route(
+            $this->namespace,
+            '/' . $this->rest_base . '/editor-access',
+            [
+                [
+                    'methods'             => WP_REST_Server::READABLE,
+                    'callback'            => [$this, 'get_editor_access'],
+                    'permission_callback' => [$this, 'check_role_manager_permissions'],
+                ],
+                [
+                    'methods'             => WP_REST_Server::CREATABLE,
+                    'callback'            => [$this, 'save_editor_access'],
+                    'permission_callback' => [$this, 'check_role_manager_permissions'],
+                    'args'                => [
+                        'grants' => [
+                            'type'     => 'object',
+                            'required' => true,
+                        ],
+                    ],
+                ],
+            ],
+        );
+
         // Role manager (ADM-01). Strictly manage_options: it must not be delegable, or a delegated
         // role could grant itself every other area.
         register_rest_route(
@@ -229,6 +254,32 @@ class ToolsController extends RestController
         Capabilities::update(is_array($grants) ? $grants : []);
 
         return $this->success(Capabilities::matrix());
+    }
+
+    /**
+     * GET /tools/editor-access: which roles may use the SEO box and the content analysis in the editor.
+     *
+     * @param WP_REST_Request $request Request
+     * @return WP_REST_Response
+     */
+    public function get_editor_access(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->success(EditorAccess::matrix());
+    }
+
+    /**
+     * POST /tools/editor-access: applies a role × feature matrix (true = allowed).
+     *
+     * @param WP_REST_Request $request Request
+     * @return WP_REST_Response
+     */
+    public function save_editor_access(WP_REST_Request $request): WP_REST_Response
+    {
+        $grants = $request->get_param('grants');
+
+        EditorAccess::update(is_array($grants) ? $grants : []);
+
+        return $this->success(EditorAccess::matrix());
     }
 
     /**

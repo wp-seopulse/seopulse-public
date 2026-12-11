@@ -122,6 +122,11 @@ class ElementorIntegration
      */
     public function enqueue_panel_assets(): void
     {
+        // A role blocked from the SEO box gets no panel.
+        if (!\SEOPulse\Core\Security\EditorAccess::can(\SEOPulse\Core\Security\EditorAccess::METABOX)) {
+            return;
+        }
+
         // Don't register the JS bundle if the current document is excluded.
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only; used only to look up the current document, no form data is processed.
         $post_id = isset($_GET['post']) ? (int) sanitize_text_field(wp_unslash($_GET['post'])) : 0;

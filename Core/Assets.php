@@ -120,7 +120,8 @@ class Assets implements ExecuteHooks
         }
 
         // WooCommerce product edit screen: load the dedicated product metabox bundle.
-        if ($this->is_product_editor($hook)) {
+        if (($this->is_product_editor($hook) || $this->is_react_box_editor($hook))
+            && \SEOPulse\Core\Security\EditorAccess::can(\SEOPulse\Core\Security\EditorAccess::METABOX)) {
             $this->enqueue_product_metabox_assets();
         }
     }
@@ -157,6 +158,31 @@ class Assets implements ExecuteHooks
         $screen = get_current_screen();
 
         return $screen && $screen->post_type === 'product';
+    }
+
+    /**
+     * Checks if the classic editor shows the React SEO box for this post (2.0.0: every post type that has the
+     * SEOPulse box, not only products).
+     *
+     * @param string $hook Current page
+     * @return bool
+     */
+    private function is_react_box_editor(string $hook): bool
+    {
+        if (!$this->is_post_editor($hook) || $this->is_block_editor_screen()) {
+            return false;
+        }
+
+        $screen = get_current_screen();
+        $post   = get_post();
+
+        if (!$screen || !$post instanceof \WP_Post) {
+            return false;
+        }
+
+        $types = apply_filters('seopulse_meta_seo_post_types', \SEOPulse\Modules\MetaSeo\MetaSeoModule::meta_box_post_types());
+
+        return in_array($screen->post_type, $types, true) && \SEOPulse\Modules\MetaSeo\MetaSeoModule::use_react_box($post);
     }
 
     /**
@@ -335,6 +361,7 @@ class Assets implements ExecuteHooks
             'restUrl'  => rest_url('seopulse/v1'),
             'nonce'    => wp_create_nonce('wp_rest'),
             'postId'   => $current_post_id,
+            'access'   => ['analysis' => \SEOPulse\Core\Security\EditorAccess::can(\SEOPulse\Core\Security\EditorAccess::ANALYSIS)],
             'i18n'     => [
                 'analyzeButton'        => __('Analyze SEO', 'seopulse'),
                 'analysisFailed'       => __('Analysis failed. Please try again.', 'seopulse'),
@@ -382,6 +409,11 @@ class Assets implements ExecuteHooks
             return;
         }
 
+        // A role blocked from the SEO box gets no sidebar.
+        if (!\SEOPulse\Core\Security\EditorAccess::can(\SEOPulse\Core\Security\EditorAccess::METABOX)) {
+            return;
+        }
+
         $asset_path = SEOPULSE_PLUGIN_DIR . 'assets/build/editor-sidebar.asset.php';
 
         if (!file_exists($asset_path)) {
@@ -419,6 +451,7 @@ class Assets implements ExecuteHooks
                 'restUrl'  => rest_url('seopulse/v1'),
                 'nonce'    => wp_create_nonce('wp_rest'),
                 'postId'   => $current_post_id,
+                'access'   => ['analysis' => \SEOPulse\Core\Security\EditorAccess::can(\SEOPulse\Core\Security\EditorAccess::ANALYSIS)],
                 'language' => \SEOPulse\Services\GoogleSuggestClient::detectLanguage(),
                 'softKeywordMatch' => \SEOPulse\Core\Text\KeywordMatcher::isSoft(),
                 'i18n'     => [
@@ -603,6 +636,7 @@ class Assets implements ExecuteHooks
          * `commands` lists the command palette entries (same shape as
          * `seopulse_command_palette_items`), `isProActive` is switched on by SEOPulse PRO,
          * `brandName` (optional) is shown in the breadcrumb between the home icon and the page title, e.g. a white label name.
+         * `theme` (2.0.0) is the colour theme of the current user: `light`, `dark` or `auto`.
          *
          * @since 1.9.5
          * @param array<string, mixed> $data Header data.
@@ -614,6 +648,10 @@ class Assets implements ExecuteHooks
             'isProActive'    => false,
             'brandName' => '',
             'commands' => $this->get_command_palette_items(),
+            // Admin colour theme of the current user (light | dark | auto) and the
+            // core REST route that stores it (user meta, see Admin/AdminTheme.php).
+            'theme' => \SEOPulse\Admin\AdminTheme::get_mode(),
+            'themeRestUrl' => rest_url('wp/v2/users/me'),
         ], $hook);
 
         // Normalise what add-ons returned. The brand name is only honoured for add-ons

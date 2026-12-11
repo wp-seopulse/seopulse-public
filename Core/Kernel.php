@@ -501,6 +501,9 @@ abstract class Kernel
         // ADM-01: SEOPulse capabilities (administrators hold them all, other roles via the role manager).
         Security\Capabilities::register();
 
+        // REST requests of the editor replayed through admin-ajax when /wp-json/ is blocked.
+        Rest\AjaxFallback::register();
+
         /**
          * Fires after the core container and module registry are built.
          *

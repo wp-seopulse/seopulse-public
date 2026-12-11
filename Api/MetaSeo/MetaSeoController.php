@@ -18,6 +18,12 @@ use SEOPulse\Modules\MetaSeo\Engine\MetaEngine;
 use SEOPulse\Modules\MetaSeo\Head\VerificationTags;
 use SEOPulse\Modules\MetaSeo\MetaSeoDefaults;
 use SEOPulse\Modules\MetaSeo\ProductPreviewData;
+use SEOPulse\Core\Security\EditorAccess;
+use SEOPulse\Modules\MetaSeo\PrimaryCategory;
+use SEOPulse\Modules\MetaSeo\RenderedCheck\RenderedCheckService;
+use SEOPulse\Modules\MetaSeo\RobotsDirectives;
+use SEOPulse\Modules\Sitemap\PostSitemapSettings;
+use SEOPulse\Modules\Redirections\PostRedirect;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -87,6 +93,60 @@ class MetaSeoController extends RestController
                             'type'     => 'integer',
                         ],
                     ],
+                ],
+            ],
+        );
+
+        // GET|POST|DELETE /seopulse/v1/meta-seo/{post_id}/redirect : the redirection of one post.
+        register_rest_route(
+            $this->namespace,
+            '/' . $this->rest_base . '/(?P<post_id>\d+)/redirect',
+            [
+                [
+                    'methods'             => 'GET',
+                    'callback'            => [$this, 'get_post_redirect'],
+                    'permission_callback' => [$this, 'check_edit_post_permission'],
+                ],
+                [
+                    'methods'             => 'POST',
+                    'callback'            => [$this, 'save_post_redirect'],
+                    'permission_callback' => [$this, 'check_post_redirect_permission'],
+                ],
+                [
+                    'methods'             => 'DELETE',
+                    'callback'            => [$this, 'delete_post_redirect'],
+                    'permission_callback' => [$this, 'check_post_redirect_permission'],
+                ],
+            ],
+        );
+
+        // GET|POST /seopulse/v1/meta-seo/{post_id}/extras : primary category and sitemap exclusion.
+        register_rest_route(
+            $this->namespace,
+            '/' . $this->rest_base . '/(?P<post_id>\d+)/extras',
+            [
+                [
+                    'methods'             => 'GET',
+                    'callback'            => [$this, 'get_post_extras'],
+                    'permission_callback' => [$this, 'check_edit_post_permission'],
+                ],
+                [
+                    'methods'             => 'POST',
+                    'callback'            => [$this, 'save_post_extras'],
+                    'permission_callback' => [$this, 'check_edit_post_permission'],
+                ],
+            ],
+        );
+
+        // POST /seopulse/v1/meta-seo/{post_id}/rendered-check : what the public page really prints.
+        register_rest_route(
+            $this->namespace,
+            '/' . $this->rest_base . '/(?P<post_id>\d+)/rendered-check',
+            [
+                [
+                    'methods'             => 'POST',
+                    'callback'            => [$this, 'run_rendered_check'],
+                    'permission_callback' => [$this, 'check_edit_post_permission'],
                 ],
             ],
         );
@@ -299,6 +359,232 @@ class MetaSeoController extends RestController
 
         return $this->success(['schema' => $schema]);
     }
+    /**
+     * Every post route of the box needs the right to edit the post and a role that is not blocked from the box.
+     *
+     * @param WP_REST_Request $request Request
+     * @return bool|\WP_Error
+     */
+    public function check_edit_post_permission(WP_REST_Request $request)
+    {
+        $allowed = parent::check_edit_post_permission($request);
+
+        if (true !== $allowed) {
+            return $allowed;
+        }
+
+        if (!EditorAccess::can(EditorAccess::METABOX)) {
+            return new \WP_Error('rest_forbidden', __('Your role cannot edit the SEO of contents.', 'seopulse'), ['status' => 403]);
+        }
+
+        return true;
+    }
+
+    /**
+     * A redirection changes what visitors and search engines get for an address: it asks for the right to
+     * publish that kind of content, not only to edit it (a contributor can write a draft, not redirect a page).
+     *
+     * @param WP_REST_Request $request Request
+     * @return bool|\WP_Error
+     */
+    public function check_post_redirect_permission(WP_REST_Request $request)
+    {
+        $allowed = $this->check_edit_post_permission($request);
+
+        if (true !== $allowed) {
+            return $allowed;
+        }
+
+        $post = get_post((int) $request->get_param('post_id'));
+        $cap  = 'publish_posts';
+
+        if ($post instanceof \WP_Post) {
+            $type = get_post_type_object($post->post_type);
+            $cap  = $type && isset($type->cap->publish_posts) ? (string) $type->cap->publish_posts : 'publish_posts';
+        }
+
+        /**
+         * Filters the capability needed to set a redirection from a post editor.
+         *
+         * @param string $cap Capability (default: publish capability of the post type).
+         * @param \WP_Post|null $post The post.
+         */
+        $cap = (string) apply_filters('seopulse_post_redirect_capability', $cap, $post instanceof \WP_Post ? $post : null);
+
+        if (!current_user_can($cap)) {
+            return new \WP_Error('rest_forbidden', __('You do not have permission to perform this action.', 'seopulse'), ['status' => 403]);
+        }
+
+        return true;
+    }
+
+    /**
+     * Redirection of the post.
+     *
+     * @param WP_REST_Request $request Request
+     * @return WP_REST_Response|\WP_Error
+     */
+    public function get_post_redirect(WP_REST_Request $request)
+    {
+        $post = get_post((int) $request->get_param('post_id'));
+
+        if (!$post) {
+            return $this->error(__('Post not found.', 'seopulse'), 404);
+        }
+
+        $state            = (new PostRedirect())->get($post);
+        $state['can_edit'] = $this->check_post_redirect_permission($request) === true;
+
+        return $this->success($state);
+    }
+
+    /**
+     * Creates or updates the redirection of the post.
+     *
+     * @param WP_REST_Request $request Request
+     * @return WP_REST_Response|\WP_Error
+     */
+    public function save_post_redirect(WP_REST_Request $request)
+    {
+        $post = get_post((int) $request->get_param('post_id'));
+
+        if (!$post) {
+            return $this->error(__('Post not found.', 'seopulse'), 404);
+        }
+
+        $result = (new PostRedirect())->save(
+            $post,
+            rest_sanitize_boolean($request->get_param('enabled')),
+            (string) $request->get_param('target_url'),
+            (int) $request->get_param('redirect_type'),
+        );
+
+        if (is_wp_error($result)) {
+            return $result;
+        }
+
+        return $this->success($result);
+    }
+
+    /**
+     * Removes the redirection of the post.
+     *
+     * @param WP_REST_Request $request Request
+     * @return WP_REST_Response|\WP_Error
+     */
+    public function delete_post_redirect(WP_REST_Request $request)
+    {
+        $post = get_post((int) $request->get_param('post_id'));
+
+        if (!$post) {
+            return $this->error(__('Post not found.', 'seopulse'), 404);
+        }
+
+        $service = new PostRedirect();
+        $service->remove((int) $post->ID);
+
+        return $this->success($service->get($post));
+    }
+
+    /**
+     * Primary category and sitemap exclusion of the post (the "Advanced" section of the editor).
+     *
+     * @param WP_REST_Request $request Request
+     * @return WP_REST_Response|\WP_Error
+     */
+    public function get_post_extras(WP_REST_Request $request)
+    {
+        $post = get_post((int) $request->get_param('post_id'));
+
+        if (!$post) {
+            return $this->error(__('Post not found.', 'seopulse'), 404);
+        }
+
+        return $this->success($this->post_extras($post));
+    }
+
+    /**
+     * Saves the keys present in the request: `primary_category` (term ID, 0 = automatic) and `exclude_sitemap`.
+     *
+     * @param WP_REST_Request $request Request
+     * @return WP_REST_Response|\WP_Error
+     */
+    public function save_post_extras(WP_REST_Request $request)
+    {
+        $post = get_post((int) $request->get_param('post_id'));
+
+        if (!$post) {
+            return $this->error(__('Post not found.', 'seopulse'), 404);
+        }
+
+        $data = $request->get_json_params();
+        $data = is_array($data) ? $data : [];
+
+        if (array_key_exists('primary_category', $data)) {
+            if (!is_object_in_taxonomy($post->post_type, 'category')) {
+                return $this->error(__('This content type has no categories.', 'seopulse'), 400);
+            }
+
+            if (!PrimaryCategory::choose((int) $post->ID, absint($data['primary_category']))) {
+                return $this->error(__('This category does not exist.', 'seopulse'), 400);
+            }
+        }
+
+        $sitemap = [];
+        foreach (['exclude' => 'exclude_sitemap', 'priority' => 'sitemap_priority', 'changefreq' => 'sitemap_changefreq'] as $field => $key) {
+            if (array_key_exists($key, $data)) {
+                $sitemap[ $field ] = $data[ $key ];
+            }
+        }
+
+        if ([] !== $sitemap && !PostSitemapSettings::save((int) $post->ID, $sitemap)) {
+            return $this->error(__('This sitemap priority or frequency is not valid.', 'seopulse'), 400);
+        }
+
+        return $this->success($this->post_extras($post));
+    }
+
+    /**
+     * @return array<string,mixed>
+     */
+    private function post_extras(\WP_Post $post): array
+    {
+        $sitemap = PostSitemapSettings::get((int) $post->ID);
+
+        return [
+            'sitemap_priority'          => $sitemap['priority'],
+            'sitemap_changefreq'        => $sitemap['changefreq'],
+            'sitemap_news'              => $sitemap['news_enabled'],
+            'primary_category'          => (int) get_post_meta($post->ID, PrimaryCategory::META, true),
+            'supports_primary_category' => is_object_in_taxonomy($post->post_type, 'category'),
+            'exclude_sitemap'           => $sitemap['exclude'],
+            'sitemap_available'         => \SEOPulse\Core\Module\ModuleManager::instance()->isModuleEnabled('sitemap'),
+        ];
+    }
+
+    /**
+     * Fetches the public page of the post and compares its head with what SEOPulse builds.
+     *
+     * @param WP_REST_Request $request Request
+     * @return WP_REST_Response|\WP_Error
+     */
+    public function run_rendered_check(WP_REST_Request $request)
+    {
+        $post = get_post((int) $request->get_param('post_id'));
+
+        if (!$post) {
+            return $this->error(__('Post not found.', 'seopulse'), 404);
+        }
+
+        $result = (new RenderedCheckService())->check($post);
+
+        if (is_wp_error($result)) {
+            return $result;
+        }
+
+        return $this->success($result);
+    }
+
     public function get_meta_seo(WP_REST_Request $request)
     {
         $post_id = $request->get_param('post_id');
@@ -363,6 +649,7 @@ class MetaSeoController extends RestController
             'defaults'       => $defaults,
             'options'        => [
                 'robots'       => MetaSeoDefaults::get_robots_options(),
+                'robots_directives' => MetaSeoDefaults::get_robots_directive_options(),
                 'og_type'      => MetaSeoDefaults::get_og_type_options(),
                 'twitter_card' => MetaSeoDefaults::get_twitter_card_options(),
             ],
@@ -456,6 +743,11 @@ class MetaSeoController extends RestController
         }
         $merged = array_merge($existing, $sanitized);
 
+        // No directive chosen: the post follows the template of its type again.
+        if (array_key_exists('robots', $merged) && '' === $merged['robots']) {
+            unset($merged['robots']);
+        }
+
         // Save
         update_post_meta($post_id, '_seopulse_meta_seo', $merged);
 
@@ -522,47 +814,6 @@ class MetaSeoController extends RestController
      */
     private function sanitize_meta_data(array $data): array
     {
-        $sanitized = [];
-
-        $text_fields = [
-            'title',
-            'robots',
-            'author',
-            'theme_color',
-            'og_title',
-            'og_type',
-            'og_site_name',
-            'twitter_card',
-            'twitter_title',
-            'twitter_site',
-            'twitter_creator',
-            'geo_region',
-            'geo_placename',
-            'geo_position',
-        ];
-
-        $textarea_fields = ['description', 'og_description', 'twitter_description'];
-
-        $url_fields = ['og_url', 'og_image', 'twitter_image', 'canonical'];
-
-        foreach ($text_fields as $field) {
-            if (isset($data[ $field ])) {
-                $sanitized[ $field ] = sanitize_text_field($data[ $field ]);
-            }
-        }
-
-        foreach ($textarea_fields as $field) {
-            if (isset($data[ $field ])) {
-                $sanitized[ $field ] = sanitize_textarea_field($data[ $field ]);
-            }
-        }
-
-        foreach ($url_fields as $field) {
-            if (isset($data[ $field ])) {
-                $sanitized[ $field ] = esc_url_raw($data[ $field ]);
-            }
-        }
-
-        return $sanitized;
+        return \SEOPulse\Modules\MetaSeo\MetaSeoFields::sanitize($data);
     }
 }

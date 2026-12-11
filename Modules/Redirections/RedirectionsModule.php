@@ -85,6 +85,9 @@ class RedirectionsModule extends Module implements ExecuteHooks, ModuleInterface
 
         // Editing happens in the admin and over REST: the slug watcher runs in every context.
         (new SlugRedirectWatcher())->hooks();
+
+        // The redirection set from a post editor follows the post (new address, deletion).
+        (new PostRedirect())->hooks();
     }
 
     /**

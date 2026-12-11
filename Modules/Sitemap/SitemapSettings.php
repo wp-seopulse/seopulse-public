@@ -43,14 +43,30 @@ class SitemapSettings
      */
     public function register_meta_boxes(): void
     {
+        if (!\SEOPulse\Core\Security\EditorAccess::can(\SEOPulse\Core\Security\EditorAccess::METABOX)) {
+            return;
+        }
+
         $post_types = get_post_types(['public' => true], 'names');
 
         // Filter to allow customization
         $post_types = apply_filters('seopulse_sitemap_metabox_post_types', $post_types);
 
+        // Since 2.0.0 these fields live in the SEOPulse box of the classic editor and in the block editor
+        // sidebar. This box only stays where neither exists (a public type without editor support).
+        $covered         = \SEOPulse\Modules\MetaSeo\MetaSeoModule::meta_box_post_types();
+
         foreach ($post_types as $post_type) {
             // Skip attachments
             if ($post_type === 'attachment') {
+                continue;
+            }
+
+            if (in_array($post_type, $covered, true) || ('product' === $post_type && function_exists('wc_get_product'))) {
+                continue;
+            }
+
+            if (function_exists('use_block_editor_for_post_type') && use_block_editor_for_post_type($post_type)) {
                 continue;
             }
 
@@ -212,39 +228,11 @@ class SitemapSettings
             return;
         }
 
-        // Exclusion from sitemap
-        if (isset($_POST['seopulse_exclude_sitemap'])) {
-            update_post_meta($post_id, '_seopulse_exclude_sitemap', '1');
-        } else {
-            delete_post_meta($post_id, '_seopulse_exclude_sitemap');
-        }
-
-        // Custom priority
-        if (isset($_POST['seopulse_sitemap_priority']) && !empty($_POST['seopulse_sitemap_priority'])) {
-            $priority = sanitize_text_field(wp_unslash($_POST['seopulse_sitemap_priority']));
-
-            // Validate priority value
-            if ($this->validate_priority($priority)) {
-                update_post_meta($post_id, '_seopulse_sitemap_priority', $priority);
-            }
-        } else {
-            delete_post_meta($post_id, '_seopulse_sitemap_priority');
-        }
-
-        // Change frequency
-        if (isset($_POST['seopulse_sitemap_changefreq']) && !empty($_POST['seopulse_sitemap_changefreq'])) {
-            $changefreq = sanitize_text_field(wp_unslash($_POST['seopulse_sitemap_changefreq']));
-
-            // Validate changefreq value
-            if ($this->validate_changefreq($changefreq)) {
-                update_post_meta($post_id, '_seopulse_sitemap_changefreq', $changefreq);
-            }
-        } else {
-            delete_post_meta($post_id, '_seopulse_sitemap_changefreq');
-        }
-
-        // Clear sitemap cache
-        do_action('seopulse_sitemap_clear_cache');
+        PostSitemapSettings::save($post_id, [
+            'exclude'    => isset($_POST['seopulse_exclude_sitemap']),
+            'priority'   => isset($_POST['seopulse_sitemap_priority']) ? sanitize_text_field(wp_unslash($_POST['seopulse_sitemap_priority'])) : '',
+            'changefreq' => isset($_POST['seopulse_sitemap_changefreq']) ? sanitize_text_field(wp_unslash($_POST['seopulse_sitemap_changefreq'])) : '',
+        ]);
     }
 
     /**

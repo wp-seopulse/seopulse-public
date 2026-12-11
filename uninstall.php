@@ -108,6 +108,7 @@ $seopulse_options_to_delete = [
     'seopulse_meta_templates',
     'seopulse_archive_settings',
     'seopulse_taxonomy_settings',
+    'seopulse_editor_access',
     'seopulse_head_cache_version',
     'seopulse_html_sitemap_version',
     'seopulse_404_monitor_db_version',

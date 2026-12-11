@@ -108,6 +108,11 @@ class BricksIntegration
      */
     public function enqueue_panel_assets(): void
     {
+        // A role blocked from the SEO box gets no panel.
+        if (!\SEOPulse\Core\Security\EditorAccess::can(\SEOPulse\Core\Security\EditorAccess::METABOX)) {
+            return;
+        }
+
         $post_id = $this->getEditedPostId();
 
         if (!$post_id) {

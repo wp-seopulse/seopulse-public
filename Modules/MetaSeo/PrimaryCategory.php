@@ -95,4 +95,29 @@ final class PrimaryCategory
 
         delete_post_meta($postId, self::META);
     }
+
+    /**
+     * Stores the owner's choice made in the block editor, where the categories ticked in the panel may not
+     * be saved yet: any existing category is accepted, and resolve() ignores it while the post lacks it.
+     *
+     * @param int $postId Post ID.
+     * @param int $termId Chosen category, 0 for automatic.
+     * @return bool False when the category does not exist.
+     */
+    public static function choose(int $postId, int $termId): bool
+    {
+        if ($termId <= 0) {
+            delete_post_meta($postId, self::META);
+
+            return true;
+        }
+
+        if (!term_exists($termId, 'category')) {
+            return false;
+        }
+
+        update_post_meta($postId, self::META, $termId);
+
+        return true;
+    }
 }

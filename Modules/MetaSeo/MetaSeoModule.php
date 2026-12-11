@@ -14,6 +14,8 @@ declare(strict_types=1);
 
 namespace SEOPulse\Modules\MetaSeo;
 
+use SEOPulse\Core\Security\EditorAccess;
+
 if (!defined('ABSPATH')) {
     exit;
 }
@@ -109,6 +111,13 @@ class MetaSeoModule extends Module implements ModuleInterface
 
         // Register focus keyword meta for REST API (Gutenberg sidebar)
         add_action('init', [$this, 'register_focus_keyword_meta']);
+        add_action('init', [$this, 'register_meta_seo_entity']);
+
+        // Whoever writes the SEO meta (the editor with the post, the REST route, an import), the analysis and
+        // the head cache must not keep serving the old values.
+        add_action('added_post_meta', [$this, 'on_meta_seo_changed'], 10, 3);
+        add_action('updated_post_meta', [$this, 'on_meta_seo_changed'], 10, 3);
+        add_action('deleted_post_meta', [$this, 'on_meta_seo_changed'], 10, 3);
 
         // Admin
         if (is_admin()) {
@@ -121,6 +130,9 @@ class MetaSeoModule extends Module implements ModuleInterface
             // so it only ever fires on the real product edit screen with a genuine
             // WP_Post (never on the HPOS order-edit screens).
             add_action('add_meta_boxes_product', [$this, 'register_product_meta_box']);
+
+            // The same fields, sent again with the product form (safety net behind the REST saves).
+            ProductMetaboxSaver::hooks();
         }
     }
 
@@ -493,6 +505,87 @@ class MetaSeoModule extends Module implements ModuleInterface
     }
 
     /**
+     * Registers the per-post SEO meta for the block editor (2.0.0).
+     *
+     * Once registered with `show_in_rest`, the editor holds the SEO fields in the `meta` of the post it is
+     * editing: they follow its undo history and are saved by the same "Update" as the content, instead of
+     * by a request of their own. The meta is only shown by the REST API in the `edit` context (the head of
+     * the page is where the public sees it), and a role blocked from the SEO box cannot write it.
+     *
+     * Not registered when the filter `seopulse_entity_meta_save` returns false: the sidebar then finds no
+     * such meta in the editor and goes on with its own requests, as before.
+     *
+     * @return void
+     */
+    public function register_meta_seo_entity(): void
+    {
+        if (!apply_filters('seopulse_entity_meta_save', true)) {
+            return;
+        }
+
+        $post_types = get_post_types(['public' => true], 'names');
+        unset($post_types['attachment']);
+
+        foreach ($post_types as $post_type) {
+            register_post_meta(
+                $post_type,
+                \SEOPulse\Core\Constants\PostMeta::META_SEO,
+                [
+                    'single'            => true,
+                    'type'              => 'object',
+                    'default'           => [],
+                    'show_in_rest'      => ['schema' => MetaSeoFields::schema()],
+                    'auth_callback'     => static function ($allowed, $meta_key, $post_id): bool {
+                        return current_user_can('edit_post', (int) $post_id) && EditorAccess::can(EditorAccess::METABOX);
+                    },
+                    'sanitize_callback' => [MetaSeoFields::class, 'sanitize_stored'],
+                ],
+            );
+
+            add_filter(
+                'rest_prepare_' . $post_type,
+                static function ($response, $post, $request) {
+                    if ($response instanceof \WP_REST_Response && 'edit' !== $request->get_param('context')) {
+                        $data = $response->get_data();
+
+                        if (is_array($data) && isset($data['meta']) && is_array($data['meta'])) {
+                            unset($data['meta'][\SEOPulse\Core\Constants\PostMeta::META_SEO]);
+                            $response->set_data($data);
+                        }
+                    }
+
+                    return $response;
+                },
+                10,
+                3,
+            );
+        }
+    }
+
+    /**
+     * The SEO meta of a post changed: drops its cached analysis and head.
+     *
+     * @param mixed $meta_id  Meta ID (a list of them when deleted).
+     * @param int   $post_id  Post ID.
+     * @param string $meta_key Meta key.
+     * @return void
+     */
+    public function on_meta_seo_changed($meta_id, $post_id, $meta_key): void
+    {
+        if (\SEOPulse\Core\Constants\PostMeta::META_SEO !== $meta_key) {
+            return;
+        }
+
+        try {
+            \SEOPulse\seopulse()->cache()->delete_analysis((int) $post_id);
+        } catch (\Throwable $e) {
+            // Non-critical.
+        }
+
+        $this->invalidate_engine_cache_post((int) $post_id);
+    }
+
+    /**
      * Registers meta boxes (classic editor only)
      *
      * In the block editor, the Gutenberg sidebar (editor-sidebar) handles
@@ -521,10 +614,29 @@ class MetaSeoModule extends Module implements ModuleInterface
             return;
         }
 
+        // A role blocked from the SEO box does not see it.
+        if (!EditorAccess::can(EditorAccess::METABOX)) {
+            return;
+        }
+
         // SEO-03: every public post type that has the editor, not only posts and pages.
         $post_types = apply_filters('seopulse_meta_seo_post_types', self::meta_box_post_types());
 
         if (!in_array($post_type, $post_types, true)) {
+            return;
+        }
+
+        // 2.0.0: the same React box as the WooCommerce product box, when its script is built.
+        if (self::use_react_box($post)) {
+            add_meta_box(
+                'seopulse-meta-seo',
+                __('SEOPulse SEO', 'seopulse'),
+                [$this, 'render_react_meta_box'],
+                $post_type,
+                'normal',
+                'high',
+            );
+
             return;
         }
 
@@ -536,6 +648,38 @@ class MetaSeoModule extends Module implements ModuleInterface
             'normal',
             'high',
         );
+    }
+
+    /**
+     * Whether the classic editor shows the React box (the one the WooCommerce product screen already uses)
+     * instead of the PHP box. Needs the built script: without it the PHP box stays.
+     *
+     * @param WP_Post $post Post being edited.
+     */
+    public static function use_react_box(WP_Post $post): bool
+    {
+        $built = defined('SEOPULSE_PLUGIN_DIR') && is_readable(SEOPULSE_PLUGIN_DIR . 'assets/build/product-metabox.js');
+
+        /**
+         * Filters whether the classic editor shows the React SEO box instead of the PHP box.
+         *
+         * @since 2.0.0
+         * @param bool    $use_react Default: true when the script is built.
+         * @param WP_Post $post      Post being edited.
+         */
+        return (bool) apply_filters('seopulse_classic_react_metabox', $built, $post);
+    }
+
+    /**
+     * Mount point of the React box in the classic editor. The nonce and the hidden field are the safety net
+     * that saves the box again with the form (see ProductMetaboxSaver).
+     *
+     * @param WP_Post $post Current post.
+     */
+    public function render_react_meta_box(WP_Post $post): void
+    {
+        ProductMetaboxSaver::render_fields();
+        include __DIR__ . '/metabox/metabox-product-seo.php';
     }
 
     /**
@@ -588,6 +732,10 @@ class MetaSeoModule extends Module implements ModuleInterface
             return;
         }
 
+        if (!EditorAccess::can(EditorAccess::METABOX)) {
+            return;
+        }
+
         // Skip if the product is edited with a block-based UI (e.g. a future
         // WooCommerce block product editor) — mirrors the guard used for
         // post/page above.
@@ -620,8 +768,9 @@ class MetaSeoModule extends Module implements ModuleInterface
      */
     public function render_product_meta_box(WP_Post $post): void
     {
-        // No nonce field: this box submits nothing with the classic form, every change goes through
-        // the REST API (cookie + X-WP-Nonce, then `edit_post`).
+        // The box saves through the REST API as the person types (cookie + X-WP-Nonce, then `edit_post`).
+        // The fields below carry the same values with the product form, as a safety net: see ProductMetaboxSaver.
+        ProductMetaboxSaver::render_fields();
         include __DIR__ . '/metabox/metabox-product-seo.php';
     }
 
@@ -659,6 +808,16 @@ class MetaSeoModule extends Module implements ModuleInterface
             return;
         }
 
+        // Whatever a blocked role posts is ignored, the box was not shown to it.
+        if (!EditorAccess::can(EditorAccess::METABOX)) {
+            return;
+        }
+
+        // An autosave or a revision carries the form of the moment: it must not write the final values.
+        if ((defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) || wp_is_post_autosave($post_id) || wp_is_post_revision($post_id)) {
+            return;
+        }
+
         if (!current_user_can('edit_post', $post_id)) {
             return;
         }
@@ -666,6 +825,21 @@ class MetaSeoModule extends Module implements ModuleInterface
         if (isset($_POST['seopulse_meta_seo'])) {
             // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized field-by-field in sanitize_meta_data().
             $meta = $this->sanitize_meta_data(wp_unslash($_POST['seopulse_meta_seo']));
+
+            // Robots switches (the classic box sends one checkbox per directive, not a text value).
+            if (isset($_POST['seopulse_robots_switches']) && is_array($_POST['seopulse_robots_switches'])) {
+                $stored  = get_post_meta($post_id, '_seopulse_meta_seo', true);
+                $current = is_array($stored) ? (string) ($stored['robots'] ?? '') : '';
+                $posted  = array_map('boolval', wp_unslash($_POST['seopulse_robots_switches'])); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only truthiness is used.
+                $robots  = RobotsDirectives::apply($current, array_intersect_key($posted, array_flip(RobotsDirectives::MANAGED)));
+
+                if ('' !== $robots) {
+                    $meta['robots'] = $robots;
+                } else {
+                    unset($meta['robots']);
+                }
+            }
+
             update_post_meta($post_id, '_seopulse_meta_seo', $meta);
 
             // Invalidate the analysis cache
@@ -676,6 +850,25 @@ class MetaSeoModule extends Module implements ModuleInterface
         // Primary category (SEO-04); the field is absent for posts without a choice to make.
         if (isset($_POST['seopulse_primary_category'])) {
             PrimaryCategory::save($post_id, absint(wp_unslash($_POST['seopulse_primary_category'])));
+        }
+
+        // Redirection of this post (a rule of the Redirections module, not a post meta).
+        if (isset($_POST['seopulse_post_redirect']) && is_array($_POST['seopulse_post_redirect'])) {
+            $redirect_post = get_post($post_id);
+
+            if ($redirect_post instanceof \WP_Post) {
+                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated by PostRedirect::save().
+                (new \SEOPulse\Modules\Redirections\PostRedirect())->saveFromClassicForm($redirect_post, wp_unslash($_POST['seopulse_post_redirect']));
+            }
+        }
+
+        // Sitemap settings of this post (exclusion, priority, change frequency).
+        if (isset($_POST['seopulse_sitemap_box'])) {
+            \SEOPulse\Modules\Sitemap\PostSitemapSettings::save($post_id, [
+                'exclude'    => isset($_POST['seopulse_exclude_sitemap']),
+                'priority'   => isset($_POST['seopulse_sitemap_priority']) ? sanitize_text_field(wp_unslash($_POST['seopulse_sitemap_priority'])) : '',
+                'changefreq' => isset($_POST['seopulse_sitemap_changefreq']) ? sanitize_text_field(wp_unslash($_POST['seopulse_sitemap_changefreq'])) : '',
+            ]);
         }
 
         // Save focus keyword (separate post meta)
@@ -697,7 +890,6 @@ class MetaSeoModule extends Module implements ModuleInterface
 
         $text_fields = [
             'title',
-            'robots',
             'og_title',
             'og_type',
             'og_site_name',
@@ -715,6 +907,11 @@ class MetaSeoModule extends Module implements ModuleInterface
             if (isset($data[ $field ])) {
                 $sanitized[ $field ] = sanitize_text_field($data[ $field ]);
             }
+        }
+
+        // Robots: only known directives are stored, whatever the form sent.
+        if (isset($data['robots']) && is_scalar($data['robots'])) {
+            $sanitized['robots'] = RobotsDirectives::normalize((string) $data['robots']);
         }
 
         foreach ($textarea_fields as $field) {

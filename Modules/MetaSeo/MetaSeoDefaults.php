@@ -109,6 +109,35 @@ class MetaSeoDefaults
     }
 
     /**
+     * Labels of the robots switches of the editor (the four directives of RobotsDirectives::MANAGED).
+     *
+     * @since 2.0.0
+     *
+     * @return array<string, array{label: string, help: string}> Directive => label and help text
+     */
+    public static function get_robots_directive_options(): array
+    {
+        return [
+            'noindex'      => [
+                'label' => __('Hide from search results (noindex)', 'seopulse'),
+                'help'  => __('Search engines will not list this page.', 'seopulse'),
+            ],
+            'nofollow'     => [
+                'label' => __('Do not follow links (nofollow)', 'seopulse'),
+                'help'  => __('Search engines will not follow the links of this page.', 'seopulse'),
+            ],
+            'noimageindex' => [
+                'label' => __('Do not index images (noimageindex)', 'seopulse'),
+                'help'  => __('The images of this page will not appear in image search.', 'seopulse'),
+            ],
+            'nosnippet'    => [
+                'label' => __('Do not show a snippet (nosnippet)', 'seopulse'),
+                'help'  => __('No text extract or preview of this page in search results.', 'seopulse'),
+            ],
+        ];
+    }
+
+    /**
      * Open Graph type shown when nothing is saved: "product" for a WooCommerce product, otherwise "article".
      *
      * The head prints the same type (see TemplateStore), so what the editor shows is what the page gets.

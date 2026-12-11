@@ -81,6 +81,13 @@ class FreezeModifiedDate implements ExecuteHooks
     private array $original_dates = array();
 
     /**
+     * Freeze values sent by the block editor in the save request, indexed by post ID.
+     *
+     * @var array<int, bool>
+     */
+    private array $rest_freeze_values = array();
+
+    /**
      * Registers all WordPress hooks.
      *
      * Uses ExecuteHooks (not ExecuteHooksAdmin) because the
@@ -92,8 +99,20 @@ class FreezeModifiedDate implements ExecuteHooks
     public function hooks(): void
     {
         add_action('init', array( $this, 'register_meta' ));
-        add_action('add_meta_boxes', array( $this, 'register_metabox_field' ));
         add_action('save_post', array( $this, 'save_freeze_meta' ), 10, 2);
+
+        if (is_admin()) {
+            // Classic editor: the toggle lives in the core "Publish" box.
+            add_action('post_submitbox_misc_actions', array( $this, 'render_submitbox_field' ));
+
+            // Block editor: the toggle lives in the post status panel (see enqueue_block_editor_toggle()).
+            add_action('enqueue_block_editor_assets', array( $this, 'enqueue_block_editor_toggle' ));
+
+            // Only for the block editor on a post type the toggle cannot reach (no custom-fields support).
+            add_action('add_meta_boxes', array( $this, 'register_metabox_field' ));
+
+            add_action('admin_enqueue_scripts', array( $this, 'enqueue_toggle_styles' ));
+        }
 
         // Preventive layer: capture original dates AND preserve them in post data.
         // Priority 9999 ensures this runs last, making our date preservation the
@@ -151,6 +170,10 @@ class FreezeModifiedDate implements ExecuteHooks
         $post_types = $this->get_public_post_types();
 
         foreach ($post_types as $post_type) {
+            // The block editor sends the toggle with the post itself: read it before the write,
+            // because the meta is stored after wp_insert_post_data has run.
+            add_filter("rest_pre_insert_{$post_type}", array( $this, 'capture_rest_freeze_value' ), 10, 2);
+
             register_post_meta(
                 $post_type,
                 self::META_KEY,
@@ -171,49 +194,230 @@ class FreezeModifiedDate implements ExecuteHooks
     }
 
     /**
-     * Registers a lightweight sidebar metabox for the freeze toggle.
+     * Whether the post type is one the freeze feature covers.
+     *
+     * @param string $post_type Post type slug.
+     * @return bool
+     */
+    private function supports_freeze(string $post_type): bool
+    {
+        return '' !== $post_type && in_array($post_type, $this->get_public_post_types(), true);
+    }
+
+    /**
+     * Whether the block editor toggle can store the value for this post type.
+     *
+     * The REST API only exposes post meta for post types that support custom fields,
+     * so on any other type the block editor toggle could not save anything.
+     *
+     * @param string $post_type Post type slug.
+     * @return bool
+     */
+    private function block_editor_toggle_available(string $post_type): bool
+    {
+        return $this->supports_freeze($post_type) && post_type_supports($post_type, 'custom-fields');
+    }
+
+    /**
+     * Renders the toggle in the core "Publish" box (classic editor).
+     *
+     * Hooked on post_submitbox_misc_actions, which the block editor never fires.
+     *
+     * @param \WP_Post|null $post Current post object.
+     * @return void
+     */
+    public function render_submitbox_field($post = null): void
+    {
+        if (! $post instanceof \WP_Post || ! $this->supports_freeze($post->post_type)) {
+            return;
+        }
+
+        if (! current_user_can('edit_post', $post->ID)) {
+            return;
+        }
+
+        ?>
+<div class="misc-pub-section seopulse-freeze-modified-date">
+        <?php $this->render_toggle($post); ?>
+</div>
+        <?php
+    }
+
+    /**
+     * Registers the fallback metabox for the block editor on post types without custom-fields support.
+     *
+     * Everywhere else the toggle is in the Publish box (classic editor) or in the post status
+     * panel (block editor), so no separate box is registered.
      *
      * @return void
      */
     public function register_metabox_field(): void
     {
-        $post_types = $this->get_public_post_types();
+        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+
+        if (! $screen || empty($screen->post_type) || ! $screen->is_block_editor()) {
+            return;
+        }
+
+        if (! $this->supports_freeze($screen->post_type) || $this->block_editor_toggle_available($screen->post_type)) {
+            return;
+        }
 
         add_meta_box(
             'seopulse-freeze-modified-date',
             __('SEOPulse — Modified Date', 'seopulse'),
             array( $this, 'render_freeze_field' ),
-            $post_types,
+            $screen->post_type,
             'side',
             'default',
         );
     }
 
     /**
-     * Renders the freeze checkbox field inside the metabox.
+     * Renders the toggle inside the fallback metabox.
      *
      * @param \WP_Post $post Current post object.
      * @return void
      */
     public function render_freeze_field(\WP_Post $post): void
     {
+        $this->render_toggle($post);
+    }
+
+    /**
+     * Prints the nonce and the toggle (a checkbox with the switch role, styled as a toggle).
+     *
+     * The field keeps the name and the nonce of the old checkbox, so the save and the date
+     * preservation work as before.
+     *
+     * @param \WP_Post $post Current post object.
+     * @return void
+     */
+    private function render_toggle(\WP_Post $post): void
+    {
         $frozen = (bool) get_post_meta($post->ID, self::META_KEY, true);
 
         wp_nonce_field(self::NONCE_ACTION, self::NONCE_NAME);
         ?>
-<fieldset>
-    <label for="seopulse-freeze-modified-date" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-        <input type="checkbox" id="seopulse-freeze-modified-date"
-            name="<?php echo esc_attr(self::META_KEY); ?>"
-            value="1" <?php checked($frozen); ?>
-        />
-        <span><?php esc_html_e('Freeze modified date', 'seopulse'); ?></span>
-    </label>
-    <p class="description" style="margin-top:6px;">
+<label class="seopulse-switch" for="seopulse-freeze-modified-date">
+    <input type="checkbox" role="switch" id="seopulse-freeze-modified-date"
+        class="seopulse-switch__input"
+        name="<?php echo esc_attr(self::META_KEY); ?>"
+        value="1" <?php checked($frozen); ?>
+        aria-describedby="seopulse-freeze-modified-date-help"
+    />
+    <span class="seopulse-switch__track" aria-hidden="true"><span class="seopulse-switch__thumb"></span></span>
+    <span class="seopulse-switch__label"><?php esc_html_e('Freeze modified date', 'seopulse'); ?></span>
+</label>
+<p class="description seopulse-switch__help" id="seopulse-freeze-modified-date-help">
         <?php esc_html_e('Prevents WordPress from automatically updating the modified date when saving.', 'seopulse'); ?>
-    </p>
-</fieldset>
+</p>
         <?php
+    }
+
+    /**
+     * Prints the toggle styles on the post edit screens (classic Publish box and fallback metabox).
+     *
+     * @param string $hook_suffix Current admin page.
+     * @return void
+     */
+    public function enqueue_toggle_styles(string $hook_suffix): void
+    {
+        if (! in_array($hook_suffix, array( 'post.php', 'post-new.php' ), true)) {
+            return;
+        }
+
+        $css = '
+.seopulse-freeze-modified-date .seopulse-switch__help{margin:4px 0 0;}
+.seopulse-switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;}
+.seopulse-switch__input{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+.seopulse-switch__track{position:relative;flex:none;box-sizing:border-box;width:36px;height:18px;border:1px solid #1e1e1e;border-radius:9px;background:#fff;transition:background-color .15s ease,border-color .15s ease;}
+.seopulse-switch__thumb{position:absolute;top:2px;inset-inline-start:2px;width:12px;height:12px;border-radius:50%;background:#1e1e1e;transition:inset-inline-start .15s ease,background-color .15s ease;}
+.seopulse-switch__input:checked + .seopulse-switch__track{background:var(--wp-admin-theme-color,#2271b1);border-color:var(--wp-admin-theme-color,#2271b1);}
+.seopulse-switch__input:checked + .seopulse-switch__track .seopulse-switch__thumb{inset-inline-start:20px;background:#fff;}
+.seopulse-switch__input:focus-visible + .seopulse-switch__track{outline:2px solid var(--wp-admin-theme-color,#2271b1);outline-offset:2px;}
+.seopulse-switch__input:disabled + .seopulse-switch__track{opacity:.5;}
+@media (prefers-reduced-motion:reduce){.seopulse-switch__track,.seopulse-switch__thumb{transition:none;}}
+';
+
+        wp_register_style('seopulse-freeze-modified-date', false, array(), SEOPULSE_VERSION);
+        wp_enqueue_style('seopulse-freeze-modified-date');
+        wp_add_inline_style('seopulse-freeze-modified-date', $css);
+    }
+
+    /**
+     * Loads the block editor toggle (post status panel).
+     *
+     * The script is built from assets/src/freeze-modified-date. The labels come from PHP, so they are
+     * translated with the strings the classic editor already uses.
+     *
+     * @return void
+     */
+    public function enqueue_block_editor_toggle(): void
+    {
+        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+
+        if (! $screen || 'post' !== $screen->base || empty($screen->post_type)) {
+            return;
+        }
+
+        if (! $this->block_editor_toggle_available($screen->post_type)) {
+            return;
+        }
+
+        $asset_path = SEOPULSE_PLUGIN_DIR . 'assets/build/freeze-modified-date.asset.php';
+
+        if (! file_exists($asset_path)) {
+            return;
+        }
+
+        $asset = require $asset_path;
+
+        wp_enqueue_script(
+            'seopulse-freeze-modified-date',
+            SEOPULSE_PLUGIN_URL . 'assets/build/freeze-modified-date.js',
+            $asset['dependencies'],
+            $asset['version'],
+            true,
+        );
+
+        wp_add_inline_script(
+            'seopulse-freeze-modified-date',
+            'window.seopulseFreezeModifiedDate = ' . wp_json_encode(
+                array(
+                    'metaKey' => self::META_KEY,
+                    'label'   => __('Freeze modified date', 'seopulse'),
+                    'help'    => __('Prevents WordPress from automatically updating the modified date when saving.', 'seopulse'),
+                ),
+            ) . ';',
+            'before',
+        );
+    }
+
+    /**
+     * Remembers the freeze value sent by the block editor with the post.
+     *
+     * The REST controller writes the post before its meta, so when the editor saves the post
+     * and the toggle together, the stored meta is still the old one while the date is being
+     * written. Reading the request makes the toggle apply on the very save that changes it.
+     *
+     * @param \stdClass|\WP_Error $prepared_post Post data about to be written.
+     * @param \WP_REST_Request    $request       The REST request.
+     * @return \stdClass|\WP_Error Unchanged.
+     */
+    public function capture_rest_freeze_value($prepared_post, $request)
+    {
+        if (! is_object($prepared_post) || is_wp_error($prepared_post) || empty($prepared_post->ID)) {
+            return $prepared_post;
+        }
+
+        $meta = $request instanceof \WP_REST_Request ? $request->get_param('meta') : null;
+
+        if (is_array($meta) && array_key_exists(self::META_KEY, $meta)) {
+            $this->rest_freeze_values[ (int) $prepared_post->ID ] = rest_sanitize_boolean($meta[ self::META_KEY ]);
+        }
+
+        return $prepared_post;
     }
 
     /**
@@ -547,8 +751,14 @@ class FreezeModifiedDate implements ExecuteHooks
             }
         }
 
-        // REST API / Block Editor / WP-CLI / imports: read persisted meta.
-        $value = get_post_meta($post_id, self::META_KEY, true);
+        // Block editor: the toggle travels with the post, but its meta is stored after the post.
+        // The value of the request wins over the stored one, so a change applies on the same save.
+        if (isset($this->rest_freeze_values[ $post_id ])) {
+            $value = $this->rest_freeze_values[ $post_id ];
+        } else {
+            // REST API / WP-CLI / imports: read persisted meta.
+            $value = get_post_meta($post_id, self::META_KEY, true);
+        }
 
         /**
          * Filters whether the modified date should be frozen for a specific post.

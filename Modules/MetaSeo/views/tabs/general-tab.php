@@ -83,34 +83,30 @@ if (is_array($seopulse_categories) && count($seopulse_categories) > 1) :
 	</p>
 </div>
 
-<div class="seopulse-meta-input-group">
-	<label
-		for="seopulse_meta_robots"><?php esc_html_e('Robots Directive', 'seopulse'); ?></label>
-	<input type="text" name="seopulse_meta_seo[robots]" id="seopulse_meta_robots"
-		value="<?php echo esc_attr($meta['robots'] ?? ''); ?>"
-		class="widefat" placeholder="<?php esc_attr_e('index,follow', 'seopulse'); ?>">
-	<div class="seopulse-robots-presets" style="margin-top:6px;">
-		<?php
-        $seopulse_robots_presets = [
-            'index,follow'     => __('Index & Follow (default)', 'seopulse'),
-            'noindex,follow'   => __('No Index, Follow', 'seopulse'),
-            'index,nofollow'   => __('Index, No Follow', 'seopulse'),
-            'noindex,nofollow' => __('No Index, No Follow', 'seopulse'),
-        ];
-foreach ($seopulse_robots_presets as $seopulse_value => $seopulse_label) :
-    ?>
-		<button type="button"
-			class="seopulse-core__btn-small seopulse-core__btn-small--tpl-insert seopulse-robots-preset-btn"
-			data-value="<?php echo esc_attr($seopulse_value); ?>"
-			title="<?php echo esc_attr($seopulse_label); ?>">
-			<?php echo esc_html($seopulse_value); ?>
-		</button>
-		<?php endforeach; ?>
-	</div>
-	<p class="description">
-		<?php esc_html_e('Controls how search engines index this page. Default is index,follow.', 'seopulse'); ?>
+<?php
+// Robots: one switch per directive. The other stored directives (noarchive, max-snippet...) are kept on save.
+$seopulse_robots_switches = \SEOPulse\Modules\MetaSeo\RobotsDirectives::switches((string) ($meta['robots'] ?? ''));
+$seopulse_robots_options  = \SEOPulse\Modules\MetaSeo\MetaSeoDefaults::get_robots_directive_options();
+?>
+<fieldset class="seopulse-meta-input-group seopulse-robots-switches">
+	<legend><?php esc_html_e('Robots Directive', 'seopulse'); ?></legend>
+	<input type="hidden" name="seopulse_robots_switches[present]" value="1">
+	<?php foreach ($seopulse_robots_options as $seopulse_directive => $seopulse_option) : ?>
+	<p>
+		<label for="seopulse_robots_<?php echo esc_attr($seopulse_directive); ?>">
+			<input type="checkbox"
+				name="seopulse_robots_switches[<?php echo esc_attr($seopulse_directive); ?>]"
+				id="seopulse_robots_<?php echo esc_attr($seopulse_directive); ?>"
+				value="1" <?php checked(!empty($seopulse_robots_switches[ $seopulse_directive ])); ?>>
+			<?php echo esc_html($seopulse_option['label']); ?>
+		</label>
+		<span class="description" style="display:block;margin-inline-start:24px;"><?php echo esc_html($seopulse_option['help']); ?></span>
 	</p>
-</div>
+	<?php endforeach; ?>
+	<p class="description">
+		<?php esc_html_e('Leave everything off to follow the default of this content type (index, follow).', 'seopulse'); ?>
+	</p>
+</fieldset>
 
 <div class="seopulse-meta-input-group">
 	<label
@@ -138,3 +134,92 @@ foreach ($seopulse_robots_presets as $seopulse_value => $seopulse_label) :
 		<?php esc_html_e('Comma-separated keywords. Most search engines ignore this tag, but it can help internal organization.', 'seopulse'); ?>
 	</p>
 </div>
+<?php
+// Redirection of this content (only when the Redirections module is on and the user may set it).
+$seopulse_redirect_post    = isset($post) && $post instanceof \WP_Post ? $post : get_post();
+$seopulse_post_redirect    = new \SEOPulse\Modules\Redirections\PostRedirect();
+$seopulse_redirect_state   = ($seopulse_redirect_post instanceof \WP_Post && $seopulse_post_redirect->userMayEdit($seopulse_redirect_post))
+	? $seopulse_post_redirect->get($seopulse_redirect_post)
+	: null;
+if (is_array($seopulse_redirect_state) && $seopulse_redirect_state['available']) :
+	?>
+<fieldset class="seopulse-meta-input-group seopulse-post-redirect">
+	<legend><?php esc_html_e('Redirection', 'seopulse'); ?></legend>
+	<input type="hidden" name="seopulse_post_redirect[present]" value="1">
+	<p>
+		<label for="seopulse_post_redirect_enabled">
+			<input type="checkbox" name="seopulse_post_redirect[enabled]" id="seopulse_post_redirect_enabled" value="1"
+				<?php checked($seopulse_redirect_state['enabled']); ?>>
+			<?php esc_html_e('Redirect this content to another address', 'seopulse'); ?>
+		</label>
+	</p>
+	<p>
+		<label for="seopulse_post_redirect_target"><?php esc_html_e('Destination', 'seopulse'); ?></label>
+		<input type="text" class="widefat" name="seopulse_post_redirect[target_url]" id="seopulse_post_redirect_target"
+			value="<?php echo esc_attr($seopulse_redirect_state['target_url']); ?>"
+			placeholder="https://example.com/new-page/">
+	</p>
+	<p>
+		<label for="seopulse_post_redirect_type"><?php esc_html_e('Type', 'seopulse'); ?></label>
+		<select name="seopulse_post_redirect[redirect_type]" id="seopulse_post_redirect_type">
+			<option value="301" <?php selected($seopulse_redirect_state['redirect_type'], 301); ?>><?php esc_html_e('301 - Moved permanently', 'seopulse'); ?></option>
+			<option value="302" <?php selected($seopulse_redirect_state['redirect_type'], 302); ?>><?php esc_html_e('302 - Found (temporary)', 'seopulse'); ?></option>
+			<option value="307" <?php selected($seopulse_redirect_state['redirect_type'], 307); ?>><?php esc_html_e('307 - Temporary redirect', 'seopulse'); ?></option>
+			<option value="308" <?php selected($seopulse_redirect_state['redirect_type'], 308); ?>><?php esc_html_e('308 - Permanent redirect', 'seopulse'); ?></option>
+		</select>
+	</p>
+	<p class="description">
+		<?php esc_html_e('Visitors and search engines who open this content are sent to the destination. The rule also appears in the Redirections screen.', 'seopulse'); ?>
+	</p>
+</fieldset>
+<?php endif; ?>
+
+<?php
+// Sitemap settings of this content (only when the Sitemap module is on).
+$seopulse_sitemap_post = isset($post) && $post instanceof \WP_Post ? $post : get_post();
+if ($seopulse_sitemap_post instanceof \WP_Post && \SEOPulse\Core\Module\ModuleManager::instance()->isModuleEnabled('sitemap')) :
+	$seopulse_sitemap = \SEOPulse\Modules\Sitemap\PostSitemapSettings::get((int) $seopulse_sitemap_post->ID);
+	$seopulse_freqs   = [
+		'always'  => __('Always', 'seopulse'),
+		'hourly'  => __('Hourly', 'seopulse'),
+		'daily'   => __('Daily', 'seopulse'),
+		'weekly'  => __('Weekly', 'seopulse'),
+		'monthly' => __('Monthly', 'seopulse'),
+		'yearly'  => __('Yearly', 'seopulse'),
+		'never'   => __('Never', 'seopulse'),
+	];
+	?>
+<fieldset class="seopulse-meta-input-group seopulse-sitemap-fields">
+	<legend><?php esc_html_e('Sitemap', 'seopulse'); ?></legend>
+	<input type="hidden" name="seopulse_sitemap_box" value="1">
+	<p>
+		<label for="seopulse_exclude_sitemap">
+			<input type="checkbox" name="seopulse_exclude_sitemap" id="seopulse_exclude_sitemap" value="1" <?php checked($seopulse_sitemap['exclude']); ?>>
+			<?php esc_html_e('Exclude from sitemap', 'seopulse'); ?>
+		</label>
+	</p>
+	<p>
+		<label for="seopulse_sitemap_priority"><?php esc_html_e('Priority', 'seopulse'); ?></label>
+		<select name="seopulse_sitemap_priority" id="seopulse_sitemap_priority">
+			<option value=""><?php esc_html_e('Default', 'seopulse'); ?></option>
+			<?php foreach (\SEOPulse\Modules\Sitemap\PostSitemapSettings::PRIORITIES as $seopulse_p) : ?>
+				<option value="<?php echo esc_attr($seopulse_p); ?>" <?php selected($seopulse_sitemap['priority'], $seopulse_p); ?>><?php echo esc_html($seopulse_p); ?></option>
+			<?php endforeach; ?>
+		</select>
+	</p>
+	<p>
+		<label for="seopulse_sitemap_changefreq"><?php esc_html_e('Change Frequency', 'seopulse'); ?></label>
+		<select name="seopulse_sitemap_changefreq" id="seopulse_sitemap_changefreq">
+			<option value=""><?php esc_html_e('Default', 'seopulse'); ?></option>
+			<?php foreach ($seopulse_freqs as $seopulse_value => $seopulse_label) : ?>
+				<option value="<?php echo esc_attr($seopulse_value); ?>" <?php selected($seopulse_sitemap['changefreq'], $seopulse_value); ?>><?php echo esc_html($seopulse_label); ?></option>
+			<?php endforeach; ?>
+		</select>
+	</p>
+	<?php if ($seopulse_sitemap['news_enabled']) : ?>
+	<p class="description">
+		<?php esc_html_e('This article will be included in the Google News sitemap if published recently.', 'seopulse'); ?>
+	</p>
+	<?php endif; ?>
+</fieldset>
+<?php endif; ?>

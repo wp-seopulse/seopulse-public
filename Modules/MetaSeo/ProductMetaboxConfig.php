@@ -66,7 +66,14 @@ final class ProductMetaboxConfig
          * @param string[] $tabs Tab keys: `seo`, `social`, `advanced`, `score`. Default: all, in that order.
          * @param WP_Post  $post Product being edited.
          */
-        return self::sanitize_tabs(apply_filters('seopulse_product_metabox_tabs', self::TABS, $post));
+        $tabs = self::sanitize_tabs(apply_filters('seopulse_product_metabox_tabs', self::TABS, $post));
+
+        // A role blocked from the content analysis has no Score tab (and nothing runs the analysis).
+        if (!\SEOPulse\Core\Security\EditorAccess::can(\SEOPulse\Core\Security\EditorAccess::ANALYSIS)) {
+            $tabs = array_values(array_diff($tabs, ['score']));
+        }
+
+        return [] === $tabs ? ['seo'] : $tabs;
     }
 
     /**

@@ -138,6 +138,19 @@ final class ProductProvider implements SchemaProvider
             $schema['offers'] = $offers;
         }
 
+        // Variants of a variable product: one node per variation, with its own SKU, GTIN, price and stock
+        $variants = $this->build_variants($product, $post->ID, $schema['name']);
+        if ($variants !== []) {
+            $schema['@type']          = ['Product', 'ProductGroup'];
+            $schema['productGroupID'] = $sku !== '' ? $sku : (string) $post->ID;
+            $schema['hasVariant']     = $variants;
+
+            $varies_by = $this->varies_by($variants);
+            if ($varies_by !== []) {
+                $schema['variesBy'] = $varies_by;
+            }
+        }
+
         // Aggregate rating
         $rating = $this->build_aggregate_rating($product);
         if (!empty($rating)) {
@@ -410,6 +423,212 @@ final class ProductProvider implements SchemaProvider
         }
 
         return $offer;
+    }
+
+    /** Largest number of variants printed for one product. */
+    private const VARIANT_LIMIT = 50;
+
+    /**
+     * schema.org properties that tell variants apart (the ones Google reads for `variesBy`), with the
+     * attribute names that stand for each. The names are compared in lower case, without the `pa_` prefix.
+     */
+    private const VARIANT_PROPERTIES = [
+        'color'    => ['color', 'colour', 'couleur', 'farbe', 'colore', 'kleur'],
+        'size'     => ['size', 'taille', 'talla', 'groesse', 'grosse', 'taglia', 'maat'],
+        'material' => ['material', 'matiere', 'materiaal', 'materiale'],
+        'pattern'  => ['pattern', 'motif', 'muster', 'patron'],
+    ];
+
+    /**
+     * One node per variation of a variable product (the `hasVariant` of a ProductGroup).
+     *
+     * Only a variable product with no price set for the schema gets them: with a price override the page
+     * prints a single Offer and the variations are not told apart. A variation with no price or that is not
+     * published is left out, like in the price range.
+     *
+     * @since 2.0.0
+     * @param \WC_Product $product Parent product.
+     * @param int         $post_id Parent ID.
+     * @param string      $name    Name of the parent.
+     * @return array<int, array<string, mixed>>
+     */
+    private function build_variants(\WC_Product $product, int $post_id, string $name): array
+    {
+        if (!$product->is_type('variable') || !empty(get_post_meta($post_id, '_seopulse_product_schema_price_override', true))) {
+            return [];
+        }
+
+        /**
+         * Filters whether the Product schema of a variable product lists its variations.
+         *
+         * @since 2.0.0
+         * @param bool        $enabled Default true.
+         * @param \WC_Product $product The variable product.
+         */
+        if (!apply_filters('seopulse_product_schema_variants', true, $product)) {
+            return [];
+        }
+
+        /**
+         * Filters the largest number of variants printed for one product.
+         *
+         * @since 2.0.0
+         * @param int         $limit   Default 50.
+         * @param \WC_Product $product The variable product.
+         */
+        $limit = max(1, (int) apply_filters('seopulse_product_schema_variant_limit', self::VARIANT_LIMIT, $product));
+
+        $parent_sku = (string) $product->get_sku();
+        $variants   = [];
+
+        foreach ($product->get_children() as $child_id) {
+            if (count($variants) >= $limit) {
+                break;
+            }
+
+            $variation = wc_get_product($child_id);
+
+            if (!$variation || $variation->get_status() !== 'publish') {
+                continue;
+            }
+
+            $offer = $this->build_variant_offer($variation);
+            if ($offer === []) {
+                continue;
+            }
+
+            $values  = $this->variant_attributes($variation);
+            $variant = [
+                '@type' => 'Product',
+                'name'  => $values['values'] !== [] ? $name . ' - ' . implode(' / ', $values['values']) : $name,
+                'url'   => $variation->get_permalink(),
+            ];
+
+            // The variation's own SKU: WooCommerce hands back the parent's when it has none, which tells nothing.
+            $sku = (string) $variation->get_sku('edit');
+            if ($sku !== '' && $sku !== $parent_sku) {
+                $variant['sku'] = $sku;
+            }
+
+            $gtin = $this->get_gtin($variation, (int) $child_id);
+            if ($gtin !== '') {
+                $variant[ $this->gtin_property($gtin) ] = $gtin;
+            }
+
+            $image = $this->get_image($variation);
+            if (!empty($image)) {
+                $variant['image'] = $image;
+            }
+
+            $variant = array_merge($variant, $values['properties']);
+
+            $variant['offers'] = $offer;
+            $variants[]        = $variant;
+        }
+
+        return $variants;
+    }
+
+    /**
+     * Offer of one variation.
+     *
+     * @since 2.0.0
+     * @param \WC_Product $variation Variation.
+     * @return array<string, mixed> Empty when the variation has no price.
+     */
+    private function build_variant_offer(\WC_Product $variation): array
+    {
+        $price = $this->displayed_price($variation);
+
+        if ($price <= 0) {
+            return [];
+        }
+
+        $offer = [
+            '@type'           => 'Offer',
+            'url'             => $variation->get_permalink(),
+            'price'           => number_format($price, 2, '.', ''),
+            'priceCurrency'   => get_woocommerce_currency(),
+            'availability'    => $this->map_availability($variation),
+            'priceValidUntil' => $this->price_valid_until($variation),
+        ];
+
+        $seller = $this->get_seller();
+        if ($seller !== []) {
+            $offer['seller'] = $seller;
+        }
+
+        return $offer;
+    }
+
+    /**
+     * What a variation is made of: the readable values of its attributes, and the ones that are a
+     * schema.org property (color, size, material, pattern).
+     *
+     * An attribute left on "any" has no value and is skipped.
+     *
+     * @since 2.0.0
+     * @param \WC_Product $variation Variation.
+     * @return array{values: string[], properties: array<string, string>}
+     */
+    private function variant_attributes(\WC_Product $variation): array
+    {
+        $values     = [];
+        $properties = [];
+
+        foreach ($variation->get_attributes() as $attribute => $value) {
+            $value = (string) $value;
+            if ($value === '') {
+                continue;
+            }
+
+            $label = $value;
+            if (taxonomy_exists((string) $attribute)) {
+                $term = get_term_by('slug', $value, (string) $attribute);
+                if ($term && !is_wp_error($term)) {
+                    $label = (string) $term->name;
+                }
+            }
+
+            $values[] = $label;
+
+            $key = strtolower((string) preg_replace('/^pa_/', '', (string) $attribute));
+            foreach (self::VARIANT_PROPERTIES as $property => $names) {
+                if (in_array($key, $names, true) && !isset($properties[ $property ])) {
+                    $properties[ $property ] = $label;
+                }
+            }
+        }
+
+        return ['values' => $values, 'properties' => $properties];
+    }
+
+    /**
+     * The `variesBy` of the group: the properties whose value differs from one variant to another.
+     *
+     * @since 2.0.0
+     * @param array<int, array<string, mixed>> $variants Variants.
+     * @return string[] schema.org property URLs.
+     */
+    private function varies_by(array $variants): array
+    {
+        $varies = [];
+
+        foreach (array_keys(self::VARIANT_PROPERTIES) as $property) {
+            $seen = [];
+
+            foreach ($variants as $variant) {
+                if (isset($variant[ $property ])) {
+                    $seen[ (string) $variant[ $property ] ] = true;
+                }
+            }
+
+            if (count($seen) > 1) {
+                $varies[] = 'https://schema.org/' . $property;
+            }
+        }
+
+        return $varies;
     }
 
     /**

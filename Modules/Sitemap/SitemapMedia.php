@@ -49,6 +49,11 @@ final class SitemapMedia
                 $attachment_id = (int) attachment_url_to_postid($url);
             }
 
+            // Media option: left out of the sitemap
+            if ($attachment_id > 0 && \SEOPulse\Services\ImageMediaOptions::no_sitemap($attachment_id)) {
+                return;
+            }
+
             $images[ $url ] = [
                 'loc'     => $url,
                 'title'   => $attachment_id ? get_the_title($attachment_id) : '',

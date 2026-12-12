@@ -20,6 +20,8 @@ if (!defined('ABSPATH')) {
 
 use SEOPulse\Core\Abstracts\AbstractMigrator;
 use SEOPulse\Core\Constants\Options;
+use SEOPulse\Services\ImageAltFiller;
+use SEOPulse\Services\ImageSettings;
 
 /**
  * SeoPressMigrator class
@@ -210,6 +212,11 @@ class SeoPressMigrator extends AbstractMigrator
             }
         }
 
+        $images = count($this->imageFlags($advanced));
+        if ($images > 0) {
+            $modules['images'] = $images;
+        }
+
         $redirections = $this->countManagerRedirections();
         if ($redirections > 0) {
             $modules['redirections'] = $redirections;
@@ -226,6 +233,118 @@ class SeoPressMigrator extends AbstractMigrator
         $this->importMetaSeoGlobal($result, $overwrite);
         $this->importTracking($result, $overwrite);
         $this->importSeopressVerificationCodes($result, $overwrite);
+        $this->importImageSettings($result, $overwrite);
+    }
+
+    /**
+     * SEOPress "Image SEO" settings that are turned on, by short name.
+     *
+     * "alt_txt" (alt text on images already inserted) needs no import: SEOPulse
+     * always uses the media library alt text first.
+     *
+     * @param array<string, mixed> $advanced SEOPress advanced options
+     *
+     * @return array<string, bool> Short name => true
+     */
+    private function imageFlags(array $advanced): array
+    {
+        $flags = [];
+
+        foreach (
+            [
+                'attachments', 'attachments_file', 'clean_filename',
+                'image_auto_alt_editor', 'image_auto_title_editor', 'image_auto_caption_editor',
+                'image_auto_desc_editor', 'image_auto_alt_target_kw', 'image_auto_alt_txt',
+            ] as $name
+        ) {
+            $value = $advanced[ 'seopress_advanced_advanced_' . $name ] ?? '';
+
+            if (!empty($value) && (string) $value !== '0') {
+                $flags[ $name ] = true;
+            }
+        }
+
+        return $flags;
+    }
+
+    /**
+     * Imports the nine "Image SEO" settings of SEOPress.
+     *
+     * Without "overwrite", a setting already on in SEOPulse stays on and nothing
+     * is turned off; with it, SEOPulse takes SEOPress's on/off value.
+     *
+     * @param array<string, mixed> &$result Accumulated result
+     * @param bool $overwrite Overwrite existing data
+     */
+    private function importImageSettings(array &$result, bool $overwrite): void
+    {
+        $advanced = $this->getAdvanced();
+
+        if (empty($advanced)) {
+            return;
+        }
+
+        $flags   = $this->imageFlags($advanced);
+        $changed = false;
+        $sp_on   = static fn (string $name): bool => isset($flags[ $name ]);
+
+        // Upload automation (seopulse_image_alt_settings)
+        $filler  = new ImageAltFiller();
+        $current = $filler->get_settings();
+        $updated = $current;
+
+        foreach (
+            [
+                'image_auto_alt_editor'     => 'enabled',
+                'image_auto_title_editor'   => 'auto_title',
+                'image_auto_caption_editor' => 'auto_caption',
+                'image_auto_desc_editor'    => 'auto_description',
+                'clean_filename'            => 'clean_filename',
+            ] as $source => $target
+        ) {
+            if ($sp_on($source) && empty($current[ $target ])) {
+                $updated[ $target ] = true;
+            } elseif ($overwrite && !$sp_on($source)) {
+                $updated[ $target ] = false;
+            }
+        }
+
+        if ($updated !== $current) {
+            $filler->save_settings($updated);
+            $changed = true;
+        }
+
+        // Attachment page redirects (Tools > Preferences)
+        $prefs   = \SEOPulse\Core\Settings\Preferences::get();
+        $changes = [];
+
+        foreach (['attachments' => 'redirect_attachment_pages', 'attachments_file' => 'redirect_attachment_to_file'] as $source => $target) {
+            if ($sp_on($source) && empty($prefs[ $target ])) {
+                $changes[ $target ] = true;
+            } elseif ($overwrite && !$sp_on($source) && !empty($prefs[ $target ])) {
+                $changes[ $target ] = false;
+            }
+        }
+
+        if ($changes !== []) {
+            \SEOPulse\Core\Settings\Preferences::update($changes);
+            $changed = true;
+        }
+
+        // Alt text from the target keyword (Image SEO display settings)
+        if ($sp_on('image_auto_alt_target_kw')) {
+            $display = ImageSettings::get()['display'];
+
+            if (empty($display['alt_from_keyword'])) {
+                // The keyword alt is applied by Image SEO, which has to be on
+                ImageSettings::save(['display' => ['alt_from_keyword' => true, 'enabled' => true]]);
+                $changed = true;
+            }
+        }
+
+        if ($changed && !in_array('images', $result['options_imported'], true)) {
+            $result['options_imported'][] = 'images';
+        }
     }
 
     /**

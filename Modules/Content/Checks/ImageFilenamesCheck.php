@@ -27,7 +27,7 @@ class ImageFilenamesCheck implements ContentCheck
     /**
      * Patterns for non-descriptive filenames
      */
-    private const BAD_FILENAME_PATTERN = '/^(IMG|DSC|DSCN|DSCF|Screenshot|Capture|image|photo|picture|unnamed|untitled|file|download|media)[\s_\-]?\d*/i';
+    private const BAD_FILENAME_PATTERN = '/^((IMG|DSC|DSCN|DSCF|Screenshot|Capture)[\s_\-]?\d|(Screenshot|Capture)[\s_\-]d.?ecran|(image|photo|picture|unnamed|untitled|file|download|media)[\s_\-]?\d*$)/i';
 
     public function getName(): string
     {

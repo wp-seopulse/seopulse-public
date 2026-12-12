@@ -78,6 +78,7 @@ final class MigrationRunner
             new Steps\Monitor404SchemaStep(),
             new Steps\ConflictModeDefaultStep(),
             new Steps\ConsentLogTableStep(),
+            new Steps\ImagesSettingsStep(),
         ]);
     }
 

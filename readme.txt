@@ -5,7 +5,7 @@ Donate link: https://www.seopulse.citrus-design.fr
 Tags: seo, xml sitemap, schema, local seo, redirections
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 2.1.0
+Stable tag: 2.1.1
 Requires PHP: 8.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -353,6 +353,44 @@ Yes. All features are accessible via REST endpoints under `/wp-json/seopulse/v1/
 
 == Changelog ==
 
+= 2.1.1 =
+
+* NEW: Image SEO: title, caption and description are filled when an image is uploaded (the product title for product images)
+* NEW: Image SEO: clean file names on upload (no accents, capitals or spaces), for every file type
+* NEW: Image SEO: an image without alt text can use the target keyword of the post
+* NEW: Media library: sortable "Alt text" column and a bulk action that fills missing alt text
+* NEW: Tools: "Always redirect to the file" option for attachment pages
+* NEW: The import from SEOPress now includes its Image SEO settings
+* NEW: Filters let add-ons change the image types, the generated alt text, the cleaned file names and the upload texts
+* NEW: Images page (Image SEO, Image Diagnostic and attachment pages in one screen) with an Images module that can be turned on or off
+* NEW: Image Diagnostic: safe file renaming with a preview; every image size is renamed, addresses are updated in content, custom fields and settings, 301 redirects are added, and each rename can be undone
+* NEW: Image Diagnostic: the "Unused" filter now checks content, featured images, galleries, custom fields, widgets and settings
+* NEW: Media options: decorative image, replacement alt text, leave out of the sitemap, keep the file name
+* NEW: Image Diagnostic: dimensions and format of each image, and a setting for the heavy file threshold
+* NEW: WP-CLI: "wp seopulse images" audits the library, fills alt text, renames files, undoes a rename and scans image usage
+* NEW: Images page: help tips next to the main settings
+* NEW: Image SEO: setting for the number of images handled at each step of the batch fill
+* FIX: Image alt batch fill no longer skips images, and its progress count is correct
+* FIX: Image file names with accents, German letters or non-Latin text give clean names, with the same rules on upload and in Image Diagnostic
+* FIX: Image Diagnostic: exact totals and pages for the "Poor filename" and "Large file" filters
+* FIX: Image Diagnostic: editing alt text or renaming a file now requires the right to edit that image
+* FIX: Names such as "photo-chat" are no longer reported as non-descriptive file names
+* FIX: Image Diagnostic: renaming a file no longer breaks the image where it is used outside its attached post
+* FIX: Content analysis: lazy-loading attributes are no longer mistaken for alt text
+* FIX: Image SEO: clean file names and renaming on upload now also apply to images sent from the block editor
+* FIX: Image SEO: an error during the batch fill is now shown, and its progress bar is readable by screen readers
+* IMPROVE: Images in content use the alt text of the media library first, then the alt format, then the keyword
+* IMPROVE: Images marked as decorative keep an empty alt text
+* IMPROVE: AVIF images are supported by Image SEO and the dashboard counts
+* IMPROVE: Image SEO settings are kept in one place; existing settings are carried over automatically
+* IMPROVE: Content analysis: decorative images may have an empty alt text; alt text that is too long or is a file name is flagged, and the target keyword is looked for in alt text
+* IMPROVE: Image SEO: generated alt text and titles are kept between page views, which speeds up pages with many images
+* IMPROVE: Image Diagnostic: the scan of image usage needs fewer steps on large sites
+* IMPROVE: Images page: standard WordPress controls and the admin theme colors
+* CHANGE: Image Diagnostic: renaming existing files is off by default and can be turned on in the Image SEO settings
+* CHANGE: Image Diagnostic: "Unused" now means not used anywhere on the site; the former filter is called "Unattached"
+* CHANGE: Image SEO and Image Diagnostic moved from Titles & Metas to the Images page; old links and bookmarks still work
+
 = 2.1.0 =
 
 * NEW: Setup wizard: new Indexing, Identity and Advanced steps (what search engines may index, who owns the site, attachment pages, image alt text, category base)
@@ -485,22 +523,6 @@ Yes. All features are accessible via REST endpoints under `/wp-json/seopulse/v1/
 * CHANGE: The quick readability check uses the formula of the content's language; French scores rise by about 10 points
 * CHANGE: Readability and content stats are no longer repeated next to the checks
 * Tested up to WordPress 7.2
-
-= 1.9.4 =
-
-* NEW: Instant Indexing is a module with its own switch in the dashboard; turning it off stops automatic submissions
-* NEW: Cookie consent: optional consent log (proof of consent) with adjustable retention, CSV download and deletion
-* NEW: Add-ons can extend the admin header, add dashboard blocks and add Quick Wins
-* NEW: The notifications panel also lists dashboard Quick Wins of priority critical, high or medium and failing technical checks
-* FIX: Multisite: SEOPulse no longer writes a physical robots.txt on a network; each site serves its own
-* FIX: French texts now use a French readability formula and French syllable and passive-voice rules
-* FIX: The command palette was empty on SEOPulse screens other than the Dashboard
-* FIX: The breadcrumb home link on the Dashboard no longer points to an empty URL
-* FIX: Dashboard section visibility choices are saved to the user account, a hidden section can be shown again, and the switches stay in sync with the dashboard
-* IMPROVE: Critical alerts ("Blocker") can no longer be dismissed from the notifications panel
-* IMPROVE: The command palette has a single source of entries and shows them without icons
-* IMPROVE: Module switches use the WordPress toggle and have an accessible label
-* CHANGE: The "OFF" badge is no longer shown next to the menu entries of disabled modules
 
 = Older versions =
 

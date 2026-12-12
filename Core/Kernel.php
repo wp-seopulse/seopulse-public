@@ -270,6 +270,7 @@ abstract class Kernel
             'seopulse migrate'   => CLI\MigrateCommand::class,
             'seopulse export'    => CLI\ExportCommand::class,
             'seopulse import'    => CLI\ImportCommand::class,
+            'seopulse images'    => CLI\ImagesCommand::class,
         ];
 
         foreach ($commands as $name => $class) {
@@ -434,8 +435,10 @@ abstract class Kernel
                 'Admin\\Settings\\SitemapSettings'         => null,
                 'Admin\\Settings\\AnalyticsSettings'       => null,
                 'Admin\\Settings\\LocalSeoSettings'         => null,
-                'Admin\\Images\\ImageAltWizard'            => null,
-                'Admin\\Images\\ImageDiagnosticPage'       => null,
+                // Images page: always loaded so the menu stays visible (the page shows the module notice)
+                'Admin\\Images\\ImagesPage'                => null,
+                'Admin\\Images\\MediaLibraryAlt'          => 'images',
+                'Admin\\Images\\MediaOptions'              => 'images',
                 'Admin\\Monitor404Page'                    => null,
                 // Admin components scoped to their module
                 'Admin\\MetaBox\\MetaBoxAnalysis'          => 'content_analysis',
@@ -455,8 +458,9 @@ abstract class Kernel
                 'Api\\Content\\RecommendationsController'  => 'content_analysis',
                 'Api\\Content\\KeywordUsageController'      => 'content_analysis',
                 'Api\\AnalyticsController'                 => 'analytics',
-                'Api\\Images\\ImageAltController'          => 'meta_seo',
-                'Api\\Images\\ImageDiagnosticController'   => 'meta_seo',
+                'Api\\Images\\ImageAltController'          => 'images',
+                'Api\\Images\\ImageDiagnosticController'   => 'images',
+                'Api\\Images\\ImageSettingsController'     => 'images',
                 'Api\\Monitor404Controller'                => 'monitor_404',
                 // Core API controllers — always loaded
                 'Api\\DashboardWidgetController'           => null,

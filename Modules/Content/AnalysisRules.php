@@ -767,6 +767,29 @@ final class AnalysisRules
                         8,
                     ],
                 ),
+                'weak'    => $warn(
+                    /* translators: %d: number of images whose alt text is too long or is a file name */
+                    __('%d image(s) with a weak alt text', 'seopulse'),
+                    3,
+                    [
+                        'image_alt_weak',
+                        'low',
+                        self::plural('%d image has an alt text that is too long or looks like a file name.', '%d images have an alt text that is too long or looks like a file name.'),
+                        __('Describe the image in a short sentence (125 characters at most), not with its file name', 'seopulse'),
+                        3,
+                    ],
+                ),
+                'no_keyword' => $warn(
+                    __('No image alt text contains the target keyword', 'seopulse'),
+                    2,
+                    [
+                        'image_alt_keyword',
+                        'low',
+                        __('None of the alt texts of your images mentions the target keyword.', 'seopulse'),
+                        __('Use the target keyword in the alt text of one image, when it describes it', 'seopulse'),
+                        2,
+                    ],
+                ),
             ],
             'readability'            => [
                 'very_difficult' => $warn(

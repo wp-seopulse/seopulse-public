@@ -115,6 +115,9 @@ $seopulse_options_to_delete = [
     'seopulse_indexing_settings',
     'seopulse_page_builders_settings',
     'seopulse_image_alt_settings',
+    'seopulse_images',
+    'seopulse_image_usage',
+    'seopulse_image_rename_log',
     'seopulse_admin_columns_settings',
     'seopulse_setup_complete',
     'seopulse_wizard_dismissed',
@@ -167,6 +170,10 @@ $seopulse_post_meta_keys = [
     '_seopulse_stock_tickers',
     '_seopulse_kw_idx', // Normalised keyword index (language variants: see the pattern below).
     '_seopulse_kw_main',
+    '_seopulse_image_decorative', // Per-media image options.
+    '_seopulse_image_alt_override',
+    '_seopulse_image_no_sitemap',
+    '_seopulse_image_no_rename',
 ];
 
 $seopulse_term_meta_keys = [

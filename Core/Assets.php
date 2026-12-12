@@ -723,7 +723,7 @@ class Assets implements ExecuteHooks
             ['label' => __('404 Monitor', 'seopulse'), 'icon' => 'warning', 'url' => admin_url('admin.php?page=seopulse-404-monitor')],
             ['label' => __('Indexation', 'seopulse'), 'icon' => 'upload', 'url' => admin_url('admin.php?page=seopulse-indexing')],
             ['label' => __('Analytics', 'seopulse'), 'icon' => 'chart-line', 'url' => admin_url('admin.php?page=seopulse-analytics')],
-            ['label' => __('Image Diagnostic', 'seopulse'), 'icon' => 'format-image', 'url' => admin_url('admin.php?page=seopulse-meta-seo#tab=image-diagnostic')],
+            ['label' => __('Image Diagnostic', 'seopulse'), 'icon' => 'format-image', 'url' => admin_url('admin.php?page=seopulse-images#tab=diagnostic')],
             ['label' => __('Logs', 'seopulse'), 'icon' => 'list-view', 'url' => admin_url('admin.php?page=seopulse-logs')],
             ['label' => __('Refresh KPI data', 'seopulse'), 'icon' => 'update', 'type' => 'action', 'action' => 'refresh-kpis'],
         ];

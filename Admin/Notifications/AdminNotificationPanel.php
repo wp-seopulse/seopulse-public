@@ -713,7 +713,7 @@ final class AdminNotificationPanel
                     $missing_alt,
                 ),
                 'icon'         => 'dashicons-format-image',
-                'action_url'   => admin_url('admin.php?page=seopulse-meta-seo#tab=image-diagnostic'),
+                'action_url'   => admin_url('admin.php?page=seopulse-images#tab=diagnostic'),
                 'action_label' => __('View issues', 'seopulse'),
             ],
         ];
@@ -749,7 +749,7 @@ final class AdminNotificationPanel
                     $diagnostics['missing_alt'],
                 ),
                 'icon'         => 'dashicons-images-alt2',
-                'action_url'   => admin_url('admin.php?page=seopulse-meta-seo#tab=image-diagnostic'),
+                'action_url'   => admin_url('admin.php?page=seopulse-images#tab=diagnostic'),
                 'action_label' => __('Audit images', 'seopulse'),
             ],
         ];
@@ -783,6 +783,7 @@ final class AdminNotificationPanel
             'analytics'    => 'seopulse-analytics',
             'local_seo'    => 'seopulse-local-seo',
             'meta_seo'     => 'seopulse-meta-seo',
+            'images'       => 'seopulse-images',
             'monitor_404'  => 'seopulse-404-monitor',
             'redirections' => 'seopulse-redirections',
             'sitemap'      => 'seopulse-sitemap',

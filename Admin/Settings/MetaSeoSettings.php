@@ -21,7 +21,7 @@ use SEOPulse\Core\Module\ModuleManager;
 use SEOPulse\Modules\MetaSeo\Archives\ArchiveSettingsManager;
 use SEOPulse\Modules\MetaSeo\MetaSeoDefaults;
 use SEOPulse\Services\DashboardSummary;
-use SEOPulse\Services\ImageAltFiller;
+use SEOPulse\Services\ImageSettings;
 
 /**
  * MetaSeoSettings class
@@ -102,20 +102,6 @@ class MetaSeoSettings implements ExecuteHooksAdmin
             $asset['version'],
         );
 
-        // Legacy image diagnostic / alt-wizard CSS (still needed for styling)
-        wp_enqueue_style(
-            'seopulse-image-alt-wizard',
-            SEOPULSE_PLUGIN_URL . 'assets/css/image-alt-wizard.min.css',
-            ['seopulse-admin-global'],
-            SEOPULSE_VERSION,
-        );
-        wp_enqueue_style(
-            'seopulse-image-diagnostic',
-            SEOPULSE_PLUGIN_URL . 'assets/css/image-diagnostic.min.css',
-            ['seopulse-admin-global'],
-            SEOPULSE_VERSION,
-        );
-
         wp_enqueue_media();
 
         wp_enqueue_script(
@@ -129,7 +115,9 @@ class MetaSeoSettings implements ExecuteHooksAdmin
         wp_set_script_translations('seopulse-meta-seo-settings', 'seopulse', SEOPULSE_PLUGIN_DIR . 'languages');
 
         // ── Single localization payload for React SPA ───────────
+        // Image SEO settings are saved from the Images page, not from here.
         $settings       = get_option($this->option_name, []);
+        $settings       = is_array($settings) ? array_diff_key($settings, array_flip(ImageSettings::legacy_display_keys())) : [];
         $templates      = get_option('seopulse_meta_templates', []);
         $archive_stg    = get_option('seopulse_archive_settings', []);
         $taxonomy_stg   = get_option('seopulse_taxonomy_settings', []);
@@ -145,9 +133,6 @@ class MetaSeoSettings implements ExecuteHooksAdmin
             'redirections_active' => (bool) ($dashboard['modules_status']['redirections'] ?? false),
         ];
         $indexation_data = $this->get_indexation_center_data();
-
-        $image_filler   = new ImageAltFiller();
-        $image_settings = $image_filler->get_settings();
 
         wp_localize_script(
             'seopulse-meta-seo-settings',
@@ -168,7 +153,6 @@ class MetaSeoSettings implements ExecuteHooksAdmin
                 'taxonomies'      => $this->get_taxonomies_for_react(),
                 'techSummary'     => $tech_summary,
                 'indexationData'  => $indexation_data,
-                'imageSettings'   => $image_settings,
                 'ogTypes'         => MetaSeoDefaults::get_og_type_options(),
                 'twitterCards'    => MetaSeoDefaults::get_twitter_card_options(),
             ],

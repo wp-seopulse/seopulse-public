@@ -25,7 +25,6 @@ use SEOPulse\Core\Attributes\AsModule;
 use SEOPulse\Core\Compat\ConflictGuard;
 use SEOPulse\Core\Constants\Options;
 use SEOPulse\Core\Contracts\ModuleInterface;
-use SEOPulse\Services\ImageAltFiller;
 use WP_Post;
 
 /**
@@ -100,11 +99,7 @@ class MetaSeoModule extends Module implements ModuleInterface
         add_action('edit_attachment', [$this, 'flush_head_image_cache']);
         add_action('delete_attachment', [$this, 'flush_head_image_cache']);
 
-        // Image ALT auto-fill on upload
-        (new ImageAltFiller())->register_hooks();
-
-        // Image SEO formats (alt / title) and auto rename
-        (new ImageSeoRenderer())->hooks();
+        // Image SEO (alt, title, upload automation, attachment pages) is the Images module since 2.1.1.
 
         // Virtual /llms.txt file (llmstxt.org)
         (new LlmsTxtRenderer())->hooks();

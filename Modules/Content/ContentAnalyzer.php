@@ -225,14 +225,8 @@ class ContentAnalyzer extends Module implements ModuleInterface
         }
         $primary = $perKeyword[0] ?? null;
 
-        // Same detection as ImageAltCheck (an <img> without a non-empty alt attribute).
-        preg_match_all('/<img[^>]+>/i', $context->content, $imgMatches);
-        $imagesWithoutAlt = 0;
-        foreach ($imgMatches[0] as $imgTag) {
-            if (!preg_match('/alt=["\'][^"\']+["\']/i', $imgTag)) {
-                ++$imagesWithoutAlt;
-            }
-        }
+        // Same detection as ImageAltCheck (decorative images are not counted)
+        $imagesWithoutAlt = Checks\ImageAltCheck::inspect($context->content)['missing'];
 
         return [
             'title'    => [

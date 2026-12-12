@@ -723,7 +723,7 @@ final class DashboardSummary
                     $content_stats['missing_alt'],
                 ),
                 'description'      => __('Alt text improves accessibility and helps search engines understand your images.', 'seopulse'),
-                'action_url'       => admin_url('admin.php?page=seopulse-meta-seo#tab=image-diagnostic'),
+                'action_url'       => admin_url('admin.php?page=seopulse-images#tab=diagnostic'),
                 'priority'         => 'high',
                 'category'         => RecommendationPrioritizer::CATEGORY_QUICK_WIN,
                 'estimated_impact' => 8,
@@ -1006,16 +1006,17 @@ final class DashboardSummary
     {
         global $wpdb;
 
+        $mime_placeholders = ImageAltFiller::mime_placeholders();
+
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $mime_placeholders is a fixed set of %s tokens; values go through prepare().
         $slugs = $wpdb->get_col(
             $wpdb->prepare(
                 "SELECT post_name FROM {$wpdb->posts}
                  WHERE post_type = %s
-                 AND post_mime_type IN ('image/jpeg','image/png','image/webp','image/gif')
+                 AND post_mime_type IN ({$mime_placeholders})
                  AND post_status = %s
                  LIMIT %d",
-                'attachment',
-                'inherit',
-                500,
+                ...array_merge(['attachment'], ImageAltFiller::mime_types(), ['inherit', 500]),
             ),
         );
 

@@ -24,6 +24,7 @@ use SEOPulse\Modules\MetaSeo\RenderedCheck\RenderedCheckService;
 use SEOPulse\Modules\MetaSeo\RobotsDirectives;
 use SEOPulse\Modules\Sitemap\PostSitemapSettings;
 use SEOPulse\Modules\Redirections\PostRedirect;
+use SEOPulse\Services\ImageSettings;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -292,7 +293,7 @@ class MetaSeoController extends RestController
             'enable_breadcrumbs', 'breadcrumb_show_home', 'breadcrumb_show_last',
             'schema_article_enabled', 'schema_faq_enabled', 'schema_website_enabled',
             'schema_product_enabled', 'schema_event_enabled',
-            'enable_schema', 'enable_image_seo', 'image_auto_rename',
+            'enable_schema', 'enable_image_seo', 'image_auto_rename', 'image_alt_from_keyword',
             'enable_image_diagnostic', 'llms_txt_enabled',
             'headless_endpoint_enabled', 'headless_field_enabled', 'headless_not_found_head', 'headless_abilities_enabled',
         ];
@@ -323,11 +324,21 @@ class MetaSeoController extends RestController
             $sanitized['llms_txt_limit'] = (string) $limit;
         }
 
+        // Image SEO settings have their own option now; older screens may still send them here.
+        $image_keys = ImageSettings::legacy_display_keys();
+        $image_data = array_intersect_key($sanitized, array_flip($image_keys));
+        $sanitized  = array_diff_key($sanitized, $image_data);
+
         // Merge with existing to avoid losing fields not sent by the SPA
         $existing  = get_option('seopulse_meta_seo_global', []);
         $merged    = array_merge(is_array($existing) ? $existing : [], $sanitized);
 
         update_option('seopulse_meta_seo_global', $merged, false);
+
+        if ($image_data !== []) {
+            ImageSettings::save_flat($image_data);
+            $merged = get_option('seopulse_meta_seo_global', $merged);
+        }
 
         return $this->success([
             'message'  => __('Settings saved.', 'seopulse'),

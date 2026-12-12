@@ -35,6 +35,9 @@ final class Preferences
     /** SEO-06: 301 from attachment pages to the parent post or the file (off until the owner enables it). */
     public const ATTACHMENT_REDIRECT_OPTION = 'seopulse_redirect_attachment_pages';
 
+    /** 2.1.1: attachment pages always go to the file, never to the parent post (off by default). */
+    public const ATTACHMENT_FILE_REDIRECT_OPTION = 'seopulse_redirect_attachment_to_file';
+
     /**
      * Current preferences, with what the interface needs to explain them.
      *
@@ -59,6 +62,7 @@ final class Preferences
             'delete_data_locked'       => $locked,
             'auto_redirect_slug_change' => (bool) get_option(self::AUTO_REDIRECT_SLUG_OPTION, true),
             'redirect_attachment_pages' => (bool) get_option(self::ATTACHMENT_REDIRECT_OPTION, false),
+            'redirect_attachment_to_file' => (bool) get_option(self::ATTACHMENT_FILE_REDIRECT_OPTION, false),
             'conflict_mode'            => $stored,
             // A filter changed the behaviour the stored value asks for.
             'conflict_mode_overridden' => ConflictGuard::mode() !== $stored,
@@ -105,6 +109,15 @@ final class Preferences
             if (null !== $enabled) {
                 // Autoloaded: read on every front request that lands on an attachment page.
                 update_option(self::ATTACHMENT_REDIRECT_OPTION, $enabled, true);
+            }
+        }
+
+        if (array_key_exists('redirect_attachment_to_file', $changes)) {
+            $enabled = filter_var($changes['redirect_attachment_to_file'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+            if (null !== $enabled) {
+                // Autoloaded: read with the attachment page redirect.
+                update_option(self::ATTACHMENT_FILE_REDIRECT_OPTION, $enabled, true);
             }
         }
 

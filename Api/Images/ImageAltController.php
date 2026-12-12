@@ -111,6 +111,13 @@ class ImageAltController extends RestController
                         'minimum'           => 1,
                         'sanitize_callback' => 'absint',
                     ],
+                    // Cursor returned by the previous batch (`last_id`); 0 starts from the first image.
+                    'after_id' => [
+                        'type'              => 'integer',
+                        'default'           => 0,
+                        'minimum'           => 0,
+                        'sanitize_callback' => 'absint',
+                    ],
                 ],
             ],
         );
@@ -180,9 +187,10 @@ class ImageAltController extends RestController
      */
     public function batch_fill(WP_REST_Request $request): WP_REST_Response
     {
-        $page = (int) $request->get_param('page');
+        $page     = (int) $request->get_param('page');
+        $after_id = (int) $request->get_param('after_id');
 
-        $result = $this->filler->batch_fill($page);
+        $result = $this->filler->batch_fill($page, null, null, $after_id);
 
         return $this->success($result);
     }

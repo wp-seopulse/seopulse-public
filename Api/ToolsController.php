@@ -124,6 +124,10 @@ class ToolsController extends RestController
                             'type'     => 'boolean',
                             'required' => false,
                         ],
+                        'redirect_attachment_to_file' => [
+                            'type'     => 'boolean',
+                            'required' => false,
+                        ],
                         'conflict_mode'            => [
                             'type'     => 'string',
                             'enum'     => ['defer', 'force'],
@@ -297,7 +301,7 @@ class ToolsController extends RestController
     public function save_preferences(WP_REST_Request $request): WP_REST_Response
     {
         $changes = [];
-        foreach (['delete_data_on_uninstall', 'auto_redirect_slug_change', 'redirect_attachment_pages', 'conflict_mode', 'readability_language'] as $key) {
+        foreach (['delete_data_on_uninstall', 'auto_redirect_slug_change', 'redirect_attachment_pages', 'redirect_attachment_to_file', 'conflict_mode', 'readability_language'] as $key) {
             if ($request->has_param($key)) {
                 $changes[ $key ] = $request->get_param($key);
             }

@@ -225,8 +225,8 @@ class ContentAnalyzer extends Module implements ModuleInterface
         }
         $primary = $perKeyword[0] ?? null;
 
-        // Same detection as ImageAltCheck (decorative images are not counted)
-        $imagesWithoutAlt = Checks\ImageAltCheck::inspect($context->content)['missing'];
+        // Same detection as ImageAltCheck: the total counts every <img>, the missing alts leave decorative images out
+        $images = Checks\ImageAltCheck::inspect($context->content);
 
         return [
             'title'    => [
@@ -263,8 +263,8 @@ class ContentAnalyzer extends Module implements ModuleInterface
                 'has_featured_image'    => $context->hasFeaturedImage,
                 'featured_image_width'  => $context->featuredImageWidth,
                 'featured_image_height' => $context->featuredImageHeight,
-                'image_count'           => count($imgMatches[0]),
-                'images_without_alt'    => $imagesWithoutAlt,
+                'image_count'           => $images['total'],
+                'images_without_alt'    => $images['missing'],
             ],
         ];
     }

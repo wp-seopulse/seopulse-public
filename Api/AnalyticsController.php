@@ -19,6 +19,8 @@ if (!defined('ABSPATH')) {
 }
 
 use SEOPulse\Core\Abstracts\RestController;
+use SEOPulse\Core\Http\ClientIp;
+use SEOPulse\Core\Http\RateLimiter;
 use SEOPulse\Modules\Analytics\ConsentLog;
 use SEOPulse\Modules\Analytics\ConsentManager;
 use WP_Error;
@@ -170,17 +172,7 @@ class AnalyticsController extends RestController
      */
     private function consentLogAllowedNow(): bool
     {
-        $address = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash((string) $_SERVER['REMOTE_ADDR'])) : '';
-        $key     = 'seopulse_cl_' . substr(hash('sha256', $address . wp_salt()), 0, 24);
-        $count   = (int) get_transient($key);
-
-        if ($count >= ConsentLog::RATE_LIMIT) {
-            return false;
-        }
-
-        set_transient($key, $count + 1, MINUTE_IN_SECONDS);
-
-        return true;
+        return RateLimiter::allow('consent', ClientIp::resolve(), ConsentLog::RATE_LIMIT, MINUTE_IN_SECONDS);
     }
 
     /**

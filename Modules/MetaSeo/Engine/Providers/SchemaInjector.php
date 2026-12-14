@@ -15,6 +15,8 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Modules\MetaSeo\Headless\HeadSettings;
+
 /**
  * SchemaInjector — handles injection of JSON-LD schemas
  */
@@ -271,17 +273,18 @@ class SchemaInjector
      */
     public static function register_rest_endpoint(): void
     {
-        // Intentionally public: this endpoint returns the same JSON-LD
-        // structured data that is already injected into the <head> of every
-        // public page. The optional ?preview=1 parameter is gated by an
-        // explicit current_user_can('manage_options') check inside the callback.
+        // The public variant returns the same JSON-LD that is already printed in the
+        // <head> of every page, but it is a public route a classic site has no use
+        // for: it follows the same switch as the headless "head" routes (off by default,
+        // on when a front-end URL is set). The ?preview=1 variant is for administrators
+        // only and is checked in permission_callback() and again in the callback.
         register_rest_route(
             'seopulse/v1',
             '/schema',
             [
                 'methods'             => 'GET',
                 'callback'            => [__CLASS__, 'rest_get_schemas'],
-                'permission_callback' => '__return_true',
+                'permission_callback' => [__CLASS__, 'rest_permission'],
                 'args'                => [
                     'preview' => [
                         'type'              => 'string',
@@ -291,6 +294,43 @@ class SchemaInjector
                 ],
             ],
         );
+    }
+
+    /**
+     * Permission check of the schema route.
+     *
+     * - ?preview=1: administrators only (manage_options).
+     * - otherwise: public, but only while the headless endpoints are enabled
+     *   (HeadSettings::endpoint_enabled()); when they are off the route answers 404
+     *   like a route that does not exist.
+     *
+     * @param \WP_REST_Request $request REST request.
+     *
+     * @return bool|\WP_Error
+     */
+    public static function rest_permission(\WP_REST_Request $request)
+    {
+        if ($request->get_param('preview') === '1') {
+            if (current_user_can('manage_options')) {
+                return true;
+            }
+
+            return new \WP_Error(
+                'rest_forbidden',
+                'Unauthorized',
+                ['status' => rest_authorization_required_code()],
+            );
+        }
+
+        if (!HeadSettings::endpoint_enabled()) {
+            return new \WP_Error(
+                'rest_no_route',
+                __('No route was found matching the URL and request method.', 'seopulse'),
+                ['status' => 404],
+            );
+        }
+
+        return true;
     }
 
     /**

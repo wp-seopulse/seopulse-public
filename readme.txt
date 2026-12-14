@@ -3,14 +3,14 @@ Authors: citrusdevlab
 Contributors: citrusdevlab
 Donate link: https://www.seopulse.citrus-design.fr
 Tags: seo, xml sitemap, schema, local seo, redirections
-Requires at least: 6.0
+Requires at least: 6.2
 Tested up to: 7.2
-Stable tag: 2.1.1
+Stable tag: 2.1.2
 Requires PHP: 8.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-WordPress SEO plugin: real-time content analysis, meta tags, XML sitemaps, redirections, Local SEO schema and GDPR-compliant analytics.
+WordPress SEO plugin: real-time content analysis, meta tags, XML sitemaps, redirections, Local SEO schema, llms.txt, and analytics with cookie consent tools (Google Consent Mode v2).
 
 == Description ==
 
@@ -26,7 +26,7 @@ SEOPulse is a complete WordPress SEO solution that helps you optimize your conte
 ✔ <strong>301/302 URL redirections with 404 monitoring</strong>
 ✔ <strong>Local Business JSON-LD schema with interactive map</strong>
 ✔ <strong>Schema.org catalog: Article, FAQPage, HowTo, Recipe, Event, Course, VideoObject, SoftwareApplication</strong>
-✔ <strong>GDPR-compliant Google Analytics 4, Google Tag Manager & cookie consent banner</strong>
+✔ <strong>Google Analytics 4, Google Tag Manager & cookie consent banner with Consent Mode v2</strong>
 ✔ <strong>Migrate from Yoast SEO, Rank Math & SEOPress in one click</strong>
 ✔ <strong>No ads, fully modular — disable what you don't need</strong>
 
@@ -43,7 +43,7 @@ SEOPulse is a complete WordPress SEO solution that helps you optimize your conte
 <ul>
 	<li><strong>Installation wizard</strong> to quickly setup your site</li>
 	<li><strong>Content Analysis</strong>: Content analysis reads the content of pages built with Elementor, Bricks, Live Composer and Kubio, and the SEO panel is available inside those builders (Divi is not supported at the moment)</li>
-	<li><strong>18+ content checks</strong>: title structure, heading hierarchy, word count, keyword density, links, images, alt text</li>
+	<li><strong>29 content checks</strong> (one of them for WooCommerce products): title, headings, word count, keyword density, links, images, alt text, readability</li>
 	<li><strong>Mobile / Desktop Google Preview</strong> to see how your post appears in search results</li>
 	<li><strong>Facebook, Twitter & LinkedIn social previews</strong> directly in the editor sidebar</li>
 	<li><strong>SEO titles & meta descriptions</strong> with dynamic variables (post title, author, date, custom fields…)</li>
@@ -54,14 +54,15 @@ SEOPulse is a complete WordPress SEO solution that helps you optimize your conte
 	<li><strong>HTML Sitemap</strong>: <code>[seopulse_html_sitemap]</code> shortcode and Gutenberg block with post type, taxonomy and exclusion options</li>
 	<li><strong>Google News Sitemap</strong> with multilingual support (WPML, Polylang, TranslatePress)</li>
 	<li><strong>robots.txt management</strong> with auto-insertion of sitemap URL</li>
+	<li><strong>llms.txt</strong>: a virtual /llms.txt file listing your public pages and posts for AI assistants (off until you turn it on in Meta SEO)</li>
 	<li><strong>301/302 URL redirections</strong> with exact matching, hit counter, and chain detection</li>
 	<li><strong>404 monitoring</strong>: automatic logging with referrer, user agent, deduplication, and bot filtering (keeps the 5,000 most recent entries by default, adjustable with the `seopulse_404_max_entries` filter)</li>
 	<li><strong>Local Business SEO</strong>: multi-location support JSON-LD schema with 150+ @types, address, opening hours, phone, email, social profiles, business identity, logo, ratings</li>
 	<li><strong>JSON-LD schema</strong>: Organization, WebSite, Article, NewsArticle, BlogPosting, FAQPage, HowTo, Recipe, Event, Course, VideoObject, SoftwareApplication, Product (WooCommerce), with an editor in the Gutenberg Document sidebar</li>
 	<li><strong>Matomo & Microsoft Clarity</strong> tracking, loaded only after statistics consent</li>
-	<li><strong>Google Analytics 4</strong> (GA4) with Consent Mode v2 and GDPR compliance</li>
+	<li><strong>Google Analytics 4</strong> (GA4) with Consent Mode v2 and scripts loaded only after consent</li>
 	<li><strong>Google Tag Manager</strong> (GTM) with consent-aware script injection</li>
-	<li><strong>GDPR cookie consent banner</strong>: customizable position, theme, message, and button text</li>
+	<li><strong>Cookie consent banner</strong> with opt-in categories: customizable position, theme, message, and button text</li>
 	<li><strong>Instant indexing</strong>: IndexNow protocol and Google Indexing API with submission log</li>
 	<li><strong>WooCommerce support</strong>: Product schema auto-injection (variable products, GTIN, MPN, brand), meta template variables (price, SKU, rating…), content analysis, Cart/Checkout/My Account kept out of indexing and sitemaps</li>
 	<li><strong>SEO columns</strong> in post/page lists: sortable score, title, description, focus keywords with color-coded badges</li>
@@ -87,10 +88,10 @@ SEOPulse ships with every feature unlocked — no upsells, no limits:
 <h3>Developers will love SEOPulse!</h3>
 
 <ul>
-	<li>Modular architecture with 8 toggleable modules</li>
+	<li>Modular architecture with 10 modules you can switch on or off</li>
 	<li>Full REST API under <code>/wp-json/seopulse/v1/</code> for every feature</li>
 	<li>WordPress Abilities API (WordPress 6.9+): analyze content, preview meta, resolve templates and manage redirects from AI agents</li>
-	<li>Headless: <code>/head</code> endpoint, <code>seopulse_head_json</code> REST field, batch endpoint and signed revalidation webhook</li>
+	<li>Headless: <code>/head</code> endpoint, <code>seopulse_head_json</code> REST field, batch endpoint and signed revalidation webhook (the public endpoints stay off until you set a front-end URL or turn them on)</li>
 	<li>Object cache abstraction with automatic transient fallback, and authenticated encryption for stored secrets</li>
 	<li>WP-CLI commands for batch operations (analyze, migrate, export, import)</li>
 	<li>Hooks and filters for extensibility (<code>seopulse_container_built</code>, <code>seopulse_modules_definition</code>…)</li>
@@ -102,7 +103,7 @@ SEOPulse ships with every feature unlocked — no upsells, no limits:
 2. Activate the plugin through the 'Plugins' menu in WordPress
 3. Click on SEOPulse in the admin menu and follow the setup wizard
 
-<strong>Requirements:</strong> WordPress 6.0+ and PHP 8.1+
+<strong>Requirements:</strong> WordPress 6.2+ and PHP 8.1+
 
 = Source Code Repository =
 
@@ -189,17 +190,6 @@ When the video sitemap is enabled and a published post embeds a Vimeo video, thi
 * [Vimeo Terms of Service](https://vimeo.com/terms)
 * [Vimeo Privacy Policy](https://vimeo.com/privacy)
 
-= Google Autocomplete (Google Suggest) =
-
-This plugin uses the Google Autocomplete API to provide keyword suggestions in the editor.
-
-* **What it does:** Retrieves keyword suggestions based on a search query to help with SEO keyword research.
-* **When data is sent:** When an administrator uses the Google Suggest feature in the post editor. Requests are rate-limited (2 per minute) and results are cached for 1 hour.
-* **What data is sent:** The search keyword and the site language code.
-* **Service provider:** Google LLC
-* [Google Terms of Service](https://policies.google.com/terms)
-* [Google Privacy Policy](https://policies.google.com/privacy)
-
 = Sitemap Discovery and Submission =
 
 SEOPulse generates XML sitemaps and can reference the sitemap location in robots.txt. It does not send anonymous sitemap ping requests: Google deprecated its ping endpoint in 2023 and Bing removed anonymous sitemap submission in 2022. Administrators can submit their sitemap manually through Google Search Console or Bing Webmaster Tools. Opening those services is a user-initiated navigation; SEOPulse does not send the sitemap URL to them in the background.
@@ -260,8 +250,9 @@ The compiled and minified files in `assets/build/` (e.g. `admin.js`, `editor-sid
 = Source file locations (in the GitHub repository) =
 
 * JavaScript / TypeScript source: `assets/src/` (React components, Gutenberg blocks, admin pages)
-* SCSS source for admin styles: `assets/css/seopulse-admin.scss`
-* SCSS source for module styles: `Modules/MetaSeo/assets/css/`
+* SCSS source for the admin and settings styles: `assets/scss/` (`seopulse.scss`, `seopulse-settings.scss`, `image-diagnostic.scss`)
+* Plain CSS files of the plugin: `assets/css/` and `Modules/MetaSeo/assets/css/`
+* Front-end files served minified: the readable sources are `assets/js/seopulse-consent.js`, `assets/js/seopulse-front-bubble.js` and `assets/css/seopulse-consent.css`; `npm run build` writes their `.min` versions next to them (terser and Sass), and the plugin serves the readable file when `SCRIPT_DEBUG` is on
 * Webpack configuration: `webpack.config.js`
 * Build dependencies: `package.json`
 
@@ -294,7 +285,7 @@ Composer is used for PHP autoloading. Vendor dependencies are included in the `v
 
 = What are the requirements? =
 
-SEOPulse requires WordPress 6.0 or higher and PHP 8.1 or higher.
+SEOPulse requires WordPress 6.2 or higher and PHP 8.1 or higher.
 
 = Does SEOPulse support custom post types? =
 
@@ -351,7 +342,35 @@ Use the WordPress.org support forum.
 
 Yes. All features are accessible via REST endpoints under `/wp-json/seopulse/v1/`.
 
+= Does SEOPulse need a licence, and can add-ons extend it? =
+
+No feature of this plugin needs a licence, an account or a paid quota, and none is locked or limited: what is in SEOPulse works on its own. Add-ons (for example the separate SEOPulse PRO add-on) and themes can extend it through filters: extra tabs in the product SEO box, panels in the editor sidebar, dashboard blocks, command palette entries and setup wizard steps. Deactivating an add-on never removes a feature of this plugin. On uninstall, while another SEOPulse add-on is still installed, the shared data is kept so that the add-on keeps working; remove the add-on first, then the plugin, to clean up (the "delete data on uninstall" option still decides whether the data is removed).
+
 == Changelog ==
+
+= 2.1.2 =
+
+* NEW: /head/batch limits each address to 30 requests per minute (answer 429 with Retry-After); the filter seopulse_head_batch_rate_limit changes it, 0 turns it off
+* NEW: Tools > Preferences: "Trusted proxies" setting (IP addresses or CIDR ranges of your proxy, CDN or load balancer) with a warning when a forwarded address header arrives and no proxy is declared
+* FIX: Behind Cloudflare or a proxy, the 404 monitor, the consent log rate limit and the redirect hit log now see the real visitor address instead of the address of the proxy
+* FIX: Regex redirects: safe patterns such as a repeated group of path segments are no longer rejected, and the match limit is raised so rules no longer fail silently on long addresses
+* FIX: A PHP error that is not an exception (for example a TypeError) in one analysis module is now caught and written to the log, with the file and line, instead of ending as a bare HTTP 500; the failing module scores 0 and the other modules still count. The analysis request itself also logs such an error
+* FIX: The content analysis (SEO box and sidebar) failed with a server error (HTTP 500, "count(): Argument #1 must be of type Countable|array, null given"): the image count of the analysis used a variable that was never defined. The count now comes from the same detection as the image alt check
+* FIX: The rendered page check now verifies the SSL certificate of the site, except in a local environment (the filter https_local_ssl_verify still decides)
+* FIX: Tools > clear caches deletes only the transients of SEOPulse, not any option whose name merely contains the same words
+* IMPROVE: Regex redirects: a pattern is now tested on sample addresses when it is saved, and rejected when it cannot finish within the limits (nested quantifiers such as (a+)+ are caught wherever they appear)
+* IMPROVE: One shared function reads the visitor address for all features; X-Forwarded-For is trusted only from declared proxies
+* IMPROVE: SEOPulse no longer contacts Google when you type a focus keyword; the "Google Autocomplete" entry is removed from the External Services section
+* IMPROVE: Internal link suggestions are much lighter on large sites: titles and slugs are searched first, the text of the contents only when few titles match, the list of candidates is kept for 10 minutes and dropped as soon as a content changes
+* IMPROVE: Readme: no more claim of legal compliance (consent tools are described instead), correct counts (29 content checks, 10 modules), correct source paths for the styles, and llms.txt is listed
+* IMPROVE: The rate limits of the 404 log, the consent log and the headless batch route share one counter that lives in memory with an atomic increment when a persistent object cache is installed (no database write per visitor); without one, a short-lived transient is still used
+* IMPROVE: FAQ: no feature needs a licence, how add-ons extend the plugin, and why data is kept on uninstall while an add-on is installed
+* IMPROVE: The consent banner and the page builder bubble are served minified (smaller files on every page that shows the banner); the readable sources stay in the plugin and are used when SCRIPT_DEBUG is on or when the build was not run
+* CHANGE: SEOPulse now requires WordPress 6.2 or higher (the dashboard needs createRoot); the readme and the plugin header say so
+* CHANGE: The public headless endpoints (/head and /head/batch) are now off by default and turn on when a front-end URL is set in Meta SEO > Headless, or when you switch them on. Sites that use them without a front-end URL must switch them on once after the update
+* CHANGE: The Logs page no longer has a menu entry of its own: it opens from Tools ("Troubleshooting" block, "View the logs" button) and the badge of new errors moved to the Tools menu entry. The address admin.php?page=seopulse-logs and the command palette entry still work
+* CHANGE: The public REST route /seopulse/v1/schema now follows the same switch as the headless endpoints (off by default on a classic site, on when a front-end URL is set); the administrator preview (?preview=1) is unchanged
+* REMOVED: Google Suggest keyword autocomplete in the focus keyword field (block editor and page builders), together with its REST route
 
 = 2.1.1 =
 

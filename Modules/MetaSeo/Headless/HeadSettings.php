@@ -22,7 +22,11 @@ use SEOPulse\Core\Constants\Options;
 final class HeadSettings
 {
     /**
-     * Whether the "head" REST routes are registered (default: yes).
+     * Whether the "head" REST routes are registered.
+     *
+     * Off by default: the routes are public, and a classic site has no use for them. They are on
+     * from the start when a front-end URL is set (a headless site), and an explicit choice in the
+     * settings always wins.
      *
      * @return bool
      */
@@ -34,7 +38,7 @@ final class HeadSettings
          * @since 1.8.0
          * @param bool $enabled Setting value.
          */
-        return (bool) apply_filters('seopulse_head_endpoint_enabled', self::flag('headless_endpoint_enabled', true));
+        return (bool) apply_filters('seopulse_head_endpoint_enabled', self::flag('headless_endpoint_enabled', self::headless_detected()));
     }
 
     /**
@@ -83,6 +87,17 @@ final class HeadSettings
          * @param bool $enabled Setting value.
          */
         return (bool) apply_filters('seopulse_abilities_enabled', self::flag('headless_abilities_enabled', true));
+    }
+
+    /**
+     * Whether a headless front-end is declared (a front-end URL is set): the sign that the head
+     * routes are wanted.
+     *
+     * @return bool
+     */
+    public static function headless_detected(): bool
+    {
+        return '' !== (new FrontendUrl())->base();
     }
 
     /**

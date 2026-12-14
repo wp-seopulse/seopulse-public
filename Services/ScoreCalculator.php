@@ -199,8 +199,9 @@ class ScoreCalculator
                 if (isset($result['checks'])) {
                     $detailed_checks[ $module_name ] = $result['checks'];
                 }
-            } catch (\Exception $e) {
-                // Log the error but continue with other modules
+            } catch (\Throwable $e) {
+                // Log the error but continue with other modules. Throwable, not Exception: a TypeError or
+                // an undefined variable in one module must not take the whole analysis down.
                 $logger = seopulse_get_service('Logger');
                 if ($logger instanceof Logger) {
                     $logger->error(
@@ -208,6 +209,7 @@ class ScoreCalculator
                         [
                             'module' => $module_name,
                             'error'  => $e->getMessage(),
+                            'where'  => basename($e->getFile()) . ':' . $e->getLine(),
                         ],
                     );
                 }

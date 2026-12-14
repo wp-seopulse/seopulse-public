@@ -18,6 +18,8 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Monitor404;
 
 use SEOPulse\Core\Cache\ObjectCache;
+use SEOPulse\Core\Http\ClientIp;
+use SEOPulse\Core\Http\RateLimiter;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -81,13 +83,10 @@ class Monitor404Logger
         'php/',
     ];
 
-    /** Request rate-limit cache key prefix */
-    private const RATE_LIMIT_PREFIX = 'seopulse_404_rl_';
-
     /** Max log entries per IP per minute */
     private const RATE_LIMIT_MAX = 10;
 
-    /** TTL for rate-limit transient (seconds) */
+    /** Length of the rate-limit window (seconds) */
     private const RATE_LIMIT_TTL = 60;
 
     /** Max log entries per IP per minute for crawlers (their User-Agent is trivially spoofed). */
@@ -330,18 +329,10 @@ class Monitor404Logger
     private function passRateLimit(bool $isBot = false): bool
     {
         $ip  = $this->resolveClientIp() ?: 'unknown';
-        $key = self::RATE_LIMIT_PREFIX . md5($ip);
         $max = $isBot ? self::RATE_LIMIT_MAX_BOT : self::RATE_LIMIT_MAX;
 
-        $count = (int) get_transient($key);
-
-        if ($count >= $max) {
-            return false;
-        }
-
-        set_transient($key, $count + 1, self::RATE_LIMIT_TTL);
-
-        return true;
+        // One counter per address; only the ceiling differs for crawlers.
+        return RateLimiter::allow('404', $ip, $max, self::RATE_LIMIT_TTL);
     }
 
     /**
@@ -433,49 +424,12 @@ class Monitor404Logger
     }
 
     /**
-     * Client IP, safe against header spoofing (SEC-04).
-     *
-     * Only REMOTE_ADDR is trusted by default. Forwarded headers are read only when REMOTE_ADDR is
-     * a proxy declared through the `seopulse_trusted_proxies` filter (exact IPs); X-Forwarded-For is
-     * then walked from the right, skipping trusted proxies, so a client-supplied left-most value
-     * cannot override the real address. HTTP_CLIENT_IP is never used: any client can send it.
+     * Client IP, safe against header spoofing (SEC-04). Shared with the other features:
+     * see {@see ClientIp} for the rules (declared proxies only).
      */
     public function resolveClientIp(): string
     {
-        $remote = $this->validIp(sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'] ?? '')));
-
-        if ($remote === '') {
-            return '';
-        }
-
-        /**
-         * Declares the reverse proxies / load balancers in front of the site.
-         *
-         * @since 1.9.5
-         * @param string[] $proxies Exact proxy IP addresses. Empty by default.
-         */
-        $trusted = array_map('strval', (array) apply_filters('seopulse_trusted_proxies', []));
-
-        if ($trusted === [] || !in_array($remote, $trusted, true) || empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            return $remote;
-        }
-
-        $chain = array_reverse(array_map('trim', explode(',', sanitize_text_field(wp_unslash($_SERVER['HTTP_X_FORWARDED_FOR'])))));
-
-        foreach ($chain as $candidate) {
-            $ip = $this->validIp($candidate);
-
-            if ($ip !== '' && !in_array($ip, $trusted, true)) {
-                return $ip;
-            }
-        }
-
-        return $remote;
-    }
-
-    private function validIp(string $value): string
-    {
-        return filter_var($value, FILTER_VALIDATE_IP) !== false ? $value : '';
+        return ClientIp::resolve();
     }
 
     /**

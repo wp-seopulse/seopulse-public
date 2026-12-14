@@ -137,6 +137,10 @@ class ToolsController extends RestController
                             'type'     => 'string',
                             'required' => false,
                         ],
+                        'trusted_proxies'          => [
+                            'type'     => 'string',
+                            'required' => false,
+                        ],
                     ],
                 ],
             ],
@@ -301,7 +305,7 @@ class ToolsController extends RestController
     public function save_preferences(WP_REST_Request $request): WP_REST_Response
     {
         $changes = [];
-        foreach (['delete_data_on_uninstall', 'auto_redirect_slug_change', 'redirect_attachment_pages', 'redirect_attachment_to_file', 'conflict_mode', 'readability_language'] as $key) {
+        foreach (['delete_data_on_uninstall', 'auto_redirect_slug_change', 'redirect_attachment_pages', 'redirect_attachment_to_file', 'conflict_mode', 'readability_language', 'trusted_proxies'] as $key) {
             if ($request->has_param($key)) {
                 $changes[ $key ] = $request->get_param($key);
             }
@@ -645,13 +649,19 @@ class ToolsController extends RestController
         \SEOPulse\Core\Cache\ObjectCache::flush_all();
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        // Anchored at the start, with the underscores escaped (_ is a wildcard in LIKE): only the
+        // transients of SEOPulse (site and network) are matched, never an option that merely contains the words.
         $deleted = (int) $wpdb->query(
             $wpdb->prepare(
                 "DELETE FROM {$wpdb->options}
                  WHERE option_name LIKE %s
+                 OR option_name LIKE %s
+                 OR option_name LIKE %s
                  OR option_name LIKE %s",
-                '%_transient_seopulse_%',
-                '%_transient_timeout_seopulse_%',
+                $wpdb->esc_like('_transient_seopulse_') . '%',
+                $wpdb->esc_like('_transient_timeout_seopulse_') . '%',
+                $wpdb->esc_like('_site_transient_seopulse_') . '%',
+                $wpdb->esc_like('_site_transient_timeout_seopulse_') . '%',
             ),
         );
 

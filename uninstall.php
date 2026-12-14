@@ -102,6 +102,8 @@ $seopulse_options_to_delete = [
     'seopulse_404_log', // Legacy option key.
     'seopulse_sitemap_settings',
     'seopulse_version',
+    'seopulse_trusted_proxies',
+    'seopulse_links_generation',
     'seopulse_activated_time',
     'seopulse_modules_enabled',
     'seopulse_analytics_settings',
@@ -269,7 +271,6 @@ $seopulse_flush_object_cache = static function (): void {
         'seopulse_dashboard',
         'seopulse_analysis',
         'seopulse_404',
-        'seopulse_google',
         'seopulse_html_sitemap',
         'seopulse_sitemap',
         'seopulse_images',

@@ -41,11 +41,6 @@ class ConsentBanner
             return;
         }
 
-        // Don't render for logged-in admins if they've already set preferences
-        if (current_user_can('manage_options') && isset($_COOKIE['seopulse_consent'])) {
-            // Still render — admins should see it too for testing
-        }
-
         $this->renderBanner();
         $this->renderModal();
         $this->renderReopenButton();

@@ -19,6 +19,7 @@ if (!defined('ABSPATH')) {
 }
 
 use SEOPulse\Admin\AdminPageContent;
+use SEOPulse\Admin\LogViewerPage;
 use SEOPulse\Core\Contracts\ExecuteHooksAdmin;
 
 /**
@@ -51,10 +52,18 @@ class ToolsSettingsPage implements ExecuteHooksAdmin
      */
     public function register_page(): void
     {
+        $menu_title = AdminPageContent::menuLabel('tools', __('Tools', 'seopulse'));
+
+        // The logs page has no menu entry of its own: new errors are signalled here.
+        $unseen = LogViewerPage::unseen_error_count();
+        if ($unseen > 0) {
+            $menu_title .= ' <span class="awaiting-mod seopulse-logs-badge">' . esc_html((string) $unseen) . '</span>';
+        }
+
         add_submenu_page(
             'seopulse',
             __('Tools', 'seopulse'),
-            AdminPageContent::menuLabel('tools', __('Tools', 'seopulse')),
+            $menu_title,
             \SEOPulse\Core\Security\Capabilities::cap('settings'),
             $this->page_slug,
             [$this, 'render_settings_page'],
@@ -129,6 +138,34 @@ class ToolsSettingsPage implements ExecuteHooksAdmin
 
         AdminPageContent::begin('tools', __('Tools', 'seopulse'));
         echo '<div id="seopulse-settings-root"></div>';
+        $this->render_logs_link();
         AdminPageContent::end();
+    }
+
+    /**
+     * Link to the logs page, which has no menu entry of its own.
+     *
+     * @return void
+     */
+    private function render_logs_link(): void
+    {
+        $unseen = LogViewerPage::unseen_error_count();
+
+        echo '<div class="seopulse-tools-logs" style="margin:24px 0 0;">';
+        echo '<h2 style="margin:0 0 4px;font-size:16px;">' . esc_html__('Troubleshooting', 'seopulse') . '</h2>';
+        echo '<p style="margin:0 0 8px;">' . esc_html__('Errors and warnings raised by SEOPulse. Useful when you ask for support.', 'seopulse') . '</p>';
+
+        if ($unseen > 0) {
+            echo '<p style="margin:0 0 8px;"><strong>' . esc_html(
+                sprintf(
+                    /* translators: %d: number of errors logged since the last visit of the logs page */
+                    __('New errors since your last visit: %d', 'seopulse'),
+                    $unseen,
+                ),
+            ) . '</strong></p>';
+        }
+
+        echo '<a class="button button-secondary" href="' . esc_url(admin_url('admin.php?page=seopulse-logs')) . '">' . esc_html__('View the logs', 'seopulse') . '</a>';
+        echo '</div>';
     }
 }

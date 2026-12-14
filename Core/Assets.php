@@ -452,7 +452,6 @@ class Assets implements ExecuteHooks
                 'nonce'    => wp_create_nonce('wp_rest'),
                 'postId'   => $current_post_id,
                 'access'   => ['analysis' => \SEOPulse\Core\Security\EditorAccess::can(\SEOPulse\Core\Security\EditorAccess::ANALYSIS)],
-                'language' => \SEOPulse\Services\GoogleSuggestClient::detectLanguage(),
                 'softKeywordMatch' => \SEOPulse\Core\Text\KeywordMatcher::isSoft(),
                 'i18n'     => [
                     'analyzeButton'        => __('Analyze SEO', 'seopulse'),

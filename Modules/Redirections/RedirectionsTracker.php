@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Redirections;
 
 use SEOPulse\Core\Constants\Options;
+use SEOPulse\Core\Http\ClientIp;
 use SEOPulse\Core\Traits\CurrentUrlTrait;
 
 /**
@@ -188,12 +189,12 @@ class RedirectionsTracker {
 	}
 
 	/**
-	 * Retrieves the client IP (REMOTE_ADDR only — ignores proxy headers to avoid spoofing).
+	 * Retrieves the client IP (proxy headers are read only from proxies declared in Tools > Preferences).
 	 *
 	 * @return string
 	 */
 	private function get_client_ip(): string {
-		return sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
+		return ClientIp::resolve();
 	}
 
 	/**

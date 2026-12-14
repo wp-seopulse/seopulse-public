@@ -17,6 +17,7 @@ if (!defined('ABSPATH')) {
 
 use SEOPulse\Core\Abstracts\RestController;
 use SEOPulse\Core\Constants\PostMeta;
+use SEOPulse\Core\Logger;
 use SEOPulse\Core\Security\EditorAccess;
 use SEOPulse\Modules\Content\KeywordStemming;
 use SEOPulse\Modules\Content\KeywordUsageFinder;
@@ -30,6 +31,8 @@ use SEOPulse\Services\ScoreCalculator;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
+
+use function SEOPulse\seopulse_get_service;
 
 /**
  * AnalysisController class
@@ -376,7 +379,20 @@ class AnalysisController extends RestController
                     'language'  => LanguageDetector::for_post($post_id),
                 ],
             );
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            // Throwable, not Exception: a PHP Error (TypeError...) would otherwise end as a bare HTTP 500.
+            $logger = seopulse_get_service('Logger');
+            if ($logger instanceof Logger) {
+                $logger->error(
+                    'Analysis failed',
+                    [
+                        'post_id' => $post_id,
+                        'error'   => $e->getMessage(),
+                        'where'   => basename($e->getFile()) . ':' . $e->getLine(),
+                    ],
+                );
+            }
+
             return $this->error(
                 sprintf(
                     /* translators: %s: error message */

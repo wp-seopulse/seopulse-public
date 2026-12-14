@@ -429,6 +429,8 @@ abstract class Kernel
                 'Modules\\Content\\FreezeModifiedDate'     => null,
                 // The keyword index must follow every keyword change, even when the analysis module is off
                 'Modules\\Content\\KeywordIndex'            => null,
+                // The internal link candidates cache must follow every content change
+                'Modules\\Content\\LinkCandidateCache'      => null,
                 // Admin settings pages — always loaded so menus stay visible
                 'Admin\\Settings\\MetaSeoSettings'         => null,
                 'Admin\\Settings\\RedirectionsSettings'    => null,
@@ -465,7 +467,6 @@ abstract class Kernel
                 // Core API controllers — always loaded
                 'Api\\DashboardWidgetController'           => null,
                 'Api\\DashboardController'                 => null,
-                'Api\\GoogleSuggestController'             => null,
                 'Api\\IndexingController'                  => null,
                 'Api\\LogController'                       => null,
                 'Api\\MigrationController'                 => null,

@@ -23,6 +23,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Core\AssetPath;
 use SEOPulse\Core\Security\EditorAccess;
 
 final class FrontBubble
@@ -152,7 +153,7 @@ final class FrontBubble
             $reason = 'role blocked from the SEO box';
         } elseif (!apply_filters('seopulse_front_bubble', true, $builder, $post)) {
             $reason = 'turned off by the seopulse_front_bubble filter';
-        } elseif (!is_readable(SEOPULSE_PLUGIN_DIR . self::SCRIPT)) {
+        } elseif (!is_readable(SEOPULSE_PLUGIN_DIR . self::script())) {
             $reason = 'script file missing';
         }
 
@@ -172,12 +173,20 @@ final class FrontBubble
     }
 
     /**
+     * Path of the script to serve: the minified build when there is one, the readable source otherwise.
+     */
+    private static function script(): string
+    {
+        return AssetPath::resolve(self::SCRIPT);
+    }
+
+    /**
      * The settings and the script as inline tags, for a page that does not print the WordPress scripts.
      */
     private function inline_snippet(\WP_Post $post, ?string $builder): string
     {
         $config = wp_json_encode($this->config($post, $builder), JSON_HEX_TAG | JSON_HEX_AMP);
-        $script = (string) file_get_contents(SEOPULSE_PLUGIN_DIR . self::SCRIPT);
+        $script = (string) file_get_contents(SEOPULSE_PLUGIN_DIR . self::script());
 
         return "\n<script>window.seopulseFrontBubble = " . $config . ";</script>\n<script>" . $script . "</script>\n";
     }
@@ -208,10 +217,11 @@ final class FrontBubble
             return;
         }
 
-        $file = SEOPULSE_PLUGIN_DIR . self::SCRIPT;
+        $script = self::script();
+        $file   = SEOPULSE_PLUGIN_DIR . $script;
 
         // In the head: the editing screen of some builders (Brizy) never calls wp_footer(). The script waits for the body itself.
-        wp_register_script(self::HANDLE, SEOPULSE_PLUGIN_URL . self::SCRIPT, [], (string) filemtime($file), false);
+        wp_register_script(self::HANDLE, SEOPULSE_PLUGIN_URL . $script, [], (string) filemtime($file), false);
         wp_add_inline_script(self::HANDLE, 'window.seopulseFrontBubble = ' . wp_json_encode($this->config($post, $builder)) . ';', 'before');
         wp_enqueue_script(self::HANDLE);
     }
@@ -271,7 +281,7 @@ final class FrontBubble
             return [$post, $builder, null === $builder ? 'no builder editing this page' : 'turned off by the seopulse_front_bubble filter'];
         }
 
-        if (!is_readable(SEOPULSE_PLUGIN_DIR . self::SCRIPT)) {
+        if (!is_readable(SEOPULSE_PLUGIN_DIR . self::script())) {
             return [$post, $builder, 'script file missing'];
         }
 

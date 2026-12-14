@@ -19,6 +19,7 @@ declare(strict_types=1);
 namespace SEOPulse\Core\Settings;
 
 use SEOPulse\Core\Compat\ConflictGuard;
+use SEOPulse\Core\Http\ClientIp;
 use SEOPulse\Modules\Content\ReadabilityLanguage;
 
 if (!defined('ABSPATH')) {
@@ -48,7 +49,9 @@ final class Preferences
      *     conflict_mode_overridden: bool,
      *     detected_plugins: list<string>,
      *     readability_language: string,
-     *     readability_languages: list<array{value: string, label: string}>
+     *     readability_languages: list<array{value: string, label: string}>,
+     *     trusted_proxies: string,
+     *     trusted_proxies_warning: bool
      * }
      */
     public static function get(): array
@@ -74,6 +77,10 @@ final class Preferences
                 array_keys(ReadabilityLanguage::choices()),
                 array_values(ReadabilityLanguage::choices()),
             ),
+            // One entry per line: exact IP addresses or CIDR ranges of the reverse proxies / CDN in front of the site.
+            'trusted_proxies'          => implode("\n", (array) get_option(ClientIp::OPTION, [])),
+            // A forwarded address header arrives although no proxy is declared.
+            'trusted_proxies_warning'  => ClientIp::proxyHeaderWithoutDeclaration(),
         ];
     }
 
@@ -140,6 +147,10 @@ final class Preferences
                     $cache->clear_all();
                 }
             }
+        }
+
+        if (array_key_exists('trusted_proxies', $changes) && is_string($changes['trusted_proxies'])) {
+            ClientIp::save($changes['trusted_proxies']);
         }
 
         return self::get();

@@ -42,6 +42,8 @@ class LogViewerPage implements ExecuteHooksAdmin
     public function hooks(): void
     {
         add_action('admin_menu', [$this, 'register_page'], 70);
+        add_action('admin_menu', [$this, 'hide_menu_entry'], 999);
+        add_filter('submenu_file', [$this, 'highlight_submenu']);
         add_action('admin_init', [$this, 'handle_actions']);
         add_action('admin_enqueue_scripts', [$this, 'enqueue_assets']);
     }
@@ -125,28 +127,72 @@ class LogViewerPage implements ExecuteHooksAdmin
     }
 
     /**
-     * Registers the "Logs" submenu in the SEOPulse menu
+     * Registers the logs page under the SEOPulse menu; hide_menu_entry() then hides its link.
+     *
+     * The page is reached from Tools (link and badge of new errors) and by its address,
+     * admin.php?page=seopulse-logs. It is registered under SEOPulse, not with an empty parent,
+     * because WordPress works out which menu to keep open from the submenu the page belongs to
+     * (get_admin_page_parent() runs after the parent_file filter and overwrites it).
      *
      * @return void
      */
     public function register_page(): void
     {
-        $menu_title = __('Logs', 'seopulse');
-
-        // Add unseen error badge count
-        $unseen = $this->get_unseen_error_count();
-        if ($unseen > 0) {
-            $menu_title .= ' <span class="awaiting-mod seopulse-logs-badge">' . esc_html((string) $unseen) . '</span>';
-        }
-
         add_submenu_page(
             'seopulse',
             __('Logs', 'seopulse'),
-            AdminPageContent::menuLabel('logs', __('Logs', 'seopulse')),
+            __('Logs', 'seopulse'),
             \SEOPulse\Core\Security\Capabilities::cap('settings'),
             $this->page_slug,
             [$this, 'render_settings_page'],
         );
+    }
+
+    /**
+     * Hides the link of the logs page in the menu while keeping the page registered.
+     *
+     * The fifth element of a submenu entry is a CSS class of its <li>; "hidden" is a WordPress
+     * admin class (display: none). Run late so that the entry exists, and before the menu is printed.
+     *
+     * @return void
+     */
+    public function hide_menu_entry(): void
+    {
+        global $submenu;
+
+        if (empty($submenu['seopulse']) || !is_array($submenu['seopulse'])) {
+            return;
+        }
+
+        foreach ($submenu['seopulse'] as $index => $item) {
+            if (($item[2] ?? '') === $this->page_slug) {
+                $submenu['seopulse'][ $index ][4] = trim(($item[4] ?? '') . ' hidden');
+            }
+        }
+    }
+
+    /**
+     * Highlights "Tools" while the logs page is displayed, since that is where it is reached from.
+     *
+     * @param string|null $submenu_file Current submenu file.
+     * @return string|null
+     */
+    public function highlight_submenu($submenu_file)
+    {
+        return $this->is_logs_screen() ? 'seopulse-tools' : $submenu_file;
+    }
+
+    /**
+     * Whether the current request is for the logs page.
+     *
+     * @return bool
+     */
+    private function is_logs_screen(): bool
+    {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- reading the page slug to pick a menu entry.
+        $page = isset($_GET['page']) ? sanitize_key(wp_unslash($_GET['page'])) : '';
+
+        return $this->page_slug === $page;
     }
 
     /**
@@ -230,9 +276,27 @@ class LogViewerPage implements ExecuteHooksAdmin
     /**
      * Get count of unseen error log entries since last visit
      *
+     * Read once per request: the Tools menu entry and the Tools page both ask for it.
+     *
      * @return int
      */
-    private function get_unseen_error_count(): int
+    public static function unseen_error_count(): int
+    {
+        static $count = null;
+
+        if (null !== $count) {
+            return $count;
+        }
+
+        $count = self::count_unseen_errors();
+
+        return $count;
+    }
+
+    /**
+     * @return int
+     */
+    private static function count_unseen_errors(): int
     {
         $user_id = get_current_user_id();
         if ($user_id === 0) {

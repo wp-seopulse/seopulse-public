@@ -17,6 +17,8 @@ if (!defined('ABSPATH')) {
 }
 
 use SEOPulse\Core\Abstracts\RestController;
+use SEOPulse\Core\Http\ClientIp;
+use SEOPulse\Core\Http\RateLimiter;
 use SEOPulse\Modules\MetaSeo\Headless\HeadPayloadGenerator;
 use SEOPulse\Modules\MetaSeo\Headless\HeadSettings;
 use SEOPulse\Modules\MetaSeo\Headless\UrlResolver;
@@ -293,6 +295,20 @@ class HeadController extends RestController
      */
     public function get_head_batch(WP_REST_Request $request): WP_REST_Response
     {
+        if ($this->batch_rate_limited()) {
+            $response = new WP_REST_Response(
+                [
+                    'code'    => 'seopulse_head_rate_limited',
+                    'message' => __('Too many head batch requests. Try again in a minute.', 'seopulse'),
+                    'data'    => ['status' => 429],
+                ],
+                429,
+            );
+            $response->header('Retry-After', (string) MINUTE_IN_SECONDS);
+
+            return $response;
+        }
+
         $generator = $this->generator();
         $results   = [];
 
@@ -313,6 +329,32 @@ class HeadController extends RestController
         }
 
         return new WP_REST_Response($results, 200);
+    }
+
+    /**
+     * Counts a batch request of the current visitor address and tells whether it is over the limit.
+     *
+     * A server-side front end (Next.js, Nuxt) calls from one address: the default is generous
+     * (30 requests of up to 50 URLs per minute) and `seopulse_head_batch_rate_limit` changes it,
+     * 0 turning the limit off.
+     *
+     * @return bool
+     */
+    private function batch_rate_limited(): bool
+    {
+        /**
+         * Filters how many head batch requests one address may send per minute.
+         *
+         * @since 2.1.2
+         * @param int $limit Requests per minute and address; 0 or less disables the limit.
+         */
+        $limit = (int) apply_filters('seopulse_head_batch_rate_limit', 30);
+
+        if ($limit <= 0) {
+            return false;
+        }
+
+        return !RateLimiter::allow('head', ClientIp::resolve(), $limit, MINUTE_IN_SECONDS);
     }
 
     /**

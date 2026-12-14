@@ -105,7 +105,8 @@ final class RenderedCheckService
         $response = wp_remote_get($url, [
             'timeout'     => 8,
             'redirection' => 0,
-            'sslverify'   => (bool) apply_filters('https_local_ssl_verify', false),
+            // The certificate is checked, except in a local environment where self-signed certificates are the norm.
+            'sslverify'   => (bool) apply_filters('https_local_ssl_verify', 'local' !== wp_get_environment_type()),
             'user-agent'  => 'SEOPulse-RenderCheck/' . (defined('SEOPULSE_VERSION') ? SEOPULSE_VERSION : '2'),
             'headers'     => ['Accept' => 'text/html'],
         ]);

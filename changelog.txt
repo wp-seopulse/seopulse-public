@@ -1,5 +1,29 @@
 == Full Changelog ==
 
+= 2.1.2 =
+
+* REMOVED: Google Suggest keyword autocomplete in the focus keyword field (block editor and page builders), together with its REST route
+* IMPROVE: SEOPulse no longer contacts Google when you type a focus keyword; the "Google Autocomplete" entry is removed from the External Services section
+* CHANGE: SEOPulse now requires WordPress 6.2 or higher (the dashboard needs createRoot); the readme and the plugin header say so
+* NEW: Tools > Preferences: "Trusted proxies" setting (IP addresses or CIDR ranges of your proxy, CDN or load balancer) with a warning when a forwarded address header arrives and no proxy is declared
+* FIX: Behind Cloudflare or a proxy, the 404 monitor, the consent log rate limit and the redirect hit log now see the real visitor address instead of the address of the proxy
+* IMPROVE: One shared function reads the visitor address for all features; X-Forwarded-For is trusted only from declared proxies
+* FIX: Regex redirects: safe patterns such as a repeated group of path segments are no longer rejected, and the match limit is raised so rules no longer fail silently on long addresses
+* CHANGE: The public headless endpoints (/head and /head/batch) are now off by default and turn on when a front-end URL is set in Meta SEO > Headless, or when you switch them on. Sites that use them without a front-end URL must switch them on once after the update
+* NEW: /head/batch limits each address to 30 requests per minute (answer 429 with Retry-After); the filter seopulse_head_batch_rate_limit changes it, 0 turns it off
+* IMPROVE: Internal link suggestions are much lighter on large sites: titles and slugs are searched first, the text of the contents only when few titles match, the list of candidates is kept for 10 minutes and dropped as soon as a content changes
+* IMPROVE: Readme: no more claim of legal compliance (consent tools are described instead), correct counts (29 content checks, 10 modules), correct source paths for the styles, and llms.txt is listed
+* IMPROVE: The rate limits of the 404 log, the consent log and the headless batch route share one counter that lives in memory with an atomic increment when a persistent object cache is installed (no database write per visitor); without one, a short-lived transient is still used
+* IMPROVE: FAQ: no feature needs a licence, how add-ons extend the plugin, and why data is kept on uninstall while an add-on is installed
+* CHANGE: The Logs page no longer has a menu entry of its own: it opens from Tools ("Troubleshooting" block, "View the logs" button) and the badge of new errors moved to the Tools menu entry. The address admin.php?page=seopulse-logs and the command palette entry still work
+* FIX: A PHP error that is not an exception (for example a TypeError) in one analysis module is now caught and written to the log, with the file and line, instead of ending as a bare HTTP 500; the failing module scores 0 and the other modules still count. The analysis request itself also logs such an error
+* FIX: The content analysis (SEO box and sidebar) failed with a server error (HTTP 500, "count(): Argument #1 must be of type Countable|array, null given"): the image count of the analysis used a variable that was never defined. The count now comes from the same detection as the image alt check
+* IMPROVE: The consent banner and the page builder bubble are served minified (smaller files on every page that shows the banner); the readable sources stay in the plugin and are used when SCRIPT_DEBUG is on or when the build was not run
+* CHANGE: The public REST route /seopulse/v1/schema now follows the same switch as the headless endpoints (off by default on a classic site, on when a front-end URL is set); the administrator preview (?preview=1) is unchanged
+* FIX: The rendered page check now verifies the SSL certificate of the site, except in a local environment (the filter https_local_ssl_verify still decides)
+* FIX: Tools > clear caches deletes only the transients of SEOPulse, not any option whose name merely contains the same words
+* IMPROVE: Regex redirects: a pattern is now tested on sample addresses when it is saved, and rejected when it cannot finish within the limits (nested quantifiers such as (a+)+ are caught wherever they appear)
+
 = 2.1.1 =
 
 * NEW: Image SEO: title, caption and description are filled when an image is uploaded (the product title for product images)

@@ -26,7 +26,7 @@ class RegexRedirectEngine
     private const MAX_SUBJECT_LENGTH = 8192;
 
     /** PCRE limits applied to every redirect match. */
-    private const PCRE_MATCH_LIMIT = 10000;
+    private const PCRE_MATCH_LIMIT = 100000;
     private const PCRE_DEPTH_LIMIT = 1000;
 
     /** @var array<string, true|\WP_Error> */
@@ -62,13 +62,6 @@ class RegexRedirectEngine
             );
         }
 
-        if (self::isDangerous($pattern)) {
-            return new \WP_Error(
-                'regex_dangerous',
-                __('This regex pattern could cause excessive processing and has been rejected.', 'seopulse'),
-            );
-        }
-
         $compiled = self::compile($pattern, true);
         // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
         $result = @preg_match($compiled, '');
@@ -77,6 +70,13 @@ class RegexRedirectEngine
             return new \WP_Error(
                 'regex_invalid',
                 __('The regex pattern is invalid. Please check the syntax.', 'seopulse'),
+            );
+        }
+
+        if (self::backtracksBadly($compiled, $pattern)) {
+            return new \WP_Error(
+                'regex_dangerous',
+                __('This regex pattern could cause excessive processing and has been rejected.', 'seopulse'),
             );
         }
 
@@ -224,63 +224,42 @@ class RegexRedirectEngine
     }
 
     /**
-     * Conservative detection of nested or ambiguous quantified groups.
+     * Runs the pattern on a few hostile subjects and rejects it when PCRE gives up.
      *
-     * This supplements (but does not replace) the PCRE runtime limits.
+     * Reading the pattern for "dangerous" shapes misses some (a+ nested twice) and rejects safe
+     * ones (a repeated group of path segments). Running it with the same resource limits as a real
+     * request tells what actually happens: a pattern that cannot finish a 130 character subject
+     * within the match limit would also fail on a visitor's URL.
+     *
+     * @param string $compiled Pattern compiled by compile() (limits included).
+     * @param string $pattern  Raw pattern, to borrow the letters it requires (a nested group followed
+     *                         by a required literal only backtracks on a subject that contains it).
      */
-    private static function isDangerous(string $pattern): bool
+    private static function backtracksBadly(string $compiled, string $pattern): bool
     {
-        // A quantified group containing another quantifier can backtrack
-        // exponentially, e.g. (a+)+, (.*)* or (a{1,})+.
-        if (preg_match('/\((?:\?:)?([^()]*)\)(?:[+*]|\{\d+(?:,\d*)?\})/', $pattern, $group)) {
-            $has_inner_quantifier = preg_match('/[+*]|\{\d+(?:,\d*)?\}/', $group[1]) === 1;
-            $has_alternatives = strpos($group[1], '|') !== false;
+        $subjects = [
+            '/' . str_repeat('a', 64) . '!',
+            '/' . str_repeat('a/', 32) . '!',
+            '/' . str_repeat('1-', 40) . '!',
+            '/' . str_repeat('a ', 32) . '!',
+        ];
 
-            if ($has_inner_quantifier && (!$has_alternatives || self::hasOverlappingAlternatives($group[1]))) {
-                return true;
-            }
+        $bare = preg_replace('/\\\\./', '', $pattern) ?? $pattern;
 
-            // Repeated groups with overlapping alternatives can have many
-            // equivalent paths, e.g. (a|aa)+ or (foo|foobar)*.
-            if (self::hasOverlappingAlternatives($group[1])) {
-                return true;
+        if (preg_match_all('/[a-z]/i', $bare, $found) > 0) {
+            $letters = implode('', array_slice(array_values(array_unique($found[0])), 0, 8));
+
+            foreach (str_split(substr($letters, 0, 3)) as $letter) {
+                $subjects[] = '/' . str_repeat($letter, 30) . $letters . '!';
             }
         }
 
-        return false;
-    }
+        foreach ($subjects as $subject) {
+            // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+            @preg_match($compiled, $subject);
 
-    /**
-     * Detect alternatives with a common literal prefix inside a repeated group.
-     */
-    private static function hasOverlappingAlternatives(string $group): bool
-    {
-        $alternatives = explode('|', $group);
-        $count = count($alternatives);
-
-        if ($count < 2) {
-            return false;
-        }
-
-        for ($i = 0; $i < $count; ++$i) {
-            $left = $alternatives[$i];
-
-            for ($j = $i + 1; $j < $count; ++$j) {
-                $right   = $alternatives[$j];
-                $shorter = strlen($left) <= strlen($right) ? $left : $right;
-                $longer  = strlen($left) > strlen($right) ? $left : $right;
-
-                if ($shorter === '' || str_starts_with($longer, $shorter)) {
-                    return true;
-                }
-
-                // Same initial literal can still force backtracking even when
-                // neither complete alternative is a prefix of the other.
-                if ($left !== '' && $right !== '' && $left[0] === $right[0]
-                    && !in_array($left[0], ['\\', '^', '$', '[', '(', '.', '?', '*', '+', '{'], true)
-                ) {
-                    return true;
-                }
+            if (in_array(preg_last_error(), [PREG_BACKTRACK_LIMIT_ERROR, PREG_RECURSION_LIMIT_ERROR, PREG_JIT_STACKLIMIT_ERROR], true)) {
+                return true;
             }
         }
 

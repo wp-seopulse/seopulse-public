@@ -18,6 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Core\AssetPath;
 use SEOPulse\Core\Attributes\AsModule;
 use SEOPulse\Core\Contracts\ExecuteHooksFrontend;
 use SEOPulse\Core\Contracts\ModuleInterface;
@@ -122,7 +123,7 @@ class AnalyticsModule implements ExecuteHooksFrontend, ModuleInterface
 
         wp_enqueue_style(
             'seopulse-consent',
-            SEOPULSE_PLUGIN_URL . 'assets/css/seopulse-consent.css',
+            SEOPULSE_PLUGIN_URL . AssetPath::resolve('assets/css/seopulse-consent.css'),
             [],
             $version,
         );
@@ -139,7 +140,7 @@ class AnalyticsModule implements ExecuteHooksFrontend, ModuleInterface
 
         wp_enqueue_script(
             'seopulse-consent',
-            SEOPULSE_PLUGIN_URL . 'assets/js/seopulse-consent.js',
+            SEOPULSE_PLUGIN_URL . AssetPath::resolve('assets/js/seopulse-consent.js'),
             $deps,
             $version,
             false, // head

@@ -47,24 +47,20 @@
 	--sp-consent-bg-solid: #fff;
 	--sp-consent-bg-secondary: #f5f5f7;
 	--sp-consent-text: #1d1d1f;
-	--sp-consent-text-muted: #86868b;
+	--sp-consent-text-muted: #6e6e73;
 	--sp-consent-border: rgba(0, 0, 0, 0.06);
-	--sp-consent-primary: #0a84ff;
-	--sp-consent-primary-hover: #0071e3;
+	--sp-consent-primary: #0071e3;
+	--sp-consent-primary-hover: #0062c4;
 	--sp-consent-primary-text: #fff;
-	--sp-consent-reject-bg: transparent;
-	--sp-consent-reject-border: rgba(0, 0, 0, 0.12);
-	--sp-consent-reject-text: #1d1d1f;
-	--sp-consent-reject-hover: rgba(0, 0, 0, 0.04);
 	--sp-consent-customize-bg: transparent;
-	--sp-consent-customize-text: #0a84ff;
+	--sp-consent-customize-text: #0066cc;
 	--sp-consent-customize-hover: rgba(10, 132, 255, 0.06);
 	--sp-consent-toggle-off: #d1d1d6;
 	--sp-consent-toggle-on: #30d158;
 	--sp-consent-overlay: rgba(0, 0, 0, 0.35);
 	--sp-consent-category-bg: #f5f5f7;
 	--sp-consent-category-border: rgba(0, 0, 0, 0.06);
-	--sp-consent-success: #30d158;
+	--sp-consent-success: #1a7431;
 }
 
 /* ── Dark theme ────────────────────────────────────────────────── */
@@ -75,15 +71,11 @@
 	--sp-consent-text: #f5f5f7;
 	--sp-consent-text-muted: #98989d;
 	--sp-consent-border: rgba(255, 255, 255, 0.08);
-	--sp-consent-primary: #0a84ff;
-	--sp-consent-primary-hover: #409cff;
+	--sp-consent-primary: #0071e3;
+	--sp-consent-primary-hover: #0062c4;
 	--sp-consent-primary-text: #fff;
-	--sp-consent-reject-bg: transparent;
-	--sp-consent-reject-border: rgba(255, 255, 255, 0.12);
-	--sp-consent-reject-text: #f5f5f7;
-	--sp-consent-reject-hover: rgba(255, 255, 255, 0.06);
 	--sp-consent-customize-bg: transparent;
-	--sp-consent-customize-text: #0a84ff;
+	--sp-consent-customize-text: #409cff;
 	--sp-consent-customize-hover: rgba(10, 132, 255, 0.12);
 	--sp-consent-toggle-off: #48484a;
 	--sp-consent-toggle-on: #30d158;
@@ -231,6 +223,39 @@
 	color: var(--sp-consent-text-muted);
 }
 
+.seopulse-consent-banner__notice {
+	margin: 0 0 8px;
+	font-size: 12px;
+	line-height: 1.5;
+	color: var(--sp-consent-text-muted);
+}
+
+.seopulse-consent-services {
+	padding: 8px 0;
+	font-size: 12px;
+	line-height: 1.5;
+	color: var(--sp-consent-text-muted);
+}
+
+.seopulse-consent-services summary {
+	cursor: pointer;
+	font-weight: 600;
+	color: var(--sp-consent-text);
+}
+
+.seopulse-consent-services ul {
+	margin: 8px 0;
+	padding-left: 18px;
+}
+
+.seopulse-consent-services li {
+	margin-bottom: 8px;
+}
+
+.seopulse-consent-services a {
+	color: var(--sp-consent-link, var(--sp-consent-primary));
+}
+
 .seopulse-consent-banner__privacy-link {
 	font-size: 13px;
 	color: var(--sp-consent-link, var(--sp-consent-primary));
@@ -310,14 +335,17 @@
 	outline-offset: 3px;
 }
 
-.seopulse-consent-btn--accept {
+/* Accepting and refusing have the same weight (CNIL). */
+.seopulse-consent-btn--accept,
+.seopulse-consent-btn--reject {
 	background: var(--sp-consent-btn-primary-bg, var(--sp-consent-primary));
 	color: var(--sp-consent-btn-primary-text, var(--sp-consent-primary-text));
 	border: 2px solid var(--sp-consent-btn-primary-bg, var(--sp-consent-primary));
 	box-shadow: 0 2px 8px rgba(10, 132, 255, 0.25);
 }
 
-.seopulse-consent-btn--accept:hover {
+.seopulse-consent-btn--accept:hover,
+.seopulse-consent-btn--reject:hover {
 	background: var(--sp-consent-btn-primary-bg-hover, var(--sp-consent-btn-primary-bg, var(--sp-consent-primary-hover)));
 	border-color: var(--sp-consent-btn-primary-bg-hover, var(--sp-consent-btn-primary-bg, var(--sp-consent-primary-hover)));
 	color: var(--sp-consent-btn-primary-text-hover, var(--sp-consent-btn-primary-text, var(--sp-consent-primary-text)));
@@ -325,20 +353,9 @@
 	transform: translateY(-1px);
 }
 
-.seopulse-consent-btn--reject {
-	background: var(--sp-consent-btn-secondary-bg, var(--sp-consent-reject-bg));
-	color: var(--sp-consent-btn-secondary-text, var(--sp-consent-reject-text));
-	border: 2px solid var(--sp-consent-reject-border);
-}
-
-.seopulse-consent-btn--reject:hover {
-	background: var(--sp-consent-btn-secondary-bg-hover, var(--sp-consent-btn-secondary-bg, var(--sp-consent-reject-hover)));
-	color: var(--sp-consent-btn-secondary-text-hover, var(--sp-consent-btn-secondary-text, var(--sp-consent-reject-text)));
-}
-
 .seopulse-consent-btn--customize {
-	background: var(--sp-consent-customize-bg);
-	color: var(--sp-consent-customize-text);
+	background: var(--sp-consent-btn-secondary-bg, var(--sp-consent-customize-bg));
+	color: var(--sp-consent-btn-secondary-text, var(--sp-consent-customize-text));
 	border: 2px solid transparent;
 	text-decoration: underline;
 	text-underline-offset: 3px;
@@ -346,7 +363,19 @@
 }
 
 .seopulse-consent-btn--customize:hover {
-	background: var(--sp-consent-customize-hover);
+	background: var(--sp-consent-btn-secondary-bg-hover, var(--sp-consent-btn-secondary-bg, var(--sp-consent-customize-hover)));
+	color: var(--sp-consent-btn-secondary-text-hover, var(--sp-consent-btn-secondary-text, var(--sp-consent-customize-text)));
+}
+
+#seopulse-consent-reference {
+	margin: 12px 0 0;
+	font-size: 12px;
+	color: var(--sp-consent-text-muted);
+	word-break: break-all;
+}
+
+.seopulse-consent-banner:focus {
+	outline: none;
 }
 
 .seopulse-consent-btn--save {
@@ -662,6 +691,45 @@
 .seopulse-consent-reopen:focus-visible {
 	outline: 2px solid var(--sp-consent-primary, #0a84ff);
 	outline-offset: 3px;
+}
+
+/* ── Held back social posts (see EmbedBlocker.php) ─────────────── */
+/* [seopulse_cookie_settings]: reads as a link of the place where it is put. */
+button.seopulse-cookie-settings,
+button.seopulse-cookie-settings:hover,
+button.seopulse-cookie-settings:focus {
+	display: inline;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	text-transform: none;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+button.seopulse-cookie-settings:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+.seopulse-embed-button {
+	display: block;
+	width: fit-content;
+	margin: 8px auto;
+	padding: 8px 16px;
+	font: inherit;
+	font-weight: 600;
+	color: #fff;
+	background: #0066cc;
+	border: 0;
+	border-radius: 8px;
+	cursor: pointer;
 }
 
 /* ══════════════════════════════════════════════════════════════════

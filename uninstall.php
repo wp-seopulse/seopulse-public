@@ -107,6 +107,7 @@ $seopulse_options_to_delete = [
     'seopulse_activated_time',
     'seopulse_modules_enabled',
     'seopulse_analytics_settings',
+    'seopulse_consent_banners',
     'seopulse_meta_templates',
     'seopulse_archive_settings',
     'seopulse_taxonomy_settings',
@@ -199,6 +200,7 @@ $seopulse_cron_hooks = [
     'seopulse_404_cleanup_cron',
     'seopulse_404_stats_cron',
     'seopulse_404_weekly_report',
+    'seopulse_consent_log_cleanup',
 ];
 
 // ── CORE-owned database tables ────────────────────────────────────────────

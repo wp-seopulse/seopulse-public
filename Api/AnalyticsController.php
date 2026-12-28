@@ -21,6 +21,9 @@ if (!defined('ABSPATH')) {
 use SEOPulse\Core\Abstracts\RestController;
 use SEOPulse\Core\Http\ClientIp;
 use SEOPulse\Core\Http\RateLimiter;
+use SEOPulse\Core\PageCachePurger;
+use SEOPulse\Modules\Analytics\BannerProof;
+use SEOPulse\Modules\Analytics\ConsentCookie;
 use SEOPulse\Modules\Analytics\ConsentLog;
 use SEOPulse\Modules\Analytics\ConsentManager;
 use WP_Error;
@@ -107,6 +110,14 @@ class AnalyticsController extends RestController
             'permission_callback' => '__return_true',
         ]);
 
+        // POST /seopulse/v1/analytics/consent-cookie — public by design too: it only hands the visitor's own
+        // choice back to the same browser, as a Set-Cookie header. Same origin only; nothing is stored.
+        register_rest_route($this->namespace, '/' . $this->rest_base . '/consent-cookie', [
+            'methods' => 'POST',
+            'callback' => [$this, 'set_consent_cookie'],
+            'permission_callback' => '__return_true',
+        ]);
+
         register_rest_route($this->namespace, '/' . $this->rest_base . '/consent-log', [
             [
                 'methods' => 'GET',
@@ -139,13 +150,46 @@ class AnalyticsController extends RestController
             return $this->error(__('Too many requests.', 'seopulse'), 429);
         }
 
-        $entry = ConsentLog::normalize((array) $request->get_json_params());
+        $payload = (array) $request->get_json_params();
+        $entry = ConsentLog::normalize($payload);
 
         if ($entry === null) {
             return $this->error(__('Invalid consent payload.', 'seopulse'), 400);
         }
 
+        // Only a banner that this site has shown can be referred to.
+        $banner = is_string($payload['banner'] ?? null) ? $payload['banner'] : '';
+        $entry['text_hash'] = BannerProof::exists($banner) ? $banner : '';
+
         return $this->success(['logged' => ConsentLog::record($entry, $settings)]);
+    }
+
+    /**
+     * Writes the consent cookie from the server, so that Safari keeps it as long as planned.
+     *
+     * @param WP_REST_Request $request
+     * @return WP_REST_Response|WP_Error
+     */
+    public function set_consent_cookie(WP_REST_Request $request): WP_REST_Response|WP_Error
+    {
+        $settings = $this->consentManager->getSettings();
+        $host = isset($_SERVER['HTTP_HOST']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_HOST'])) : '';
+
+        if (!ConsentCookie::sameOrigin($request->get_header('sec_fetch_site'), $request->get_header('origin'), $host)) {
+            return $this->error(__('Invalid consent payload.', 'seopulse'), 403);
+        }
+
+        if (empty($settings['enabled'])) {
+            return $this->success(['set' => false]);
+        }
+
+        $value = ConsentCookie::value((array) $request->get_json_params());
+
+        if ($value === null) {
+            return $this->error(__('Invalid consent payload.', 'seopulse'), 400);
+        }
+
+        return $this->success(['set' => ConsentCookie::send($value, $settings)]);
     }
 
     /**
@@ -157,27 +201,64 @@ class AnalyticsController extends RestController
     }
 
     /**
-     * Lists consent proofs (admin). `?format=csv` returns a CSV string of the page.
+     * Lists consent proofs (admin). `?format=csv` returns a CSV string of the page; with `after`,
+     * the page holds the rows that follow that id, to export the whole log. `?banners=1` adds
+     * the banner versions that the fingerprints refer to. `?reference=` returns what was recorded
+     * under the reference that a visitor quotes, with the banners shown.
      *
      * @param WP_REST_Request $request
-     * @return WP_REST_Response
+     * @return WP_REST_Response|WP_Error
      */
-    public function get_consent_log(WP_REST_Request $request): WP_REST_Response
+    public function get_consent_log(WP_REST_Request $request): WP_REST_Response|WP_Error
     {
+        $reference = $request->get_param('reference');
+
+        if ($reference !== null) {
+            return $this->findConsent(is_string($reference) ? strtolower(trim($reference)) : '');
+        }
+
         $per_page = max(1, min(1000, (int) ($request->get_param('per_page') ?: 50)));
         $page = max(1, (int) ($request->get_param('page') ?: 1));
-        $rows = ConsentLog::recent($per_page, ($page - 1) * $per_page);
+        $after = $request->get_param('after');
+        $rows = $after !== null
+            ? ConsentLog::after((int) $after, $per_page)
+            : ConsentLog::recent($per_page, ($page - 1) * $per_page);
 
         $data = [
             'total' => ConsentLog::count(),
             'rows' => $rows,
         ];
 
+        if ($after !== null && $rows !== []) {
+            $data['last_id'] = (int) $rows[count($rows) - 1]['id'];
+        }
+
+        if ($request->get_param('banners')) {
+            $data['banners'] = BannerProof::all();
+        }
+
         if ($request->get_param('format') === 'csv') {
             $data['csv'] = ConsentLog::toCsv($rows);
         }
 
         return $this->success($data);
+    }
+
+    /**
+     * The proofs of one visitor (admin).
+     */
+    private function findConsent(string $reference): WP_REST_Response|WP_Error
+    {
+        if (preg_match('/^[a-f0-9]{32}$/D', $reference) !== 1) {
+            return $this->error(__('A consent reference is made of 32 characters: digits and letters from a to f.', 'seopulse'), 400);
+        }
+
+        $rows = ConsentLog::byConsentId($reference);
+
+        return $this->success([
+            'rows' => $rows,
+            'banners' => array_intersect_key(BannerProof::all(), array_flip(array_column($rows, 'text_hash'))),
+        ]);
     }
 
     /**
@@ -188,7 +269,12 @@ class AnalyticsController extends RestController
      */
     public function delete_consent_log(WP_REST_Request $request): WP_REST_Response
     {
-        return $this->success(['deleted' => ConsentLog::purgeAll()]);
+        $deleted = ConsentLog::purgeAll();
+        BannerProof::deleteAll();
+        // Cached pages still carry the fingerprint of a forgotten banner: they are built again.
+        PageCachePurger::purge();
+
+        return $this->success(['deleted' => $deleted]);
     }
 
     /**
@@ -218,6 +304,12 @@ class AnalyticsController extends RestController
             return $this->error(__('No settings data provided.', 'seopulse'), 400);
         }
 
+        $errors = $this->consentManager->trackerIdErrors(array_merge($this->consentManager->getSettings(), $params));
+
+        if ($errors !== []) {
+            return $this->error(implode(' ', $errors), 400);
+        }
+
         $this->consentManager->saveSettings($params);
 
         // Return the saved settings
@@ -226,6 +318,7 @@ class AnalyticsController extends RestController
         return $this->success([
             'settings' => $settings,
             'message' => __('Settings saved successfully.', 'seopulse'),
+            'cache_purged' => PageCachePurger::purged(),
         ]);
     }
 }

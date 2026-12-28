@@ -21,10 +21,12 @@ use SEOPulse\Admin\SetupWizard\WizardMetrics;
 use SEOPulse\Admin\SetupWizard\WizardSettings;
 use SEOPulse\Admin\SetupWizard\WizardSteps;
 use SEOPulse\Admin\SetupWizard\WizardTranslations;
+use SEOPulse\Core\AnalyticsSettingsGuard;
 use SEOPulse\Core\Constants\Options;
 use SEOPulse\Core\Contracts\ExecuteHooksAdmin;
 use SEOPulse\Modules\LocalSeo\LocalSeoDefaults;
 use SEOPulse\Modules\MetaSeo\MetaSeoDefaults;
+use SEOPulse\Modules\Analytics\WpConsentApi;
 
 class SetupWizardPage implements ExecuteHooksAdmin
 {
@@ -164,9 +166,14 @@ class SetupWizardPage implements ExecuteHooksAdmin
             ],
             'profile'             => $this->get_profile_with_defaults(),
             'metaSeo'             => (array) get_option(Options::META_SEO_GLOBAL, []),
-            'metaSeoTracking'     => array_intersect_key(
-                (array) get_option(Options::ANALYTICS, []),
-                array_flip(['gtm_enabled', 'gtm_id', 'ga4_enabled', 'ga4_id']),
+            'canEditSources'      => AnalyticsSettingsGuard::canEditSources(),
+            'consentApi'          => WpConsentApi::status((array) get_option(Options::ANALYTICS, [])),
+            'metaSeoTracking'     => array_merge(
+                array_intersect_key(
+                    (array) get_option(Options::ANALYTICS, []),
+                    array_flip(['gtm_enabled', 'gtm_id', 'ga4_enabled', 'ga4_id']),
+                ),
+                ['consent_manager' => AnalyticsSettingsGuard::consentMode((array) get_option(Options::ANALYTICS, []))],
             ),
             'localSeo'            => (array) get_option(Options::LOCAL_SEO, LocalSeoDefaults::get_default_settings()),
             'separator'           => WizardSettings::separator(),

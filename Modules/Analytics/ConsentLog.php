@@ -5,7 +5,7 @@
  *
  * Privacy by design: no IP address, no user agent, no user id. A row holds a
  * random pseudonymous id generated in the visitor's browser, the three
- * optional categories, a hash of the banner wording and a UTC date. The
+ * optional categories, the fingerprint of the banner shown (see BannerProof) and a UTC date. The
  * server derives the action from the categories and never trusts the client.
  * Rows older than the retention period are purged.
  *
@@ -125,27 +125,6 @@ final class ConsentLog
         return $on === count($flags) ? 'accept_all' : 'custom';
     }
 
-    /** Short fingerprint of the wording shown to the visitor (proves which text was displayed). */
-    public static function textHash(array $settings): string
-    {
-        $parts = [];
-
-        $items = [
-            'banner_title',
-            'banner_description',
-            'btn_accept_all',
-            'btn_reject_all',
-            'btn_customize',
-            'btn_save',
-            'privacy_policy_url',
-        ];
-        foreach ($items as $key) {
-            $parts[] = (string) ($settings[$key] ?? '');
-        }
-
-        return substr(sha1(implode("\n", $parts)), 0, 12);
-    }
-
     /** Retention in days, bounded to 30..1095. */
     public static function retentionDays(array $settings): int
     {
@@ -164,7 +143,7 @@ final class ConsentLog
     {
         global $wpdb;
 
-        $entry['text_hash'] = self::textHash($settings);
+        $entry['text_hash'] = (string) ($entry['text_hash'] ?? '');
         $entry['created_at'] = gmdate('Y-m-d H:i:s');
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -184,6 +163,7 @@ final class ConsentLog
 
         set_transient('seopulse_consent_log_purged', 1, DAY_IN_SECONDS);
         self::purgeOlderThan($days);
+        BannerProof::prune($days);
     }
 
     public static function purgeOlderThan(int $days): int
@@ -197,6 +177,20 @@ final class ConsentLog
         return (int) $wpdb->query($wpdb->prepare("DELETE FROM `{$table}` WHERE created_at < %s", $cutoff));
     }
 
+    /** Daily task: the retention period applies even when no new choice is logged. */
+    public static function purgeExpired(int $days): void
+    {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like(self::tableName()))) === null) {
+            return;
+        }
+
+        self::purgeOlderThan($days);
+        BannerProof::prune($days);
+    }
+
     public static function purgeAll(): int
     {
         global $wpdb;
@@ -205,6 +199,44 @@ final class ConsentLog
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
         return (int) $wpdb->query("DELETE FROM `{$table}`");
+    }
+
+    /**
+     * Fingerprints of the banners that stored proofs refer to.
+     *
+     * @return list<string>
+     */
+    public static function referencedHashes(): array
+    {
+        global $wpdb;
+
+        $table = self::tableName();
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+        return array_values(array_map('strval', (array) $wpdb->get_col("SELECT DISTINCT text_hash FROM `{$table}`")));
+    }
+
+    /**
+     * Rows recorded after a given one, oldest first: the whole log is read page by page,
+     * without missing or repeating rows while new choices arrive.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function after(int $id, int $limit = 1000): array
+    {
+        global $wpdb;
+
+        $table = self::tableName();
+        $limit = max(1, min(1000, $limit));
+
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- table name only; values go through prepare().
+        $rows = $wpdb->get_results(
+            $wpdb->prepare("SELECT * FROM `{$table}` WHERE id > %d ORDER BY id ASC LIMIT %d", max(0, $id), $limit),
+            ARRAY_A,
+        );
+        // phpcs:enable
+
+        return is_array($rows) ? array_values($rows) : [];
     }
 
     public static function count(): int
@@ -236,6 +268,28 @@ final class ConsentLog
             ARRAY_A,
         );
         // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+        return is_array($rows) ? array_values($rows) : [];
+    }
+
+    /**
+     * Every choice recorded under one reference, the latest first.
+     *
+     * @param string $consentId 32 hexadecimal characters.
+     * @return list<array<string,mixed>>
+     */
+    public static function byConsentId(string $consentId, int $limit = 100): array
+    {
+        global $wpdb;
+
+        $table = self::tableName();
+
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- table name only; values go through prepare().
+        $rows = $wpdb->get_results(
+            $wpdb->prepare("SELECT * FROM `{$table}` WHERE consent_id = %s ORDER BY id DESC LIMIT %d", $consentId, max(1, $limit)),
+            ARRAY_A,
+        );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
         return is_array($rows) ? array_values($rows) : [];
     }

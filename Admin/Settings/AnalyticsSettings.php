@@ -19,9 +19,13 @@ if (!defined('ABSPATH')) {
 }
 
 use SEOPulse\Admin\AdminPageContent;
+use SEOPulse\Core\AnalyticsSettingsGuard;
+use SEOPulse\Core\Constants\Options;
 use SEOPulse\Core\Contracts\ExecuteHooksAdmin;
 use SEOPulse\Core\Module\ModuleManager;
+use SEOPulse\Core\Http\ClientIp;
 use SEOPulse\Modules\Analytics\ConsentManager;
+use SEOPulse\Modules\Analytics\WpConsentApi;
 
 /**
  * AnalyticsSettings class
@@ -46,6 +50,90 @@ class AnalyticsSettings implements ExecuteHooksAdmin
     {
         add_action('admin_menu', [$this, 'register_page'], 11);
         add_action('admin_enqueue_scripts', [$this, 'enqueue_assets']);
+        add_action('admin_notices', [$this, 'render_consent_notices']);
+    }
+
+    /**
+     * Persistent notices about the consent of the visitors
+     *
+     * - On every admin screen while trackers run and nobody has said who
+     *   collects the consent.
+     * - On the dashboard and SEOPulse screens while the banner is on without
+     *   a privacy policy link.
+     *
+     * @return void
+     */
+    public function render_consent_notices(): void
+    {
+        if (
+            !ModuleManager::instance()->isModuleEnabled('analytics')
+            || !\SEOPulse\Core\Security\Capabilities::can('analytics')
+        ) {
+            return;
+        }
+
+        $settings = (array) get_option(Options::ANALYTICS, []);
+        $url      = admin_url('admin.php?page=' . $this->page_slug);
+
+        if (AnalyticsSettingsGuard::needsDecision($settings)) {
+            $this->print_notice(
+                __('SEOPulse: your tracking scripts load for every visitor without asking for consent. Say who collects consent: the SEOPulse banner, another consent plugin, or none.', 'seopulse'),
+                $url,
+                __('Choose now', 'seopulse'),
+            );
+            return;
+        }
+
+        $screen    = get_current_screen();
+        $screen_id = $screen ? (string) $screen->id : '';
+        $plugins   = WpConsentApi::consentPlugins();
+
+        if (
+            ($screen_id === 'dashboard' || $screen_id === 'plugins' || str_contains($screen_id, 'seopulse'))
+            && !empty($settings['enabled'])
+            && $plugins !== []
+        ) {
+            $this->print_notice(
+                sprintf(
+                    /* translators: %s: names of the active consent plugins */
+                    __('SEOPulse: its consent banner is on while %s is also active. Visitors may see two banners: keep only one.', 'seopulse'),
+                    implode(', ', array_unique($plugins)),
+                ),
+                $url,
+                __('Choose who collects consent', 'seopulse'),
+            );
+        }
+
+        if (
+            ($screen_id === 'dashboard' || str_contains($screen_id, 'seopulse'))
+            && !empty($settings['enabled'])
+            && empty($settings['privacy_policy_url'])
+            && get_privacy_policy_url() === ''
+        ) {
+            $this->print_notice(
+                __('SEOPulse: the consent banner has no link to a privacy policy. Visitors must be able to read it before they choose.', 'seopulse'),
+                $url,
+                __('Add the link', 'seopulse'),
+            );
+        }
+    }
+
+    /**
+     * Prints one warning notice with a link
+     *
+     * @param string $message Notice text
+     * @param string $url     Link target
+     * @param string $label   Link text
+     * @return void
+     */
+    private function print_notice(string $message, string $url, string $label): void
+    {
+        printf(
+            '<div class="notice notice-warning"><p>%1$s <a href="%2$s">%3$s</a></p></div>',
+            esc_html($message),
+            esc_url($url),
+            esc_html($label),
+        );
     }
 
     /**
@@ -136,6 +224,10 @@ class AnalyticsSettings implements ExecuteHooksAdmin
                 ],
                 'availableRoles' => $this->get_available_roles(),
                 'privacyPageUrl' => get_privacy_policy_url(),
+                'canEditCode'    => current_user_can('unfiltered_html'),
+                'canEditSources' => AnalyticsSettingsGuard::canEditSources(),
+                'consentApi'     => WpConsentApi::status($settings),
+                'proxyUndeclared' => ClientIp::proxyHeaderWithoutDeclaration(),
             ],
         );
     }

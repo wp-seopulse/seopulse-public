@@ -16,6 +16,7 @@ if (!defined('ABSPATH')) {
 }
 
 use SEOPulse\Admin\Columns\ColumnHandler;
+use SEOPulse\Core\AnalyticsSettingsGuard;
 use SEOPulse\Core\Abstracts\RestController;
 use SEOPulse\Core\Constants\Options;
 use SEOPulse\Core\Constants\PostMeta;
@@ -494,6 +495,9 @@ class ToolsController extends RestController
             $ignored  = array_merge($ignored, $clean['ignored']);
 
             $option_name = $exportable[ $key ];
+            if (Options::ANALYTICS === $option_name) {
+                $data = AnalyticsSettingsGuard::filter($data, get_option($option_name, []));
+            }
             $result      = update_option($option_name, $data);
 
             if ($result) {

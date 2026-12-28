@@ -9,7 +9,7 @@
  * - 4 categories: Essential (always), Statistics, Marketing, Preferences
  * - Google Consent Mode v2 integration
  * - Accessible (WCAG, ARIA, focus trap, keyboard navigation)
- * - localStorage/cookie storage with configurable expiry
+ * - Cookie storage with configurable expiry, confirmed by the server (Safari)
  * - Reopen panel at any time
  * - No FOUC (hidden by default, shown via JS)
  *
@@ -27,9 +27,13 @@
 	const i18n = config.i18n || {};
 
 	const COOKIE_NAME = settings.cookieName || 'seopulse_consent';
-	const COOKIE_EXPIRY = settings.cookieExpiry || 365;
+	const COOKIE_EXPIRY = settings.cookieExpiry || 180;
 	const GCM_V2 = settings.gcmV2 || false;
 	const LOG_URL = settings.logUrl || '';
+	const COOKIE_URL = settings.cookieUrl || '';
+	// Buttons of the [seopulse_cookie_settings] shortcode, and links to this anchor in menus.
+	const SETTINGS_TRIGGERS =
+		'.seopulse-cookie-settings, a[href$="#seopulse-cookies"]';
 
 	// ── DOM References ──────────────────────────────────────────
 	let banner = null;
@@ -38,6 +42,9 @@
 	let backdrop = null;
 	let reopenBtn = null;
 	let previousFocusElement = null;
+	// Delayed removals after a closing animation: showing again cancels them.
+	let bannerTimer = 0;
+	let modalTimer = 0;
 
 	// ── Categories definition ───────────────────────────────────
 	const CATEGORIES = [
@@ -106,7 +113,7 @@
 	}
 
 	// ── Utility: Parse stored consent ───────────────────────────
-	function getStoredConsent() {
+	function readConsentCookie() {
 		const raw = getCookie( COOKIE_NAME );
 		if ( ! raw ) {
 			return null;
@@ -120,6 +127,20 @@
 			// Invalid cookie
 		}
 		return null;
+	}
+
+	// A choice made for other services or purposes no longer counts: the visitor is asked again.
+	// A page cached before 2.2.1 has no version: the stored choice then stands.
+	function getStoredConsent() {
+		const stored = readConsentCookie();
+		if (
+			stored &&
+			settings.version &&
+			stored.version !== settings.version
+		) {
+			return null;
+		}
+		return stored;
 	}
 
 	// ── Utility: Save consent ───────────────────────────────────
@@ -148,6 +169,7 @@
 						consent_id: consentData.consentId,
 						categories: consentData.categories,
 						version: consentData.version,
+						banner: settings.proof || '',
 					} ),
 					keepalive: true,
 					credentials: 'omit',
@@ -158,71 +180,270 @@
 		}
 	}
 
+	// Safari erases after seven days a cookie written by a script: the server sends the same one back.
+	// The cookie written above stays when this request fails.
+	function persistConsent( consentData ) {
+		if ( ! COOKIE_URL || ! window.fetch ) {
+			return;
+		}
+		try {
+			window
+				.fetch( COOKIE_URL, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify( consentData ),
+					keepalive: true,
+					credentials: 'same-origin',
+				} )
+				.catch( function () {} );
+		} catch {
+			// must never break the banner
+		}
+	}
+
 	function saveConsent( categories ) {
+		// The id follows the visitor across versions; only a current choice can have loaded anything.
+		const last = readConsentCookie();
 		const previous = getStoredConsent();
 		const consentData = {
 			categories,
 			timestamp: new Date().toISOString(),
-			version: '1.0',
+			version: settings.version || '1.0',
 			consentId:
-				previous && /^[a-f0-9]{32}$/.test( previous.consentId || '' )
-					? previous.consentId
+				last && /^[a-f0-9]{32}$/.test( last.consentId || '' )
+					? last.consentId
 					: newConsentId(),
 		};
 		setCookie( COOKIE_NAME, JSON.stringify( consentData ), COOKIE_EXPIRY );
 
-		try {
-			localStorage.setItem( COOKIE_NAME, JSON.stringify( consentData ) );
-		} catch {
-			// localStorage not available
-		}
-
+		persistConsent( consentData );
 		logConsent( consentData );
 
 		// 1. consent update  2. and then load allowed scripts
 		applyConsent( categories );
 
-		// If statistics consent is revoked, clean up GA cookies.
-		const revoked = !! (
-			previous &&
-			previous.categories &&
-			previous.categories.statistics &&
-			! categories.statistics
-		);
-		if ( revoked ) {
-			purgeAnalyticsCookies();
-		}
+		// Delete the cookies of every refused purpose, then again after the reload.
+		purgeRefusedCookies( categories );
 
 		fireConsentEvent( categories );
 
 		// Already-loaded trackers cannot be unloaded: reload to stop them.
-		if ( revoked ) {
+		const withdrawn = [ 'statistics', 'marketing', 'preferences' ].some(
+			function ( category ) {
+				return !! (
+					previous &&
+					previous.categories[ category ] &&
+					! categories[ category ]
+				);
+			}
+		);
+		if ( withdrawn ) {
 			location.reload();
 		}
 	}
 
 	// This function applies the consent settings: updates Google Consent Mode first, then loads allowed scripts.
 	function applyConsent( categories ) {
+		shareWithWpConsentApi( categories );
 		if ( GCM_V2 ) {
 			updateGoogleConsentMode( categories );
 		}
+		pushConsentToDataLayer( categories );
 		loadConsentedScripts( categories );
+		allowedPurposes = categories;
+		refreshEmbeds();
 	}
 
-	function purgeAnalyticsCookies() {
-		const host = location.hostname;
-		const parts = host.split( '.' );
-		const domains = [ '', host, '.' + host ];
-		if ( parts.length > 2 ) {
-			domains.push( '.' + parts.slice( -2 ).join( '.' ) );
+	// ── Embedded content (videos, maps, social posts) ───────────
+	// The server set its address aside (data-seopulse-src). Consent to its purpose restores
+	// everything; the button of one element restores that one, without recording a choice.
+	let allowedPurposes = {};
+
+	function showFrame( frame ) {
+		// A new element: changing the address of this one would add a step to the history.
+		const clone = frame.cloneNode( false );
+		const sandbox = frame.getAttribute( 'data-seopulse-sandbox' );
+		[ 'srcdoc', 'data-seopulse-embed', 'data-seopulse-category' ]
+			.concat( 'data-seopulse-sandbox', 'data-seopulse-src' )
+			.forEach( function ( name ) {
+				clone.removeAttribute( name );
+			} );
+		if ( sandbox !== null ) {
+			clone.setAttribute( 'sandbox', sandbox );
 		}
+		clone.setAttribute( 'src', frame.getAttribute( 'data-seopulse-src' ) );
+		frame.replaceWith( clone );
+		return clone;
+	}
+
+	// The script of a social service handles every post of the page.
+	function showScripts( service ) {
+		const sources = [];
+		document
+			.querySelectorAll(
+				'script[data-seopulse-src][data-seopulse-embed="' +
+					service +
+					'"]'
+			)
+			.forEach( function ( held ) {
+				const src = held.getAttribute( 'data-seopulse-src' );
+				const before = held.previousElementSibling;
+				if (
+					before &&
+					before.classList.contains( 'seopulse-embed-button' )
+				) {
+					before.remove();
+				}
+				if ( sources.indexOf( src ) !== -1 ) {
+					held.remove();
+					return;
+				}
+				sources.push( src );
+				const script = document.createElement( 'script' );
+				script.async = true;
+				script.src = src;
+				held.replaceWith( script );
+			} );
+	}
+
+	// The button of the explanation shown in a held back frame.
+	function wireFrame( frame ) {
+		let button = null;
+		try {
+			button = frame.contentDocument.querySelector( 'button' );
+		} catch {
+			return;
+		}
+		if ( button && button.hidden ) {
+			button.hidden = false;
+			button.addEventListener( 'click', function () {
+				showFrame( frame ).focus();
+			} );
+		}
+	}
+
+	function addScriptButton( held ) {
+		const before = held.previousElementSibling;
+		if ( before && before.classList.contains( 'seopulse-embed-button' ) ) {
+			return;
+		}
+		const button = document.createElement( 'button' );
+		button.type = 'button';
+		button.className = 'seopulse-embed-button';
+		button.textContent = (
+			i18n.showEmbed || 'Show the content from %s'
+		).replace( '%s', held.getAttribute( 'data-seopulse-name' ) );
+		button.addEventListener( 'click', function () {
+			showScripts( held.getAttribute( 'data-seopulse-embed' ) );
+		} );
+		held.parentNode.insertBefore( button, held );
+	}
+
+	function refreshEmbeds() {
+		if ( document.readyState === 'loading' ) {
+			return;
+		}
+		document
+			.querySelectorAll( '[data-seopulse-src]' )
+			.forEach( function ( held ) {
+				const allowed =
+					!! allowedPurposes[
+						held.getAttribute( 'data-seopulse-category' )
+					];
+				if ( held.tagName === 'SCRIPT' ) {
+					if ( ! held.isConnected ) {
+						return;
+					}
+					if ( allowed ) {
+						showScripts(
+							held.getAttribute( 'data-seopulse-embed' )
+						);
+					} else {
+						addScriptButton( held );
+					}
+				} else if ( allowed ) {
+					showFrame( held );
+				} else {
+					if ( ! held.seopulseWatched ) {
+						held.seopulseWatched = true;
+						held.addEventListener( 'load', function () {
+							wireFrame( held );
+						} );
+					}
+					wireFrame( held );
+				}
+			} );
+	}
+
+	// Also covers the content that the page adds later (infinite scroll).
+	function startEmbeds() {
+		refreshEmbeds();
+		if ( ! window.MutationObserver ) {
+			return;
+		}
+		new window.MutationObserver( function ( changes ) {
+			const added = changes.some( function ( change ) {
+				return Array.prototype.some.call(
+					change.addedNodes,
+					function ( node ) {
+						return (
+							node.nodeType === 1 &&
+							( node.hasAttribute( 'data-seopulse-src' ) ||
+								!! node.querySelector( '[data-seopulse-src]' ) )
+						);
+					}
+				);
+			} );
+			if ( added ) {
+				refreshEmbeds();
+			}
+		} ).observe( document.body, { childList: true, subtree: true } );
+	}
+
+	// GTM triggers can wait for this event to fire a tag for one purpose only.
+	function pushConsentToDataLayer( categories ) {
+		if ( ! scripts.gtm_id ) {
+			return;
+		}
+		window.dataLayer = window.dataLayer || [];
+		window.dataLayer.push( {
+			event: 'seopulse_consent_update',
+			seopulse_statistics: !! categories.statistics,
+			seopulse_marketing: !! categories.marketing,
+			seopulse_preferences: !! categories.preferences,
+		} );
+	}
+
+	// Cookie names by category, from the site (filterable). A trailing "*" matches a prefix.
+	function purgeRefusedCookies( categories ) {
+		const patterns = settings.cookies || {
+			statistics: [ '_ga*', '_gid', '_gat*', '_pk_*', '_cl*', '_hj*' ],
+			marketing: [ '_gcl_*', '_fbp', '_fbc' ],
+		};
+		const names = [];
+		Object.keys( patterns ).forEach( function ( category ) {
+			if ( ! categories[ category ] ) {
+				Array.prototype.push.apply( names, patterns[ category ] );
+			}
+		} );
+		const matches = function ( name ) {
+			return names.some( function ( pattern ) {
+				return pattern.slice( -1 ) === '*'
+					? name.indexOf( pattern.slice( 0, -1 ) ) === 0
+					: name === pattern;
+			} );
+		};
+
+		// The host and every parent domain: the browser ignores those it does not allow.
+		const parts = location.hostname.split( '.' );
+		const domains = [ '', location.hostname ];
+		for ( let i = 0; i < parts.length - 1; i++ ) {
+			domains.push( '.' + parts.slice( i ).join( '.' ) );
+		}
+
 		document.cookie.split( ';' ).forEach( function ( c ) {
 			const name = c.split( '=' )[ 0 ].trim();
-			if (
-				! /^(_ga|_gid|_gat|_gcl|_pk_|_clck|_clsk|CLARITY|_hj)/.test(
-					name
-				)
-			) {
+			if ( ! name || ! matches( name ) ) {
 				return;
 			}
 			domains.forEach( function ( d ) {
@@ -232,6 +453,97 @@
 					( d ? '; domain=' + d : '' );
 			} );
 		} );
+	}
+
+	// ── WP Consent API ──────────────────────────────────────────
+	// The other plugins of the site read the choice made in this banner.
+	function shareWithWpConsentApi( categories ) {
+		if ( ! settings.wpConsent ) {
+			return;
+		}
+		// The API script is printed in the footer, after this one.
+		if ( typeof window.wp_set_consent !== 'function' ) {
+			if ( document.readyState === 'loading' ) {
+				document.addEventListener( 'DOMContentLoaded', function () {
+					if ( typeof window.wp_set_consent === 'function' ) {
+						shareWithWpConsentApi( categories );
+					}
+				} );
+			}
+			return;
+		}
+		const set = function ( name, granted ) {
+			window.wp_set_consent( name, granted ? 'allow' : 'deny' );
+		};
+		set( 'functional', true );
+		set( 'preferences', categories.preferences );
+		set( 'statistics', categories.statistics );
+		set( 'statistics-anonymous', categories.statistics );
+		set( 'marketing', categories.marketing );
+	}
+
+	// No choice yet, or one that no longer counts: nothing stays allowed for the other plugins.
+	function forgetWpConsent() {
+		if ( settings.wpConsent ) {
+			shareWithWpConsentApi( {} );
+		}
+	}
+
+	// Another consent plugin decides: load the tags when it says yes, stop when it says no.
+	function runWpConsentGate() {
+		const loaded = {};
+		const has = function ( category ) {
+			// Without a consent type the API answers yes to everything: wait for one.
+			const type =
+				window.wp_consent_type || window.wp_fallback_consent_type;
+			return !! (
+				type &&
+				typeof window.wp_has_consent === 'function' &&
+				window.wp_has_consent( category )
+			);
+		};
+		const sync = function () {
+			const categories = {
+				statistics: has( 'statistics' ),
+				marketing: has( 'marketing' ),
+			};
+			loaded.statistics = loaded.statistics || categories.statistics;
+			loaded.marketing = loaded.marketing || categories.marketing;
+			loadConsentedScripts( categories );
+		};
+
+		window.SEOPulseConsent = { hasConsent: has };
+
+		document.addEventListener(
+			'wp_listen_for_consent_change',
+			function ( e ) {
+				const changed = e.detail || {};
+				const withdrawn = Object.keys( loaded ).some(
+					function ( category ) {
+						return (
+							loaded[ category ] && changed[ category ] === 'deny'
+						);
+					}
+				);
+				if ( withdrawn ) {
+					purgeRefusedCookies( {
+						statistics: has( 'statistics' ),
+						marketing: has( 'marketing' ),
+						preferences: true,
+					} );
+					location.reload();
+					return;
+				}
+				sync();
+			}
+		);
+		document.addEventListener( 'wp_consent_type_defined', sync );
+		if ( document.readyState === 'loading' ) {
+			document.addEventListener( 'DOMContentLoaded', sync );
+		} else {
+			sync();
+		}
+		window.addEventListener( 'load', sync );
 	}
 
 	// ── Google Consent Mode v2 ──────────────────────────────────
@@ -263,13 +575,14 @@
 
 	// ── Script loading after consent ────────────────────────────
 	function loadConsentedScripts( categories ) {
-		// Load GA4 if statistics accepted
-		if ( categories.statistics ) {
-			if ( scripts.gtm_id ) {
+		// A GTM container serves both purposes: it loads as soon as one is accepted,
+		// and Consent Mode tells its Google tags which one. GA4 alone is statistics.
+		if ( scripts.gtm_id ) {
+			if ( categories.statistics || categories.marketing ) {
 				loadGTM( scripts.gtm_id );
-			} else if ( scripts.ga4_id ) {
-				loadGA4( scripts.ga4_id );
 			}
+		} else if ( categories.statistics && scripts.ga4_id ) {
+			loadGA4( scripts.ga4_id );
 		}
 
 		// Matomo and Clarity (statistics category)
@@ -282,10 +595,13 @@
 		}
 
 		// Custom code (head / footer), always provided by the server (unless the
-		// user is excluded) and executed here once statistics are accepted.
+		// user is excluded) and executed here once its category is accepted.
 		// Guarded against double execution within the page.
 		if ( categories.statistics && scripts.custom_code ) {
-			loadCustomCode( scripts.custom_code );
+			loadCustomCode( 'statistics', scripts.custom_code );
+		}
+		if ( categories.marketing && scripts.custom_code_marketing ) {
+			loadCustomCode( 'marketing', scripts.custom_code_marketing );
 		}
 	}
 
@@ -298,11 +614,13 @@
 		parent.appendChild( el );
 	}
 
-	function loadCustomCode( custom ) {
-		if ( window.__seopulseCustomCodeLoaded ) {
+	function loadCustomCode( category, custom ) {
+		const loaded = ( window.__seopulseCustomCodeLoaded =
+			window.__seopulseCustomCodeLoaded || {} );
+		if ( loaded[ category ] ) {
 			return;
 		}
-		window.__seopulseCustomCodeLoaded = true;
+		loaded[ category ] = true;
 
 		runInlineScript( custom.head, document.head );
 		runInlineScript( custom.footer, document.body || document.head );
@@ -326,12 +644,25 @@
 		document.head.appendChild( g );
 	}
 
+	// Clarity is told the choice again when it changes on the page (marketing accepted later).
 	function loadClarity( projectId, categories ) {
-		if ( window.__seopulseClarityLoaded ) {
-			return;
+		if ( ! window.__seopulseClarityLoaded ) {
+			window.__seopulseClarityLoaded = true;
+			injectClarity( projectId );
 		}
-		window.__seopulseClarityLoaded = true;
 
+		const consent = {
+			ad_Storage: categories.marketing ? 'granted' : 'denied',
+			analytics_Storage: categories.statistics ? 'granted' : 'denied',
+		};
+		const sent = JSON.stringify( consent );
+		if ( window.__seopulseClarityConsent !== sent ) {
+			window.__seopulseClarityConsent = sent;
+			window.clarity( 'consentv2', consent );
+		}
+	}
+
+	function injectClarity( projectId ) {
 		( function ( c, l, a, r, i ) {
 			c[ a ] =
 				c[ a ] ||
@@ -344,19 +675,27 @@
 			const y = l.getElementsByTagName( r )[ 0 ];
 			y.parentNode.insertBefore( t, y );
 		} )( window, document, 'clarity', 'script', projectId );
+	}
 
-		window.clarity( 'consentv2', {
-			ad_Storage: categories.marketing ? 'granted' : 'denied',
-			analytics_Storage: categories.statistics ? 'granted' : 'denied',
+	// Is this Google script already in the page for this very identifier?
+	function hasGoogleScript( file, id ) {
+		const tags = document.querySelectorAll(
+			'script[src*="googletagmanager.com/' + file + '"]'
+		);
+		return Array.prototype.some.call( tags, function ( script ) {
+			return script.src.split( /[?&#]/ ).indexOf( 'id=' + id ) !== -1;
 		} );
 	}
 
 	function loadGA4( ga4Id ) {
+		// Another tag (Google Ads, another property) does not prevent this one.
+		const configured = ( window.dataLayer || [] ).some( function ( entry ) {
+			return !! entry && entry[ 0 ] === 'config' && entry[ 1 ] === ga4Id;
+		} );
 		if (
 			window.__seopulseGa4Loaded ||
-			document.querySelector(
-				'script[src*="googletagmanager.com/gtag/js"]'
-			)
+			configured ||
+			hasGoogleScript( 'gtag/js', ga4Id )
 		) {
 			return;
 		}
@@ -381,9 +720,9 @@
 		// Avoid double-loading
 		if (
 			window.__seopulseGtmLoaded ||
-			document.querySelector(
-				'script[src*="googletagmanager.com/gtm.js"]'
-			)
+			( window.google_tag_manager &&
+				window.google_tag_manager[ gtmId ] ) ||
+			hasGoogleScript( 'gtm.js', gtmId )
 		) {
 			return;
 		}
@@ -436,6 +775,13 @@
 
 		// Bind events
 		bindEvents();
+
+		// Versions before 2.2.1 kept a copy of the choice that nothing read.
+		try {
+			window.localStorage.removeItem( COOKIE_NAME );
+		} catch {
+			// localStorage not available
+		}
 
 		// Check existing consent
 		const storedConsent = getStoredConsent();
@@ -501,7 +847,9 @@
 			html += '  <div class="seopulse-consent-category__header">';
 			html += '    <div class="seopulse-consent-category__info">';
 			html +=
-				'      <h3 class="seopulse-consent-category__title">' +
+				'      <h3 class="seopulse-consent-category__title" id="seopulse-cat-title-' +
+				cat.id +
+				'">' +
 				escapeHtml( cat.label ) +
 				'</h3>';
 			html +=
@@ -517,7 +865,9 @@
 					escapeHtml( i18n.alwaysActive || 'Always active' ) +
 					'</span>';
 				html +=
-					'      <input type="checkbox" checked disabled class="seopulse-consent-toggle" data-category="' +
+					'      <input type="checkbox" checked disabled class="seopulse-consent-toggle" aria-labelledby="seopulse-cat-title-' +
+					cat.id +
+					'" data-category="' +
 					cat.id +
 					'">';
 			} else {
@@ -573,6 +923,18 @@
 		// Reopen button
 		on( 'seopulse-consent-reopen', 'click', handleOpenModal );
 
+		// Shortcode buttons and menu links, wherever and whenever they are in the page.
+		document.addEventListener( 'click', function ( e ) {
+			const trigger =
+				e.target.closest && e.target.closest( SETTINGS_TRIGGERS );
+			if ( ! trigger ) {
+				return;
+			}
+			handleOpenModal( e );
+			// Safari does not focus what is clicked: the keyboard must come back here.
+			previousFocusElement = trigger;
+		} );
+
 		// Keyboard: Escape closes modal
 		document.addEventListener( 'keydown', function ( e ) {
 			if ( e.key === 'Escape' || e.keyCode === 27 ) {
@@ -605,6 +967,7 @@
 		hideBanner();
 		hideModal();
 		showReopenButton();
+		restoreFocus();
 	}
 
 	function handleRejectAll( e ) {
@@ -621,6 +984,7 @@
 		hideBanner();
 		hideModal();
 		showReopenButton();
+		restoreFocus();
 	}
 
 	function handleSaveChoices( e ) {
@@ -640,6 +1004,7 @@
 		hideBanner();
 		hideModal();
 		showReopenButton();
+		restoreFocus();
 	}
 
 	function handleOpenModal( e ) {
@@ -650,6 +1015,7 @@
 		previousFocusElement = document.activeElement;
 		hideBanner();
 		showModal();
+		showConsentReference();
 
 		// Pre-populate toggles with stored consent
 		const stored = getStoredConsent();
@@ -670,6 +1036,29 @@
 		}
 	}
 
+	// The visitor can quote this to ask what was recorded.
+	function showConsentReference() {
+		const line = document.getElementById( 'seopulse-consent-reference' );
+		if ( ! line ) {
+			return;
+		}
+		const stored = getStoredConsent();
+		const show = !! ( LOG_URL && stored && stored.consentId );
+		line.style.display = show ? '' : 'none';
+		if ( show ) {
+			const date = stored.timestamp
+				? new Date( stored.timestamp ).toLocaleDateString(
+						document.documentElement.lang || undefined
+				  )
+				: '';
+			line.textContent = (
+				i18n.consentReference || 'Your consent reference: %1$s (%2$s)'
+			)
+				.replace( '%1$s', stored.consentId )
+				.replace( '%2$s', date );
+		}
+	}
+
 	function handleCloseModal() {
 		hideModal();
 		// If no consent stored, show banner again
@@ -684,11 +1073,54 @@
 		}
 	}
 
+	// The dialog closes: the keyboard returns where it was, not to the start of the document.
+	function restoreFocus() {
+		const current = banner && banner.ownerDocument.activeElement;
+		const inDialog = function ( el ) {
+			return !! (
+				el &&
+				( ( banner && banner.contains( el ) ) ||
+					( modal && modal.contains( el ) ) )
+			);
+		};
+		// Never take the focus away from the page itself.
+		if ( current && current !== document.body && ! inDialog( current ) ) {
+			return;
+		}
+		let target = previousFocusElement;
+		if (
+			! target ||
+			! target.isConnected ||
+			target === document.body ||
+			inDialog( target )
+		) {
+			target = document.querySelector(
+				'main, [role="main"], #main, #content'
+			);
+		}
+		if ( ! target ) {
+			return;
+		}
+		if ( ! target.hasAttribute( 'tabindex' ) && target.tabIndex < 0 ) {
+			target.setAttribute( 'tabindex', '-1' );
+			target.addEventListener(
+				'blur',
+				function () {
+					target.removeAttribute( 'tabindex' );
+				},
+				{ once: true }
+			);
+		}
+		target.focus( { preventScroll: true } );
+	}
+
 	// ── Show/Hide helpers ───────────────────────────────────────
 	function showBanner() {
 		if ( ! banner ) {
 			return;
 		}
+		clearTimeout( bannerTimer );
+		banner.classList.remove( 'seopulse-consent-banner--hiding' );
 		banner.style.display = '';
 		banner.classList.add( 'seopulse-consent-banner--visible' );
 		// Apply position class
@@ -699,12 +1131,15 @@
 
 		showBackdrop();
 
-		// Set initial focus on first button
+		// eslint-disable-next-line @wordpress/no-global-active-element -- front-end banner, never drawn inside an iframe.
+		const before = document.activeElement;
+		if ( before !== document.body && ! banner.contains( before ) ) {
+			previousFocusElement = before;
+		}
+
+		// Focus the dialog, not one of the choices.
 		requestAnimationFrame( function () {
-			const firstBtn = banner.querySelector( 'button' );
-			if ( firstBtn ) {
-				firstBtn.focus();
-			}
+			banner.focus( { preventScroll: true } );
 		} );
 	}
 
@@ -715,7 +1150,8 @@
 		hideBackdrop();
 		banner.classList.remove( 'seopulse-consent-banner--visible' );
 		banner.classList.add( 'seopulse-consent-banner--hiding' );
-		setTimeout( function () {
+		clearTimeout( bannerTimer );
+		bannerTimer = setTimeout( function () {
 			banner.style.display = 'none';
 			banner.classList.remove( 'seopulse-consent-banner--hiding' );
 		}, 300 );
@@ -752,6 +1188,8 @@
 		if ( ! modal || ! overlay ) {
 			return;
 		}
+		clearTimeout( modalTimer );
+		modal.classList.remove( 'seopulse-consent-modal--hiding' );
 		overlay.style.display = '';
 		modal.style.display = '';
 		overlay.setAttribute( 'aria-hidden', 'false' );
@@ -776,7 +1214,8 @@
 		overlay.classList.remove( 'seopulse-consent-overlay--visible' );
 		modal.classList.add( 'seopulse-consent-modal--hiding' );
 
-		setTimeout( function () {
+		clearTimeout( modalTimer );
+		modalTimer = setTimeout( function () {
 			modal.style.display = 'none';
 			overlay.style.display = 'none';
 			overlay.setAttribute( 'aria-hidden', 'true' );
@@ -849,6 +1288,11 @@
 		}
 	}
 
+	if ( settings.mode === 'wp_consent_api' ) {
+		runWpConsentGate();
+		return;
+	}
+
 	// ── Public API ──────────────────────────────────────────────
 	window.SEOPulseConsent = {
 		/**
@@ -887,12 +1331,14 @@
 		 * Revoke all consents
 		 */
 		revokeAll() {
+			const previous = getStoredConsent();
+			const hadConsent = !! (
+				previous &&
+				( previous.categories.statistics ||
+					previous.categories.marketing ||
+					previous.categories.preferences )
+			);
 			setCookie( COOKIE_NAME, '', -1 );
-			try {
-				localStorage.removeItem( COOKIE_NAME );
-			} catch {
-				// Ignore
-			}
 			if ( GCM_V2 ) {
 				updateGoogleConsentMode( {
 					statistics: false,
@@ -900,10 +1346,16 @@
 					preferences: false,
 				} );
 			}
-			purgeAnalyticsCookies();
+			purgeRefusedCookies( {} );
+			forgetWpConsent();
+			allowedPurposes = {};
 			showBanner();
 			if ( reopenBtn ) {
 				reopenBtn.style.display = 'none';
+			}
+			// Stop what the withdrawn choice had loaded.
+			if ( hadConsent ) {
+				location.reload();
 			}
 		},
 
@@ -923,11 +1375,17 @@
 	// This script is in the <head>, after the default Consent Mode and before any GTM loading.
 	const earlyConsent = getStoredConsent();
 	if ( earlyConsent && earlyConsent.categories ) {
+		// A tracker may have written its cookie again while the page was being left.
+		purgeRefusedCookies( earlyConsent.categories );
 		applyConsent( earlyConsent.categories );
+	} else {
+		forgetWpConsent();
 	}
 	if ( document.readyState === 'loading' ) {
 		document.addEventListener( 'DOMContentLoaded', init );
+		document.addEventListener( 'DOMContentLoaded', startEmbeds );
 	} else {
 		init();
+		startEmbeds();
 	}
 } )();

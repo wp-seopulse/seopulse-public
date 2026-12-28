@@ -171,7 +171,8 @@ class Installer implements ActivationHook, DeactivationHook
             [
                 'enabled'         => false,
                 'cookie_name'     => 'seopulse_consent',
-                'cookie_expiry'   => 365,
+                'cookie_expiry'   => 180,
+                'block_embeds'    => true,
                 'position'        => 'bottom',
                 'theme'           => 'light',
                 'gcm_v2_enabled'  => true,

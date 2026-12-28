@@ -5,7 +5,7 @@ Donate link: https://www.seopulse.citrus-design.fr
 Tags: seo, xml sitemap, schema, local seo, redirections
 Requires at least: 6.6
 Tested up to: 7.2
-Stable tag: 2.2.0
+Stable tag: 2.2.1
 Requires PHP: 8.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -119,7 +119,7 @@ This plugin connects to several third-party external services as described below
 
 When the GA4 tracking feature is enabled by the administrator, this plugin loads the Google Analytics 4 script on the frontend of your website.
 
-* **What it does:** Collects anonymous website usage and traffic data for analytics purposes.
+* **What it does:** Collects website usage and traffic data for analytics purposes, linked to an identifier of the visitor's browser.
 * **When data is sent:** On every frontend page load, after the visitor has given consent (if the cookie consent banner is enabled).
 * **What data is sent:** Page views, user interactions, browser information, and other analytics data are collected client-side by Google's script and sent to Google's servers.
 * **Service provider:** Google LLC
@@ -128,10 +128,10 @@ When the GA4 tracking feature is enabled by the administrator, this plugin loads
 
 = Google Tag Manager (GTM) =
 
-When the GTM feature is enabled by the administrator, this plugin loads the Google Tag Manager script and noscript iframe on the frontend.
+When the GTM feature is enabled by the administrator, this plugin loads the Google Tag Manager script on the frontend. The noscript iframe is only written when the SEOPulse cookie banner is off and SEOPulse is not waiting for another consent plugin: with the banner, nothing is sent to Google without JavaScript.
 
 * **What it does:** Manages and deploys marketing and analytics tags on your website.
-* **When data is sent:** On every frontend page load, after the visitor has given consent (if the cookie consent banner is enabled).
+* **When data is sent:** On every frontend page load, after the visitor has accepted the "statistics" or "marketing" category (if the cookie consent banner is enabled).
 * **What data is sent:** Page views, browser information, and any data configured within your GTM container. The GTM container ID is embedded in the script URL.
 * **Service provider:** Google LLC
 * [Google Tag Manager Terms of Service](https://marketingplatform.google.com/about/analytics/tag-manager/use-policy/)
@@ -139,7 +139,7 @@ When the GTM feature is enabled by the administrator, this plugin loads the Goog
 
 = Google Consent Mode v2 =
 
-When Google Consent Mode v2 is enabled alongside GA4 or GTM, this plugin injects a consent defaults script on the frontend.
+When the SEOPulse cookie banner is on, this plugin prints a consent defaults script at the top of the head of every page.
 
 * **What it does:** Sets all Google consent categories to "denied" by default until the visitor explicitly grants consent via the cookie banner.
 * **When data is sent:** No additional data is sent. This script configures the behavior of other Google scripts already loaded on the page.
@@ -336,7 +336,7 @@ Yes. Each site of a network has its own settings, redirections, 404 log and role
 
 = Is SEOPulse GDPR compliant? =
 
-SEOPulse gives you the tools: a cookie consent banner with opt-in categories, Google Consent Mode v2, and tracking scripts that are only loaded after "statistics" consent. Being compliant also depends on your own configuration, your privacy policy and the services you add, so please review it with your legal adviser. Optionally (off by default), SEOPulse can keep a privacy-friendly log of consent choices as proof: a random anonymous identifier, the chosen categories, the date and a fingerprint of the banner text, with no IP address or user agent, kept 395 days by default. You can download or delete it from the Analytics settings.
+SEOPulse gives you the tools: a cookie consent banner with opt-in categories, a list of the services in use, Google Consent Mode v2, and tracking scripts that are only loaded after consent. The banner is turned on when you turn on a tracker, unless you declare that another plugin collects consent or that none is needed; with "another plugin", SEOPulse waits for its consent when both use the WP Consent API (the "WP Consent API" plugin must be active); otherwise SEOPulse prints the scripts and that plugin has to block them. Tags inside a Google Tag Manager container must require consent in GTM. Being compliant also depends on your own configuration, your privacy policy and the services you add, so please review it with your legal adviser. As proof, SEOPulse keeps a log of consent choices, turned on with the banner (it can be switched off): a random identifier, the chosen categories, the date and the version of the banner that was displayed, with no IP address or user agent, kept 395 days by default. You can download or delete it from the Analytics settings. What counts as sufficient proof is a legal question for your adviser. Visitors change their choice with the floating cookie button, the `[seopulse_cookie_settings]` shortcode or a menu link to `#seopulse-cookies`. With the banner, embedded videos, maps and social posts of pages, posts and widgets also wait for consent; frames written in theme files, content added by a script (some page builder video widgets), Google Fonts and reCAPTCHA are not covered. Each visitor address may record 20 choices per minute: behind a reverse proxy or a CDN, declare it in SEOPulse > Tools > Preferences so that visitors are not counted as one.
 
 = How do I get support? =
 
@@ -352,228 +352,53 @@ No feature of this plugin needs a licence, an account or a paid quota, and none 
 
 == Changelog ==
 
-= 2.2.0 =
+= 2.2.1 =
 
-* NEW: Toolset Types post fields as variables (%%toolset:field-slug%%), listed only when Types is active.
-* NEW: WooCommerce variables currency_code and availability_url, for structured data.
-* NEW: Setting "When another SEO plugin prints structured data" (Meta SEO > Structured Data): "Step aside" (default, unchanged) or "Take over", where SEOPulse prints its schemas and turns off the JSON-LD of Yoast SEO, Rank Math, All in One SEO or The SEO Framework. SEOPress cannot be turned off in one step, so SEOPulse always steps aside for it. Filter `seopulse_schema_cohabitation_mode`.
-* NEW: The schema editor panel now tells you when structured data is not printed because another SEO plugin (Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework) is active: a persistent notice with the plugin's name and a help link. What you enter stays saved and prints again once that plugin is deactivated. Add-ons read the plugin in `AddonApi::schemaState()['seo_plugin']`.
-* NEW: One structured data graph per page, in the head: WebSite, Organization, WebPage, the page's schemas and breadcrumbs are grouped and linked together. WebSite is now on every page.
-* NEW: Up to 10 schemas per content item in the editor panel (e.g. Article + FAQ + Recipe), with no duplicates from a Schema block or a WooCommerce Product.
-* NEW: Editor panel text fields accept dynamic variables, as plain text, without the author's e-mail or protected custom fields.
-* NEW: WooCommerce product form: Brand, GTIN/EAN/UPC and MPN fields for the Product schema.
-* NEW: Product type for non-WooCommerce content, printed only with an offer or a rating.
-* NEW: Add-ons can register their own schema types and tools, add a schema with one click, read and edit a post's schemas, resolve variables, show notifications, check editor access rights, know what structured data is already printed, set Local SEO settings and use the instant analysis engine.
-* FIX: Setup wizard: an image address can be typed by hand in the image fields.
-* FIX: Roles table: the label of each checkbox is read by screen readers without being repeated on screen.
-* FIX: Tools: the Roles tab is now shown to administrators only. Other roles with access to Tools saw it with a "Failed to load roles" error.
-* FIX: ACF variables no longer print protected keys, password fields or a user's e-mail and login in public output.
-* FIX: %%woo.currency%% printed an HTML entity; %%woo.rating%% and %%woo.review_count%% now give nothing without a review; nested custom field arrays no longer print "Array".
-* FIX: The FAQ block's "QAPage" choice is now respected: QAPage for a single question, FAQPage otherwise, with no duplicates.
-* FIX: WooCommerce product pages no longer carry duplicate Product or breadcrumb nodes.
-* FIX: Meta SEO settings: the labels of the Structured Data and Technical tabs can now be translated.
-* IMPROVE: Featured image printed in Google's three recommended ratios (16x9, 4x3, 1x1) when the sizes exist.
-* IMPROVE: Native WordPress loading indicators, lighter CSS and JS.
-* IMPROVE: The Custom Schema block warns when its JSON-LD is a HowTo (Google no longer shows it since 2023); the markup is still printed as written, on the classic and the headless front ends.
-* REMOVE: HowTo structured data (no longer shown by Google since 2023). The HowTo block stays but prints nothing.
-* CHANGE: The REST route for a post's schema now returns and accepts a list of schemas, with older clients still supported.
-* CHANGE: SEOPulse now requires WordPress 6.6 or higher (its screens use the React runtime shipped since 6.6); the readme and the plugin header say so
-
-
-= 2.1.2 =
-
-* NEW: /head/batch limits each address to 30 requests per minute (answer 429 with Retry-After); the filter seopulse_head_batch_rate_limit changes it, 0 turns it off
-* NEW: Tools > Preferences: "Trusted proxies" setting (IP addresses or CIDR ranges of your proxy, CDN or load balancer) with a warning when a forwarded address header arrives and no proxy is declared
-* FIX: Behind Cloudflare or a proxy, the 404 monitor, the consent log rate limit and the redirect hit log now see the real visitor address instead of the address of the proxy
-* FIX: Regex redirects: safe patterns such as a repeated group of path segments are no longer rejected, and the match limit is raised so rules no longer fail silently on long addresses
-* FIX: A PHP error that is not an exception (for example a TypeError) in one analysis module is now caught and written to the log, with the file and line, instead of ending as a bare HTTP 500; the failing module scores 0 and the other modules still count. The analysis request itself also logs such an error
-* FIX: The content analysis (SEO box and sidebar) failed with a server error (HTTP 500, "count(): Argument #1 must be of type Countable|array, null given"): the image count of the analysis used a variable that was never defined. The count now comes from the same detection as the image alt check
-* FIX: The rendered page check now verifies the SSL certificate of the site, except in a local environment (the filter https_local_ssl_verify still decides)
-* FIX: Tools > clear caches deletes only the transients of SEOPulse, not any option whose name merely contains the same words
-* IMPROVE: Regex redirects: a pattern is now tested on sample addresses when it is saved, and rejected when it cannot finish within the limits (nested quantifiers such as (a+)+ are caught wherever they appear)
-* IMPROVE: One shared function reads the visitor address for all features; X-Forwarded-For is trusted only from declared proxies
-* IMPROVE: SEOPulse no longer contacts Google when you type a focus keyword; the "Google Autocomplete" entry is removed from the External Services section
-* IMPROVE: Internal link suggestions are much lighter on large sites: titles and slugs are searched first, the text of the contents only when few titles match, the list of candidates is kept for 10 minutes and dropped as soon as a content changes
-* IMPROVE: Readme: no more claim of legal compliance (consent tools are described instead), correct counts (29 content checks, 10 modules), correct source paths for the styles, and llms.txt is listed
-* IMPROVE: The rate limits of the 404 log, the consent log and the headless batch route share one counter that lives in memory with an atomic increment when a persistent object cache is installed (no database write per visitor); without one, a short-lived transient is still used
-* IMPROVE: FAQ: no feature needs a licence, how add-ons extend the plugin, and why data is kept on uninstall while an add-on is installed
-* IMPROVE: The consent banner and the page builder bubble are served minified (smaller files on every page that shows the banner); the readable sources stay in the plugin and are used when SCRIPT_DEBUG is on or when the build was not run
-* CHANGE: SEOPulse now requires WordPress 6.2 or higher (the dashboard needs createRoot); the readme and the plugin header say so
-* CHANGE: The public headless endpoints (/head and /head/batch) are now off by default and turn on when a front-end URL is set in Meta SEO > Headless, or when you switch them on. Sites that use them without a front-end URL must switch them on once after the update
-* CHANGE: The Logs page no longer has a menu entry of its own: it opens from Tools ("Troubleshooting" block, "View the logs" button) and the badge of new errors moved to the Tools menu entry. The address admin.php?page=seopulse-logs and the command palette entry still work
-* CHANGE: The public REST route /seopulse/v1/schema now follows the same switch as the headless endpoints (off by default on a classic site, on when a front-end URL is set); the administrator preview (?preview=1) is unchanged
-* REMOVED: Google Suggest keyword autocomplete in the focus keyword field (block editor and page builders), together with its REST route
-
-= 2.1.1 =
-
-* NEW: Image SEO: title, caption and description are filled when an image is uploaded (the product title for product images)
-* NEW: Image SEO: clean file names on upload (no accents, capitals or spaces), for every file type
-* NEW: Image SEO: an image without alt text can use the target keyword of the post
-* NEW: Media library: sortable "Alt text" column and a bulk action that fills missing alt text
-* NEW: Tools: "Always redirect to the file" option for attachment pages
-* NEW: The import from SEOPress now includes its Image SEO settings
-* NEW: Filters let add-ons change the image types, the generated alt text, the cleaned file names and the upload texts
-* NEW: Images page (Image SEO, Image Diagnostic and attachment pages in one screen) with an Images module that can be turned on or off
-* NEW: Image Diagnostic: safe file renaming with a preview; every image size is renamed, addresses are updated in content, custom fields and settings, 301 redirects are added, and each rename can be undone
-* NEW: Image Diagnostic: the "Unused" filter now checks content, featured images, galleries, custom fields, widgets and settings
-* NEW: Media options: decorative image, replacement alt text, leave out of the sitemap, keep the file name
-* NEW: Image Diagnostic: dimensions and format of each image, and a setting for the heavy file threshold
-* NEW: WP-CLI: "wp seopulse images" audits the library, fills alt text, renames files, undoes a rename and scans image usage
-* NEW: Images page: help tips next to the main settings
-* NEW: Image SEO: setting for the number of images handled at each step of the batch fill
-* FIX: Image alt batch fill no longer skips images, and its progress count is correct
-* FIX: Image file names with accents, German letters or non-Latin text give clean names, with the same rules on upload and in Image Diagnostic
-* FIX: Image Diagnostic: exact totals and pages for the "Poor filename" and "Large file" filters
-* FIX: Image Diagnostic: editing alt text or renaming a file now requires the right to edit that image
-* FIX: Names such as "photo-chat" are no longer reported as non-descriptive file names
-* FIX: Image Diagnostic: renaming a file no longer breaks the image where it is used outside its attached post
-* FIX: Content analysis: lazy-loading attributes are no longer mistaken for alt text
-* FIX: Image SEO: clean file names and renaming on upload now also apply to images sent from the block editor
-* FIX: Image SEO: an error during the batch fill is now shown, and its progress bar is readable by screen readers
-* IMPROVE: Images in content use the alt text of the media library first, then the alt format, then the keyword
-* IMPROVE: Images marked as decorative keep an empty alt text
-* IMPROVE: AVIF images are supported by Image SEO and the dashboard counts
-* IMPROVE: Image SEO settings are kept in one place; existing settings are carried over automatically
-* IMPROVE: Content analysis: decorative images may have an empty alt text; alt text that is too long or is a file name is flagged, and the target keyword is looked for in alt text
-* IMPROVE: Image SEO: generated alt text and titles are kept between page views, which speeds up pages with many images
-* IMPROVE: Image Diagnostic: the scan of image usage needs fewer steps on large sites
-* IMPROVE: Images page: standard WordPress controls and the admin theme colors
-* CHANGE: Image Diagnostic: renaming existing files is off by default and can be turned on in the Image SEO settings
-* CHANGE: Image Diagnostic: "Unused" now means not used anywhere on the site; the former filter is called "Unattached"
-* CHANGE: Image SEO and Image Diagnostic moved from Titles & Metas to the Images page; old links and bookmarks still work
-
-= 2.1.0 =
-
-* NEW: Setup wizard: new Indexing, Identity and Advanced steps (what search engines may index, who owns the site, attachment pages, image alt text, category base)
-* NEW: Setup wizard: Search Console and Bing Webmaster codes, sitemap address with a copy button, and a default social image
-* NEW: Setup wizard: title separator, search result preview and a variable picker with live preview in the Meta SEO step
-* NEW: Setup wizard: on Polylang and WPML sites, lists the languages that have their own title and description templates
-* NEW: Setup wizard: import from another SEO plugin in batches, with live progress and a "Resume import" button
-* NEW: Setup wizard: preview of an import before running it, "Restore previous settings" afterwards, and a button to deactivate the old plugin
-* NEW: Setup wizard: option to overwrite existing SEOPulse data when importing (off by default), and a warning when the imported plugin is still active
-* NEW: Import of redirections from SEOPress, All in One SEO Pro and Yoast SEO Premium; rules that cannot be converted safely are imported switched off or listed in the warnings
-* NEW: Setup wizard: import and export of a SEOPulse configuration file (.json), with a backup before import
-* NEW: Setup wizard: site health check and first audit with a score on the last screen
-* NEW: Setup wizard: "Skip for now" on the welcome screen, remembered after activation
-* NEW: Setup wizard: the current step is in the URL, so Back, Forward and reload work
-* NEW: Setup wizard: drop-off figures per step, kept on the site only, in Tools > Site Health > Info
-* NEW: Dashboard: "Resume Setup Wizard" button while a setup is in progress
-* NEW: Schema: the site owner can be a Person instead of an Organization
-* NEW: Filters let add-ons change the wizard steps, data and health checks, and switch off the drop-off figures
-* FIX: Setup wizard: the last step no longer reports success when saving Meta SEO or Local SEO failed
-* FIX: Setup wizard: Local SEO is only saved when the site profile asks for it
-* FIX: Setup wizard: saving Meta SEO no longer erases settings stored by other screens
-* FIX: Setup wizard: Local SEO opening hours fields shared the same id
-* FIX: Template preview and taxonomy title prefix/suffix no longer corrupt template variables
-* FIX: Setup wizard: no more "Root element not found" error in the browser console
-* IMPROVE: Setup wizard design matches the module pages, follows the light, dark and auto theme, and works on small screens and right-to-left sites
-* IMPROVE: Setup wizard fields and buttons use the WordPress components, with a lighter stylesheet
-* IMPROVE: Setup wizard accessibility: step list, "Skip to content" link, focus on the step title, announced messages and progress, keyboard-friendly help bubbles, reduced motion
-* IMPROVE: Setup wizard: every save shows the server's error message, and save messages use snackbar notifications
-* IMPROVE: Setup wizard: the welcome screen shows the real number of steps and time estimate, and the page title follows the current step
-* IMPROVE: Setup wizard: running a completed setup again shows a notice and keeps the current settings
-* IMPROVE: Setup wizard: each field is checked for type, allowed values and length, and a wrong value is refused
-* IMPROVE: Setup wizard: the Local SEO and Summary steps load only when you reach them
-* IMPROVE: Setup wizard: the import step shows the logo of each SEO plugin
-* IMPROVE: Configuration import refuses files over 1 MB, cleans each module and lists the settings it left out
-* IMPROVE: Rewrite rules are refreshed once when the setup wizard is completed
-* IMPROVE: French translation of the setup wizard completed
-* CHANGE: Setup wizard: the import step is always shown, so a configuration file can be imported when no other SEO plugin is found
-* CHANGE: The wizard's single-request import is deprecated in favour of the batch import
-
-= 2.0.0 =
-
-* NEW: Redirect a post from its own editor (switch, destination, redirect type)
-* NEW: Role restriction: block the SEO box or the content analysis per role in Tools > Roles
-* NEW: "Check the published page" in the sidebar compares what the page prints with what SEOPulse builds
-* NEW: "SEO check" panel in the block editor pre-publish checklist (it never blocks publishing)
-* NEW: Primary category and "Exclude from the sitemap" switch in the block editor sidebar
-* NEW: The search preview switches between desktop and mobile and shows the title and description width in pixels
-* NEW: Variations of a variable product are listed as variants in its Product schema
-* NEW: The product SEO box is saved with the product form, and add-ons can add tabs to it
-* NEW: Add-ons and themes can add panels to the SEOPulse sidebar
-* NEW: Universal SEO bubble for page builders without an adapter (Beaver Builder, Avada, Oxygen, Divi, Breakdance, Brizy, Visual Composer, Themify)
-* NEW: Fallback for sites where the REST API is blocked
-* NEW: In the block editor, SEO fields are saved with the post and join its undo history
-* NEW: Dark mode for the SEOPulse admin (light, dark or auto), saved per user
-* FIX: A variable or grouped WooCommerce product prints its Product schema with the price range
-* FIX: Per-post redirections imported from Yoast, SEOPress and All in One SEO are applied as real Redirections rules
-* FIX: The classic SEO box no longer saves during an autosave or on a revision
-* FIX: The desktop / mobile switch was drawn twice on the WooCommerce product screen
-* FIX: The front bubble no longer vanishes in Divi, and typing in it no longer triggers page builder shortcuts
-* FIX: An extension panel that fails now shows a notice instead of breaking the sidebar
-* IMPROVE: The robots directive is four switches (noindex, nofollow, noimageindex, nosnippet); the stored value is unchanged
-* IMPROVE: "Freeze modified date" is a toggle in the Publish box and the post status panel
-* IMPROVE: Redesigned Score tab in the classic editor box
-* IMPROVE: Richer front bubble panel: summary, live preview, Social, Advanced and Settings tabs
-* IMPROVE: Lighter package: import tool logos resized
-* CHANGE: Sitemap settings of a content moved into the SEOPulse box (classic) and the "Advanced" section (block editor)
-* CHANGE: The classic editor shows the React SEO box for all content types
-
-= 1.9.6 =
-
-* NEW: A WooCommerce product page prints the Open Graph product tags (price, currency, availability)
-* NEW: The SEO tab of a product shows a rich result preview: price, availability and rating
-* NEW: The product SEO score checks the product sheet, the sales data and the content (price, short description, image alt text, category, SKU, GTIN, gallery, attributes, reviews, up-sells)
-* NEW: Eleven product template variables: price, discount, sale end, availability, categories, tags, GTIN, type, variation count and any attribute
-* NEW: Add-ons can adapt the product checks and the product SEO box
-* FIX: The SEO data of a post or product can no longer be read through the REST API by users who cannot edit it
-* FIX: Removing the last focus keyword now sticks after saving
-* FIX: An invalid request to the Meta SEO route returns a clear error instead of a PHP error
-* FIX: Edits typed just before clicking Update on a product, or before leaving a tab, are no longer lost
-* FIX: A failed save of the focus keywords on a product is shown, with a way to try again
-* FIX: Pressing Enter in a text field of the product SEO box no longer sends the product form
-* FIX: The product brand variable no longer raises a deprecation notice on PHP 8.4
-* FIX: The price of a simple product in its Product schema is the price the visitor sees (tax display applied)
-* FIX: Saving the social sharing window no longer copies the displayed defaults into the post, and it shows the Open Graph type "product" by default for a product
-* IMPROVE: The product SEO box follows the product form through events instead of timers, and asks the server once for the same data
-* IMPROVE: The product SEO score is shown on the Score tab and updates while you type, then the server analysis confirms it
-* IMPROVE: The product SEO analysis uses the title, content and slug currently in the form
-* IMPROVE: Product SEO tabs work with the keyboard and screen readers, the desktop / mobile switch is announced as a toggle, and tabs scroll on narrow screens
-* IMPROVE: The product SEO box respects "reduce motion" and shows a clear focus outline
-* CHANGE: A WooCommerce product has the Open Graph type "product" instead of "article", so its page no longer prints the article date and author tags
-* CHANGE: The product category variable gives the main category when one is set, instead of the first one
-* CHANGE: The new product checks can take up to 19 points off a product's content score at its next analysis
-* CHANGE: SEOPulse declares its compatibility with WooCommerce high-performance order storage
-* CHANGE: Removed an unused security field from the product SEO box
-
-= 1.9.5 =
-
-* NEW: Instant analysis in the editor: text checks and meta title and description checks update as you type, without a request
-* NEW: Readability in Spanish, German and Italian, and a readability language setting (Polylang and WPML take priority)
-* NEW: Focus keywords match their word forms in French and English ("vélos cargos" = "vélo cargo")
-* NEW: The Keywords tab shows where each focus keyword is used (title, meta, headings, text, URL, density)
-* NEW: Cannibalisation check: lists other contents using the same focus keywords
-* NEW: Internal link suggestions can insert the link for you and are ranked by relevance
-* NEW: Table of contents check on long content, and three title checks: number, power word, emotional tone
-* NEW: Optional highlighting of paragraphs over 150 words in the block editor
-* FIX: Keyword matching ignores accents, ligatures and typographic apostrophes, and matches whole words only
-* FIX: Sidebar keyword count, density and "in title" indicator always showed 0
-* FIX: The dashboard counter of images without alt text stayed at 0
-* FIX: Unrendered shortcodes are no longer counted as words
-* FIX: Meta checks refresh after the meta or social fields are saved
-* FIX: Server analysis follows every change in the editor and uses the unsaved slug
-* FIX: No more "404 Not Found" in the console when a content has no saved analysis
-* FIX: Opening a sidebar tab no longer changes the score, and no provisional score is shown when the sidebar opens
-* FIX: The sidebar and the schema editor no longer load in the Site Editor, where they caused 404 requests
-* IMPROVE: Content length uses five levels (300 to 2,500 words) and a progressive penalty
-* IMPROVE: "Images in content" became "media in content": video, audio and embeds count too
-* IMPROVE: The sidebar opens with the last saved analysis instead of empty, and shows placeholders while loading
-* IMPROVE: A score held under "excellent" is explained in the metabox, the posts list and the dashboard
-* IMPROVE: Internal link suggestions leave out drafts, private, noindex and already linked contents
-* IMPROVE: Each focus keyword is analysed on its own (title, headings, text, intro, URL, density)
-* IMPROVE: Sidebar score shown as a ring; checks list problems first and fold the passed ones; issues use a coloured edge per severity
-* IMPROVE: The editor sidebar uses the WordPress 6.6+ editor API, with a fallback for older versions
-* IMPROVE: Social tab follows the title and description typed in the Search tab, shows an error with a retry button, and its network tabs work with the keyboard
-* IMPROVE: Social cards warn when the image is missing, cannot be loaded or is too small, and give the recommended size
-* IMPROVE: Facebook and LinkedIn cards show title and description counters, and the Open Graph checks moved to the Social tab
-* IMPROVE: Sidebar tabs work with the keyboard, and the sidebar renders less often while typing
-* CHANGE: The score stays below "excellent" (79 max) without a focus keyword or under 300 words
-* CHANGE: With several focus keywords, each one counts in the score (the primary keyword twice)
-* CHANGE: A language without readability rules is left out of the score instead of using English rules
-* CHANGE: The quick readability check uses the formula of the content's language; French scores rise by about 10 points
-* CHANGE: Readability and content stats are no longer repeated next to the checks
-* Tested up to WordPress 7.2
+* NEW: Custom code for the Marketing category (advertising pixels), head and footer. The existing custom code fields belong to the Statistics category.
+* NEW: The preferences window lists the services in use: company, purpose, cookies, lifetime and transfer outside the EU, with a link to the privacy policy. "Other services to list" (Cookie > Texts) and the `seopulse_consent_services` filter complete the list.
+* NEW: The first level of the banner names the recipients and says that the choice can be withdrawn at any time. The default text names the purposes in use.
+* NEW: Admin notice when the banner is on without a privacy policy link.
+* NEW: The settings warn when a button color makes its text hard to read (contrast under 4.5:1).
+* NEW: Page caches are cleared when the Analytics settings are saved (WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, WP Fastest Cache, SiteGround Optimizer, Cache Enabler, Breeze, Hummingbird), with a reminder to clear them by hand when none is found. Action `seopulse_purge_page_cache` for the others.
+* NEW: WP Consent API support, active with the "WP Consent API" plugin. With the SEOPulse banner, the visitor's choice is shared with the other plugins. With "Another consent plugin", GA4, GTM, Matomo, Clarity and the custom code are loaded only after that plugin's consent, when it declares that it uses the API (filter `seopulse_wait_for_wp_consent`). Otherwise the scripts are printed as before and the consent plugin has to block them: the settings say which case applies.
+* NEW: Warning when the SEOPulse banner is on while a known consent plugin is active (two banners).
+* NEW: Every version of the banner (texts, services, language, consent version) is kept, and each proof of consent refers to the one that was displayed. "Download banner versions" in Analytics > Advanced.
+* NEW: With the consent log, the preferences window shows visitors their consent reference and the date of their choice.
+* NEW: Suggested privacy policy text (Settings > Privacy > Policy guide), built from the services in use, the cookie duration and the consent log.
+* NEW: With the banner, videos, maps and social posts of pages, posts and widgets (YouTube, Vimeo, Dailymotion, Google Maps, Spotify, SoundCloud, X, TikTok, Facebook, Instagram) wait for Marketing consent. An explanation and a button take their place. The "Block embedded content until consent" setting turns this off (filters `seopulse_consent_embed_services` and `seopulse_block_embeds`). After the update, clear your page cache.
+* NEW: `[seopulse_cookie_settings]` shortcode (attribute `text`) and menu links to `#seopulse-cookies` reopen the cookie preferences from a footer, a page or a menu.
+* NEW: With WPML or Polylang, the banner texts you wrote can be translated in each language (`wpml-config.xml`), and changing language does not ask the visitor again. After the update, clear your page cache.
+* NEW: In Analytics > Advanced, a proof of consent can be found from the reference that a visitor quotes, with the banner displayed.
+* NEW: Browser scenarios of the consent banner for developers (`tests/e2e`, not part of the released plugin).
+* FIX: Custom code can only be changed by users with the `unfiltered_html` capability. Other users with access to Analytics, and imports they run, keep the stored code.
+* FIX: The GTM container ID and the Matomo address, which decide what JavaScript runs on the site, can only be changed by administrators (`manage_options`). Other users with access to Analytics, and imports they run, keep the stored values. A network open to the public can require more with the `seopulse_tracker_id_capability` filter.
+* FIX: Backslashes are no longer removed from custom code when settings are saved.
+* FIX: The default texts and the readme no longer call audience measurement data "anonymous".
+* FIX: Refusing or withdrawing a purpose now deletes its cookies, on the site's domain and every parent domain, including `_fbp` and `_fbc` (filter `seopulse_consent_cookies`). Cookies set by other companies on their own domains cannot be deleted by a site: the preferences window says so.
+* FIX: The focus goes to the banner itself, no longer to "Accept all".
+* FIX: Another Google tag on the page (Google Ads, another property or container) no longer prevents GA4 or GTM from loading.
+* FIX: GTM and GA4 IDs are written in capitals and checked when saved. An unusable GTM ID no longer prevents the direct GA4 tag from loading.
+* FIX: Outbound click and file download events no longer send URL parameters, fragments or e-mail addresses. mailto: and tel: links are no longer sent, and with direct GA4 these events only go to your property.
+* FIX: The CSV export contains the whole consent log (before: the latest 1000 entries).
+* FIX: The Consent Mode defaults are printed at the top of the head, before the tags of themes and plugins. The consent scripts are excluded from the delay, defer and combine options of common optimization plugins and of Cloudflare Rocket Loader.
+* FIX: Without the banner, the GTM noscript is written right after the body tag when the theme calls wp_body_open() (before: in the footer).
+* FIX: A daily task removes expired consent proofs, even when no new choice is recorded. The settings warn when an undeclared proxy may make proofs be refused.
+* FIX: A REST request that saves only some Analytics settings no longer resets the others.
+* FIX: Importing or restoring a configuration no longer cuts custom code containing "<". Only users with the `unfiltered_html` capability bring custom code in.
+* FIX: In the preferences window, the grey descriptions and "Always active" now have enough contrast in the light theme.
+* FIX: The "Essential" checkbox has a label, the three banner buttons are announced with the text they show, and the keyboard focus returns to the page after a choice.
+* FIX: Safari could forget the choice after seven days of use without a visit: the server now sends the consent cookie back to the browser (route accepted from the same site only, nothing stored).
+* FIX: Microsoft Clarity is told of a Marketing consent given later on the same page. The copy of the choice in localStorage, which nothing read, is removed.
+* FIX: Closing the preferences window right after opening it no longer hides the banner.
+* FIX: The "Cookie expiry" field stops at 395 days, the value actually saved, and an emptied field returns to 180 days (before: 365). Its help text quotes the 6 months that the CNIL gives as good practice.
+* CHANGE: Turning on Google Analytics 4, Google Tag Manager, Matomo or Microsoft Clarity now turns the consent banner on, from the settings, the setup wizard, the SEOPress import, a configuration import or WP-CLI. To keep the banner off, say who collects consent: "Another consent plugin" or "No banner: no consent is needed" (to be confirmed). "No banner" is asked again when a new tracker is added.
+* CHANGE: Sites that already run trackers without the banner are not switched automatically: an admin notice stays on screen until someone chooses. After choosing, clear your page cache.
+* CHANGE: With the banner, the Google Tag Manager container loads as soon as Statistics or Marketing is accepted (before: Statistics only). In GTM, require the matching consent on every tag (analytics_storage, ad_storage), including non-Google tags. The dataLayer event `seopulse_consent_update` carries the choice. Withdrawing Marketing now reloads the page.
+* CHANGE: After this update, every visitor is asked for consent once again. The banner also asks again when the services, their recipients, the purposes, the banner description or "Other services to list" change (filter `seopulse_consent_version`).
+* CHANGE: "Accept all" and "Reject all" now look the same and use the "Primary button" colors. The "Secondary button" colors now apply to the "Customize" button. The default blue is slightly darker so that the text stays readable.
+* CHANGE: A new installation keeps the visitor's choice for 180 days (before: 365). Existing sites keep their setting: see Analytics > General > cookie expiry.
+* CHANGE: The log of consents is turned on when the banner is turned on; it can be switched off. Sites where the banner is already on keep their setting, with a reminder in Analytics > General.
+* CHANGE: The "Google Consent Mode v2" switch is gone: it had no effect, Consent Mode is always active with the banner. Ad click identifiers are no longer passed in URLs while advertising cookies are refused (filter `seopulse_consent_mode_url_passthrough` to turn it back on).
 
 = Older versions =
 

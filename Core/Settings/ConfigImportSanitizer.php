@@ -22,6 +22,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use SEOPulse\Core\AnalyticsSettingsGuard;
 use SEOPulse\Core\Constants\Options;
 use SEOPulse\Modules\LocalSeo\LocalSeoValidator;
 use SEOPulse\Modules\Sitemap\SitemapSettings;
@@ -31,6 +32,8 @@ final class ConfigImportSanitizer
     public const MAX_DEPTH = 6;
 
     public const MAX_ITEMS = 500;
+
+    public const MAX_CODE_BYTES = 200000;
 
     /** Keys whose value is an address. */
     private const URL_KEY = '/(?:^|_)(?:url|image|logo|canonical|href|link)$/i';
@@ -49,6 +52,10 @@ final class ConfigImportSanitizer
             default           => self::strict($module, self::generic($data, 0)),
         };
 
+        if ('analytics' === $module) {
+            $clean = self::custom_code($clean, $data);
+        }
+
         $aliases = 'local_seo' === $module ? ['type', '@type', '@context'] : [];
         $ignored = [];
 
@@ -65,6 +72,30 @@ final class ConfigImportSanitizer
         }
 
         return ['data' => $clean, 'ignored' => $ignored];
+    }
+
+    /**
+     * The custom code fields hold JavaScript and HTML: cleaning them as text cuts `if(a<b)`.
+     * They are kept as written for a user allowed to post unfiltered HTML (or WP-CLI without a
+     * user), and dropped for anyone else, so that the stored code stays.
+     *
+     * @param array<string|int, mixed> $clean
+     * @param array<string, mixed>     $data
+     * @return array<string|int, mixed>
+     */
+    private static function custom_code(array $clean, array $data): array
+    {
+        $allowed = !is_user_logged_in() || current_user_can('unfiltered_html');
+
+        foreach ([...AnalyticsSettingsGuard::CODE_KEYS, 'ga4_custom_head_code', 'ga4_custom_footer_code'] as $key) {
+            unset($clean[ $key ]);
+
+            if ($allowed && isset($data[ $key ]) && is_string($data[ $key ]) && strlen($data[ $key ]) <= self::MAX_CODE_BYTES) {
+                $clean[ $key ] = $data[ $key ];
+            }
+        }
+
+        return $clean;
     }
 
     /**
@@ -159,6 +190,9 @@ final class ConfigImportSanitizer
     private static function strict(string $module, array $data): array
     {
         if ('analytics' === $module) {
+            if (array_key_exists('consent_manager', $data) && !in_array($data['consent_manager'], AnalyticsSettingsGuard::MODES, true)) {
+                unset($data['consent_manager']);
+            }
             foreach (['gtm_enabled', 'ga4_enabled'] as $flag) {
                 if (array_key_exists($flag, $data)) {
                     $data[ $flag ] = (bool) $data[ $flag ];

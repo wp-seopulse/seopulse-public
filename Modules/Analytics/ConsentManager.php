@@ -17,6 +17,8 @@ if (!defined('ABSPATH')) {
     exit();
 }
 
+use SEOPulse\Core\AnalyticsSettingsGuard;
+
 /**
  * ConsentManager class
  *
@@ -58,7 +60,10 @@ class ConsentManager
         $stored = get_option(self::OPTION_KEY, []);
         $stored = is_array($stored) ? $stored : [];
 
-        return wp_parse_args(self::migrateLegacyKeys($stored), self::getDefaults());
+        $settings = wp_parse_args(self::migrateLegacyKeys($stored), self::getDefaults());
+        $settings['consent_manager'] = AnalyticsSettingsGuard::consentMode($settings);
+
+        return $settings;
     }
 
     /**
@@ -103,7 +108,8 @@ class ConsentManager
      */
     public function saveSettings(array $settings): bool
     {
-        $sanitized = $this->sanitizeSettings($settings);
+        // A request that names only some settings leaves the others as they are.
+        $sanitized = $this->sanitizeSettings(array_merge($this->getSettings(), $settings));
 
         return update_option(self::OPTION_KEY, $sanitized);
     }
@@ -164,6 +170,8 @@ class ConsentManager
         return [
             // General
             'enabled' => false,
+            // Who collects consent: '' (not decided) | 'seopulse' | 'external' | 'none'
+            'consent_manager' => '',
             'cookie_name' => 'seopulse_consent',
             'cookie_expiry' => 180,
 
@@ -180,6 +188,10 @@ class ConsentManager
             'btn_save' => '',
             'privacy_policy_text' => '',
             'privacy_policy_url' => '',
+            // Services listed to visitors in addition to the ones SEOPulse knows, one per line
+            'consent_extra_services' => '',
+            // Videos, maps and social posts wait for consent (banner on)
+            'block_embeds' => true,
 
             // Cookie bar customization (empty color = default, shown as placeholder in the admin)
             'backdrop_enabled' => false,
@@ -222,11 +234,54 @@ class ConsentManager
             // Custom code (independent of any tracking provider)
             'custom_head_code' => '',
             'custom_footer_code' => '',
+            'custom_marketing_head_code' => '',
+            'custom_marketing_footer_code' => '',
 
             // Consent logging (structure ready)
             'log_consents' => false,
             'log_retention_days' => 395,
         ];
+    }
+
+    /**
+     * Error messages for the identifiers of an enabled tracker that have the wrong format.
+     * A value already stored and already in use does not block the other settings.
+     *
+     * @param array<string, mixed> $input Submitted settings
+     * @return list<string>
+     */
+    public function trackerIdErrors(array $input): array
+    {
+        $stored = $this->getSettings();
+        $errors = [];
+
+        $trackers = [
+            'gtm' => [
+                AnalyticsTracking::normalizeGtmId(...),
+                __('Invalid Google Tag Manager ID: it looks like GTM-XXXXXXX.', 'seopulse'),
+            ],
+            'ga4' => [
+                AnalyticsTracking::normalizeGa4Id(...),
+                __('Invalid GA4 Measurement ID: it looks like G-XXXXXXXXXX. Universal Analytics IDs (UA-) no longer work.', 'seopulse'),
+            ],
+        ];
+
+        foreach ($trackers as $tracker => [$normalize, $message]) {
+            $value = strtoupper(trim((string) ($input[$tracker . '_id'] ?? '')));
+
+            if (empty($input[$tracker . '_enabled']) || $value === '' || $normalize($value) !== '') {
+                continue;
+            }
+
+            $unchanged = $value === strtoupper(trim((string) ($stored[$tracker . '_id'] ?? '')))
+                && !empty($stored[$tracker . '_enabled']);
+
+            if (!$unchanged) {
+                $errors[] = $message;
+            }
+        }
+
+        return $errors;
     }
 
     /**
@@ -252,6 +307,7 @@ class ConsentManager
             'matomo_enabled',
             'clarity_enabled',
             'backdrop_enabled',
+            'block_embeds',
         ];
         foreach ($booleans as $key) {
             $sanitized[$key] = !empty($input[$key]);
@@ -279,6 +335,20 @@ class ConsentManager
             }
         }
 
+        foreach (['gtm_id', 'ga4_id'] as $key) {
+            if (isset($sanitized[$key])) {
+                $sanitized[$key] = strtoupper(trim($sanitized[$key]));
+            }
+        }
+
+        if (in_array($input['consent_manager'] ?? '', AnalyticsSettingsGuard::MODES, true)) {
+            $sanitized['consent_manager'] = $input['consent_manager'];
+        }
+
+        if (isset($input['consent_extra_services'])) {
+            $sanitized['consent_extra_services'] = sanitize_textarea_field($input['consent_extra_services']);
+        }
+
         // Matomo / Clarity identifiers (strictly validated; invalid values are dropped)
         $sanitized['matomo_url'] = AnalyticsTracking::normalizeMatomoUrl((string) ($input['matomo_url'] ?? ''));
         $sanitized['matomo_site_id'] = AnalyticsTracking::normalizeMatomoSiteId(
@@ -286,10 +356,11 @@ class ConsentManager
         );
         $sanitized['clarity_id'] = AnalyticsTracking::normalizeClarityId((string) ($input['clarity_id'] ?? ''));
 
-        // Custom code (admin-only, stored as-is)
-        foreach (['custom_head_code', 'custom_footer_code'] as $key) {
+        // Custom code, stored as typed. Who may change it is decided by AnalyticsSettingsGuard.
+        // No wp_unslash(): the REST request body is not slashed.
+        foreach (AnalyticsSettingsGuard::CODE_KEYS as $key) {
             if (isset($input[$key])) {
-                $sanitized[$key] = wp_unslash((string) $input[$key]);
+                $sanitized[$key] = (string) $input[$key];
             }
         }
 
@@ -322,7 +393,9 @@ class ConsentManager
         }
 
         if (isset($input['cookie_expiry'])) {
-            $sanitized['cookie_expiry'] = max(1, min(395, (int) $input['cookie_expiry']));
+            // Empty or zero: the default, not a choice forgotten after one day.
+            $days = (int) $input['cookie_expiry'];
+            $sanitized['cookie_expiry'] = $days > 0 ? min(395, $days) : 180;
         }
 
         return $sanitized;
@@ -352,6 +425,11 @@ class ConsentManager
         $categories = $decoded['categories'];
 
         if (!is_array($categories)) {
+            return null;
+        }
+
+        // A choice made for other services or purposes no longer counts.
+        if (($decoded['version'] ?? '') !== ConsentServices::version($this->getSettings())) {
             return null;
         }
 

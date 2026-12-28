@@ -1,0 +1,16 @@
+<wpml-config>
+	<!-- Read by WPML and Polylang: the banner texts written by the owner, to translate in each language. -->
+	<admin-texts>
+		<key name="seopulse_analytics_settings">
+			<key name="banner_title" />
+			<key name="banner_description" />
+			<key name="btn_accept_all" />
+			<key name="btn_reject_all" />
+			<key name="btn_customize" />
+			<key name="btn_save" />
+			<key name="privacy_policy_text" />
+			<key name="privacy_policy_url" />
+			<key name="consent_extra_services" />
+		</key>
+	</admin-texts>
+</wpml-config>

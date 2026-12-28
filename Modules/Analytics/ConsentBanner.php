@@ -65,32 +65,104 @@ class ConsentBanner
 <!-- SEOPulse Cookie Consent Banner -->
 <div id="seopulse-consent-banner" class="seopulse-consent-banner" role="dialog" aria-modal="false"
     aria-label="<?php esc_attr_e('Cookie consent', 'seopulse'); ?>"
-    aria-describedby="seopulse-consent-description" data-nosnippet style="display:none;">
+    aria-describedby="seopulse-consent-description" tabindex="-1" data-nosnippet style="display:none;">
 
     <div class="seopulse-consent-banner__inner">
         <div class="seopulse-consent-banner__content">
             <h2 class="seopulse-consent-banner__title" id="seopulse-consent-title"></h2>
             <p class="seopulse-consent-banner__description" id="seopulse-consent-description"></p>
+            <p class="seopulse-consent-banner__notice"><?php echo esc_html(self::firstLevelNotice($settings)); ?></p>
             <a href="#" class="seopulse-consent-banner__privacy-link" id="seopulse-consent-privacy-link" target="_blank"
                 rel="noopener noreferrer"></a>
         </div>
 
         <div class="seopulse-consent-banner__actions">
             <button type="button" class="seopulse-consent-btn seopulse-consent-btn--accept"
-                id="seopulse-consent-accept-all"
-                aria-label="<?php esc_attr_e('Accept all cookies', 'seopulse'); ?>">
+                id="seopulse-consent-accept-all">
             </button>
             <button type="button" class="seopulse-consent-btn seopulse-consent-btn--reject"
-                id="seopulse-consent-reject-all"
-                aria-label="<?php esc_attr_e('Reject all non-essential cookies', 'seopulse'); ?>">
+                id="seopulse-consent-reject-all">
             </button>
             <button type="button" class="seopulse-consent-btn seopulse-consent-btn--customize"
-                id="seopulse-consent-customize"
-                aria-label="<?php esc_attr_e('Customize cookie preferences', 'seopulse'); ?>">
+                id="seopulse-consent-customize">
             </button>
         </div>
     </div>
 </div>
+        <?php
+    }
+
+    /**
+     * What the visitor must know before choosing, whatever the custom banner text says:
+     * who receives the data and how to change their mind.
+     *
+     * @param array<string, mixed> $settings
+     */
+    public static function firstLevelNotice(array $settings): string
+    {
+        $parts = [];
+        $companies = ConsentServices::companies($settings);
+
+        if ($companies !== []) {
+            /* translators: %s: comma-separated list of company names */
+            $parts[] = sprintf(__('Recipients: %s. Details under "Customize".', 'seopulse'), implode(', ', $companies));
+        }
+
+        if (!empty($settings['enabled']) && !empty($settings['block_embeds'])) {
+            $parts[] = __('Accepting marketing also displays content from other sites, such as videos and maps.', 'seopulse');
+        }
+
+        $parts[] = __('You can change or withdraw your choice at any time with the cookie button.', 'seopulse');
+
+        return implode(' ', $parts);
+    }
+
+    /**
+     * List of services, readable again at any time from the preferences window.
+     */
+    private function renderServices(): void
+    {
+        $settings = (new ConsentManager())->getSettings();
+        $services = ConsentServices::all($settings);
+        $extra = ConsentServices::extraLines($settings);
+        $privacy = (string) ($settings['privacy_policy_url'] ?: get_privacy_policy_url());
+
+        if ($services === [] && $extra === [] && $privacy === '') {
+            return;
+        }
+
+        $labels = [
+            'statistics' => __('Statistics', 'seopulse'),
+            'marketing' => __('Marketing', 'seopulse'),
+            'preferences' => __('Preferences', 'seopulse'),
+        ];
+        ?>
+        <div class="seopulse-consent-services">
+            <?php if ($services !== [] || $extra !== []) : ?>
+            <details>
+                <summary><?php esc_html_e('Services and recipients', 'seopulse'); ?></summary>
+                <ul>
+                    <?php foreach ($services as $service) : ?>
+                    <li>
+                        <strong><?php echo esc_html((string) ($service['name'] ?? '')); ?></strong>
+                        — <?php echo esc_html((string) ($service['company'] ?? '')); ?>
+                        (<?php echo esc_html(implode(', ', array_intersect_key($labels, array_flip((array) ($service['categories'] ?? []))))); ?>)<br>
+                        <?php echo esc_html((string) ($service['purpose'] ?? '')); ?><br>
+                        <?php esc_html_e('Cookies:', 'seopulse'); ?> <?php echo esc_html((string) ($service['cookies'] ?? '')); ?><br>
+                        <?php echo esc_html((string) ($service['transfer'] ?? '')); ?>
+                    </li>
+                    <?php endforeach; ?>
+                    <?php foreach ($extra as $line) : ?>
+                    <li><?php echo esc_html($line); ?></li>
+                    <?php endforeach; ?>
+                </ul>
+            </details>
+            <p><?php esc_html_e('This site cannot delete the cookies that other companies set on their own domains: you can remove them in your browser settings.', 'seopulse'); ?></p>
+            <?php endif; ?>
+            <?php if ($privacy !== '') : ?>
+            <p><a href="<?php echo esc_url($privacy); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($settings['privacy_policy_text'] ?: __('Privacy policy', 'seopulse')); ?></a></p>
+            <?php endif; ?>
+        </div>
         <?php
     }
 
@@ -121,8 +193,12 @@ class ConsentBanner
         </div>
 
         <!-- Modal Body — Categories -->
-        <div class="seopulse-consent-modal__body" id="seopulse-modal-categories">
-            <!-- Categories are populated by JS for i18n flexibility -->
+        <div class="seopulse-consent-modal__body">
+            <div id="seopulse-modal-categories">
+                <!-- Categories are populated by JS for i18n flexibility -->
+            </div>
+            <?php $this->renderServices(); ?>
+            <p id="seopulse-consent-reference" style="display:none;"></p>
         </div>
 
         <!-- Modal Footer -->

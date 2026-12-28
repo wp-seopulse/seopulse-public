@@ -1,5 +1,53 @@
 == Full Changelog ==
 
+= 2.2.1 =
+
+* NEW: Custom code for the Marketing category (advertising pixels), head and footer. The existing custom code fields belong to the Statistics category.
+* NEW: The preferences window lists the services in use: company, purpose, cookies, lifetime and transfer outside the EU, with a link to the privacy policy. "Other services to list" (Cookie > Texts) and the `seopulse_consent_services` filter complete the list.
+* NEW: The first level of the banner names the recipients and says that the choice can be withdrawn at any time. The default text names the purposes in use.
+* NEW: Admin notice when the banner is on without a privacy policy link.
+* NEW: The settings warn when a button color makes its text hard to read (contrast under 4.5:1).
+* NEW: Page caches are cleared when the Analytics settings are saved (WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, WP Fastest Cache, SiteGround Optimizer, Cache Enabler, Breeze, Hummingbird), with a reminder to clear them by hand when none is found. Action `seopulse_purge_page_cache` for the others.
+* NEW: WP Consent API support, active with the "WP Consent API" plugin. With the SEOPulse banner, the visitor's choice is shared with the other plugins. With "Another consent plugin", GA4, GTM, Matomo, Clarity and the custom code are loaded only after that plugin's consent, when it declares that it uses the API (filter `seopulse_wait_for_wp_consent`). Otherwise the scripts are printed as before and the consent plugin has to block them: the settings say which case applies.
+* NEW: Warning when the SEOPulse banner is on while a known consent plugin is active (two banners).
+* NEW: Every version of the banner (texts, services, language, consent version) is kept, and each proof of consent refers to the one that was displayed. "Download banner versions" in Analytics > Advanced.
+* NEW: With the consent log, the preferences window shows visitors their consent reference and the date of their choice.
+* NEW: Suggested privacy policy text (Settings > Privacy > Policy guide), built from the services in use, the cookie duration and the consent log.
+* NEW: With the banner, videos, maps and social posts of pages, posts and widgets (YouTube, Vimeo, Dailymotion, Google Maps, Spotify, SoundCloud, X, TikTok, Facebook, Instagram) wait for Marketing consent. An explanation and a button take their place. The "Block embedded content until consent" setting turns this off (filters `seopulse_consent_embed_services` and `seopulse_block_embeds`). After the update, clear your page cache.
+* NEW: `[seopulse_cookie_settings]` shortcode (attribute `text`) and menu links to `#seopulse-cookies` reopen the cookie preferences from a footer, a page or a menu.
+* NEW: With WPML or Polylang, the banner texts you wrote can be translated in each language (`wpml-config.xml`), and changing language does not ask the visitor again. After the update, clear your page cache.
+* NEW: In Analytics > Advanced, a proof of consent can be found from the reference that a visitor quotes, with the banner displayed.
+* NEW: Browser scenarios of the consent banner for developers (`tests/e2e`, not part of the released plugin).
+* FIX: Custom code can only be changed by users with the `unfiltered_html` capability. Other users with access to Analytics, and imports they run, keep the stored code.
+* FIX: The GTM container ID and the Matomo address, which decide what JavaScript runs on the site, can only be changed by administrators (`manage_options`). Other users with access to Analytics, and imports they run, keep the stored values. A network open to the public can require more with the `seopulse_tracker_id_capability` filter.
+* FIX: Backslashes are no longer removed from custom code when settings are saved.
+* FIX: The default texts and the readme no longer call audience measurement data "anonymous".
+* FIX: Refusing or withdrawing a purpose now deletes its cookies, on the site's domain and every parent domain, including `_fbp` and `_fbc` (filter `seopulse_consent_cookies`). Cookies set by other companies on their own domains cannot be deleted by a site: the preferences window says so.
+* FIX: The focus goes to the banner itself, no longer to "Accept all".
+* FIX: Another Google tag on the page (Google Ads, another property or container) no longer prevents GA4 or GTM from loading.
+* FIX: GTM and GA4 IDs are written in capitals and checked when saved. An unusable GTM ID no longer prevents the direct GA4 tag from loading.
+* FIX: Outbound click and file download events no longer send URL parameters, fragments or e-mail addresses. mailto: and tel: links are no longer sent, and with direct GA4 these events only go to your property.
+* FIX: The CSV export contains the whole consent log (before: the latest 1000 entries).
+* FIX: The Consent Mode defaults are printed at the top of the head, before the tags of themes and plugins. The consent scripts are excluded from the delay, defer and combine options of common optimization plugins and of Cloudflare Rocket Loader.
+* FIX: Without the banner, the GTM noscript is written right after the body tag when the theme calls wp_body_open() (before: in the footer).
+* FIX: A daily task removes expired consent proofs, even when no new choice is recorded. The settings warn when an undeclared proxy may make proofs be refused.
+* FIX: A REST request that saves only some Analytics settings no longer resets the others.
+* FIX: Importing or restoring a configuration no longer cuts custom code containing "<". Only users with the `unfiltered_html` capability bring custom code in.
+* FIX: In the preferences window, the grey descriptions and "Always active" now have enough contrast in the light theme.
+* FIX: The "Essential" checkbox has a label, the three banner buttons are announced with the text they show, and the keyboard focus returns to the page after a choice.
+* FIX: Safari could forget the choice after seven days of use without a visit: the server now sends the consent cookie back to the browser (route accepted from the same site only, nothing stored).
+* FIX: Microsoft Clarity is told of a Marketing consent given later on the same page. The copy of the choice in localStorage, which nothing read, is removed.
+* FIX: Closing the preferences window right after opening it no longer hides the banner.
+* FIX: The "Cookie expiry" field stops at 395 days, the value actually saved, and an emptied field returns to 180 days (before: 365). Its help text quotes the 6 months that the CNIL gives as good practice.
+* CHANGE: Turning on Google Analytics 4, Google Tag Manager, Matomo or Microsoft Clarity now turns the consent banner on, from the settings, the setup wizard, the SEOPress import, a configuration import or WP-CLI. To keep the banner off, say who collects consent: "Another consent plugin" or "No banner: no consent is needed" (to be confirmed). "No banner" is asked again when a new tracker is added.
+* CHANGE: Sites that already run trackers without the banner are not switched automatically: an admin notice stays on screen until someone chooses. After choosing, clear your page cache.
+* CHANGE: With the banner, the Google Tag Manager container loads as soon as Statistics or Marketing is accepted (before: Statistics only). In GTM, require the matching consent on every tag (analytics_storage, ad_storage), including non-Google tags. The dataLayer event `seopulse_consent_update` carries the choice. Withdrawing Marketing now reloads the page.
+* CHANGE: After this update, every visitor is asked for consent once again. The banner also asks again when the services, their recipients, the purposes, the banner description or "Other services to list" change (filter `seopulse_consent_version`).
+* CHANGE: "Accept all" and "Reject all" now look the same and use the "Primary button" colors. The "Secondary button" colors now apply to the "Customize" button. The default blue is slightly darker so that the text stays readable.
+* CHANGE: A new installation keeps the visitor's choice for 180 days (before: 365). Existing sites keep their setting: see Analytics > General > cookie expiry.
+* CHANGE: The log of consents is turned on when the banner is turned on; it can be switched off. Sites where the banner is already on keep their setting, with a reminder in Analytics > General.
+* CHANGE: The "Google Consent Mode v2" switch is gone: it had no effect, Consent Mode is always active with the banner. Ad click identifiers are no longer passed in URLs while advertising cookies are refused (filter `seopulse_consent_mode_url_passthrough` to turn it back on).
+
 = 2.2.0 =
 
 * NEW: Add-ons can turn off the outbound link and file download events that they track themselves, so they are not counted twice (filter `seopulse_ga4_event_tracking`).

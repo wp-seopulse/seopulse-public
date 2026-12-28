@@ -27,8 +27,10 @@ use SEOPulse\Admin\SetupWizard\WizardMetrics;
 use SEOPulse\Admin\SetupWizard\WizardSettings;
 use SEOPulse\Core\Abstracts\RestController;
 use SEOPulse\Core\Constants\Options;
+use SEOPulse\Core\AnalyticsSettingsGuard;
 use SEOPulse\Core\Settings\ConfigImportSanitizer;
 use SEOPulse\Core\Traits\ExportableConfigTrait;
+use SEOPulse\Modules\Analytics\ConsentManager;
 use SEOPulse\Modules\LocalSeo\LocalSeoDefaults;
 use SEOPulse\Modules\LocalSeo\LocalSeoValidator;
 use WP_REST_Request;
@@ -357,6 +359,7 @@ class SetupWizardController extends RestController
                     'recommendationMeta'   => $recmeta,
                     'gtm_enabled'          => $flag,
                     'ga4_enabled'          => $flag,
+                    'consent_manager'      => ['type' => 'string', 'enum' => array_merge([''], AnalyticsSettingsGuard::MODES)],
                     'remove_generator'     => $flag,
                 ];
                 foreach (['title', 'author', 'robots', 'theme_color', 'geo_region', 'geo_placename', 'geo_position', 'og_title', 'og_type', 'og_site_name', 'twitter_card', 'twitter_title', 'twitter_site', 'twitter_creator', 'gtm_id', 'ga4_id'] as $field) {
@@ -436,6 +439,7 @@ class SetupWizardController extends RestController
             'gtm_id'      => $analytics['gtm_id'] ?? '',
             'ga4_enabled' => !empty($analytics['ga4_enabled']),
             'ga4_id'      => $analytics['ga4_id'] ?? '',
+            'consent_manager' => AnalyticsSettingsGuard::consentMode($analytics),
         ];
 
         return $this->success(
@@ -502,6 +506,12 @@ class SetupWizardController extends RestController
             return new WP_REST_Response($this->error_response('Invalid data.'), 400);
         }
 
+        // Checked first: nothing of the step is saved with an unusable identifier.
+        $errors = (new ConsentManager())->trackerIdErrors($data);
+        if ($errors !== []) {
+            return new WP_REST_Response($this->error_response(implode(' ', $errors)), 400);
+        }
+
         $recommendation_meta = $this->sanitize_recommendation_meta(
             is_array($data['recommendationMeta'] ?? null) ? $data['recommendationMeta'] : [],
         );
@@ -529,7 +539,7 @@ class SetupWizardController extends RestController
         $sanitized = $this->sanitize_meta_seo($data);
 
         // Separate tracking fields → save to analytics settings
-        $tracking_fields = ['gtm_enabled', 'gtm_id', 'ga4_enabled', 'ga4_id'];
+        $tracking_fields = ['gtm_enabled', 'gtm_id', 'ga4_enabled', 'ga4_id', 'consent_manager'];
         $tracking        = [];
         foreach ($tracking_fields as $field) {
             if (isset($sanitized[ $field ])) {
@@ -813,6 +823,10 @@ class SetupWizardController extends RestController
             $clean   = ConfigImportSanitizer::sanitize($key, $values);
             $ignored = array_merge($ignored, $clean['ignored']);
 
+            if (Options::ANALYTICS === $options[ $key ]) {
+                $clean['data'] = AnalyticsSettingsGuard::filter($clean['data'], get_option($options[ $key ], []));
+            }
+
             // update_option() is false when nothing changes: that is not a failure.
             if (update_option($options[ $key ], $clean['data']) || get_option($options[ $key ], []) === $clean['data']) {
                 $restored[] = $key;
@@ -1069,6 +1083,10 @@ class SetupWizardController extends RestController
         $sanitized['gtm_enabled']      = !empty($input['gtm_enabled']);
         $sanitized['ga4_enabled']      = !empty($input['ga4_enabled']);
         $sanitized['remove_generator'] = !empty($input['remove_generator']);
+
+        if (in_array($input['consent_manager'] ?? '', AnalyticsSettingsGuard::MODES, true)) {
+            $sanitized['consent_manager'] = $input['consent_manager'];
+        }
 
         return $sanitized;
     }

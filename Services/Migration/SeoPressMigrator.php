@@ -20,6 +20,7 @@ if (!defined('ABSPATH')) {
 
 use SEOPulse\Core\Abstracts\AbstractMigrator;
 use SEOPulse\Core\Constants\Options;
+use SEOPulse\Modules\Analytics\AnalyticsTracking;
 use SEOPulse\Services\ImageAltFiller;
 use SEOPulse\Services\ImageSettings;
 
@@ -687,6 +688,12 @@ class SeoPressMigrator extends AbstractMigrator
             return;
         }
 
+        if (AnalyticsTracking::normalizeGa4Id($ga4_id) === '') {
+            $result['warnings'][] = __('The SEOPress GA4 ID is not a Measurement ID (G-XXXXXXXXXX): skipped.', 'seopulse');
+
+            return;
+        }
+
         $current = get_option(Options::ANALYTICS, []);
 
         if (!empty($current['ga4_id']) && !$overwrite) {
@@ -695,10 +702,16 @@ class SeoPressMigrator extends AbstractMigrator
             return;
         }
 
-        $current['ga4_id'] = sanitize_text_field($ga4_id);
+        $current['ga4_id'] = AnalyticsTracking::normalizeGa4Id($ga4_id);
         $current['ga4_enabled'] = true;
 
         update_option(Options::ANALYTICS, $current);
+
+        // AnalyticsSettingsGuard turns the banner on with a newly added tracker: say so.
+        $stored = (array) get_option(Options::ANALYTICS, []);
+        if (($stored['consent_manager'] ?? '') === 'seopulse') {
+            $result['warnings'][] = __('GA4 imported: the SEOPulse consent banner is on. Review its texts under SEOPulse > Analytics.', 'seopulse');
+        }
 
         if (!in_array('tracking', $result['options_imported'], true)) {
             $result['options_imported'][] = 'tracking';

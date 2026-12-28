@@ -27,6 +27,9 @@ use SEOPulse\Core\Constants\Options;
  */
 class AnalyticsTracking
 {
+    /** The GTM noscript is written once, after <body> or in the footer. */
+    private bool $noscriptWritten = false;
+
     /**
      * Normalizes a Matomo base URL (https/http, no query/fragment, trailing slash).
      *
@@ -61,6 +64,26 @@ class AnalyticsTracking
         $path = isset($parts['path']) ? preg_replace('#[^A-Za-z0-9._~/\-]#', '', (string) $parts['path']) : '';
 
         return $clean . rtrim((string) $path, '/') . '/';
+    }
+
+    /**
+     * Google Tag Manager container ID, or an empty string.
+     */
+    public static function normalizeGtmId(string $id): string
+    {
+        $id = strtoupper(trim($id));
+
+        return preg_match('/^GTM-[A-Z0-9]+$/', $id) === 1 ? $id : '';
+    }
+
+    /**
+     * GA4 Measurement ID, or an empty string.
+     */
+    public static function normalizeGa4Id(string $id): string
+    {
+        $id = strtoupper(trim($id));
+
+        return preg_match('/^G-[A-Z0-9]+$/', $id) === 1 ? $id : '';
     }
 
     /**
@@ -110,6 +133,8 @@ class AnalyticsTracking
             // Custom code (legacy ga4_custom_* keys kept as fallback until the next save)
             'custom_head_code'        => $settings['custom_head_code'] ?? $settings['ga4_custom_head_code'] ?? '',
             'custom_footer_code'      => $settings['custom_footer_code'] ?? $settings['ga4_custom_footer_code'] ?? '',
+            'custom_marketing_head_code'   => $settings['custom_marketing_head_code'] ?? '',
+            'custom_marketing_footer_code' => $settings['custom_marketing_footer_code'] ?? '',
         ];
     }
 
@@ -154,8 +179,9 @@ class AnalyticsTracking
     {
         $settings = $this->getTrackingSettings();
 
-        $via_gtm = !empty($settings['gtm_enabled']) && !empty($settings['gtm_id']);
-        $via_ga4 = !$via_gtm && !empty($settings['ga4_enabled']) && !empty($settings['ga4_id']);
+        $via_gtm = !empty($settings['gtm_enabled']) && self::normalizeGtmId((string) $settings['gtm_id']) !== '';
+        $ga4_id  = !$via_gtm && !empty($settings['ga4_enabled']) ? self::normalizeGa4Id((string) $settings['ga4_id']) : '';
+        $via_ga4 = $ga4_id !== '';
 
         if (!$via_gtm && !$via_ga4) {
             return;
@@ -194,6 +220,7 @@ class AnalyticsTracking
             'downloads'  => $track_downloads && $extensions !== [],
             'extensions' => array_map('strtolower', $extensions),
             'viaGtm'     => $via_gtm,
+            'ga4Id'      => $ga4_id,
         ]);
 
         $js = <<<'JS'
@@ -215,35 +242,43 @@ class AnalyticsTracking
             for (var k in params) { p[k] = params[k]; }
             window.dataLayer.push(p);
         } else if (typeof window.gtag === 'function') {
+            // Only to this property: other Google tags of the page do not receive it.
+            if (cfg.ga4Id) { params.send_to = cfg.ga4Id; }
             window.gtag('event', gaEvent, params);
         }
+    }
+    // Personal data never leaves in an event: no query string, no fragment, no e-mail address.
+    function mask(value){
+        try { value = decodeURIComponent(value); } catch (err) {}
+        return value.replace(/[^\/\s@]+@[^\/\s@]+\.[^\/\s@]+/g, '[email]');
+    }
+    function cleanUrl(url){
+        return url.protocol + '//' + url.host + mask(url.pathname);
     }
     document.addEventListener('click', function(e){
         if (!allowed()) { return; }
         var el = e.target && e.target.closest ? e.target.closest('a[href]') : null;
         if (!el) { return; }
-        var href = el.getAttribute('href') || '';
-        var path = href.split('#')[0].split('?')[0];
-        if (dlRe && dlRe.test(path)) {
+        var url;
+        try { url = new URL(el.getAttribute('href') || '', window.location.href); } catch (err) { return; }
+        // mailto:, tel: and script links have no host: nothing is sent for them.
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') { return; }
+        var link = cleanUrl(url);
+        if (dlRe && dlRe.test(url.pathname)) {
             send('seopulse_file_download', 'file_download', {
-                file_name: path.split('/').pop(),
-                file_extension: path.split('.').pop().toLowerCase(),
-                link_url: href
+                file_name: mask(url.pathname).split('/').pop(),
+                file_extension: url.pathname.split('.').pop().toLowerCase(),
+                link_url: link
             });
             return;
         }
-        if (cfg.outbound) {
-            try {
-                var host = new URL(href, window.location.href).hostname;
-                if (host && strip(host) !== strip(siteHost)) {
-                    send('seopulse_outbound_click', 'outbound_click', {
-                        event_category: 'outbound',
-                        event_label: href,
-                        transport_type: 'beacon',
-                        link_url: href
-                    });
-                }
-            } catch (err) {}
+        if (cfg.outbound && strip(url.hostname) !== strip(siteHost)) {
+            send('seopulse_outbound_click', 'outbound_click', {
+                event_category: 'outbound',
+                event_label: link,
+                transport_type: 'beacon',
+                link_url: link
+            });
         }
     }, true);
 })();
@@ -275,8 +310,9 @@ JS;
     public function inject_custom_head_code(): void
     {
         $settings = $this->getTrackingSettings();
+        $code = self::joinCode($settings, 'head_code');
 
-        if (empty($settings['custom_head_code'])) {
+        if ($code === '') {
             return;
         }
 
@@ -286,7 +322,7 @@ JS;
 
         wp_register_script('seopulse-custom-head', false, [], SEOPULSE_VERSION, false);
         wp_enqueue_script('seopulse-custom-head');
-        wp_add_inline_script('seopulse-custom-head', $settings['custom_head_code']);
+        wp_add_inline_script('seopulse-custom-head', $code);
     }
 
     /**
@@ -295,8 +331,9 @@ JS;
     public function inject_custom_footer_code(): void
     {
         $settings = $this->getTrackingSettings();
+        $code = self::joinCode($settings, 'footer_code');
 
-        if (empty($settings['custom_footer_code'])) {
+        if ($code === '') {
             return;
         }
 
@@ -306,7 +343,23 @@ JS;
 
         wp_register_script('seopulse-custom-footer', false, [], SEOPULSE_VERSION, true);
         wp_enqueue_script('seopulse-custom-footer');
-        wp_add_inline_script('seopulse-custom-footer', $settings['custom_footer_code']);
+        wp_add_inline_script('seopulse-custom-footer', $code);
+    }
+
+    /**
+     * Statistics and marketing code of one position, for the server-side output
+     * (consent banner off).
+     *
+     * @param array<string, mixed> $settings
+     */
+    private static function joinCode(array $settings, string $suffix): string
+    {
+        $parts = [
+            (string) ($settings['custom_' . $suffix] ?? ''),
+            (string) ($settings['custom_marketing_' . $suffix] ?? ''),
+        ];
+
+        return implode("\n;\n", array_filter($parts, 'strlen'));
     }
 
     /**
@@ -402,9 +455,9 @@ JS;
             return;
         }
 
-        $gtm_id = sanitize_text_field($tracking['gtm_id']);
+        $gtm_id = self::normalizeGtmId((string) $tracking['gtm_id']);
 
-        if (!preg_match('/^GTM-[A-Z0-9]+$/', $gtm_id)) {
+        if ($gtm_id === '') {
             return;
         }
 
@@ -437,11 +490,13 @@ JS;
             return;
         }
 
-        $gtm_id = sanitize_text_field($tracking['gtm_id']);
+        $gtm_id = self::normalizeGtmId((string) $tracking['gtm_id']);
 
-        if (!preg_match('/^GTM-[A-Z0-9]+$/', $gtm_id)) {
+        if ($gtm_id === '' || $this->noscriptWritten) {
             return;
         }
+
+        $this->noscriptWritten = true;
 
         ?>
 <!-- Google Tag Manager (noscript) -->
@@ -461,7 +516,8 @@ JS;
     {
         $tracking = $this->getTrackingSettings();
 
-        if (!empty($tracking['gtm_enabled']) && !empty($tracking['gtm_id'])) {
+        // Only a usable container replaces the direct GA4 tag.
+        if (!empty($tracking['gtm_enabled']) && self::normalizeGtmId((string) $tracking['gtm_id']) !== '') {
             return;
         }
 
@@ -473,9 +529,9 @@ JS;
             return;
         }
 
-        $ga4_id = sanitize_text_field($tracking['ga4_id']);
+        $ga4_id = self::normalizeGa4Id((string) $tracking['ga4_id']);
 
-        if (!preg_match('/^G-[A-Z0-9]+$/', $ga4_id)) {
+        if ($ga4_id === '') {
             return;
         }
 

@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Engine\Providers;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\MetaSeo\Engine\ContextBag;
@@ -44,16 +44,16 @@ final class SiteProvider implements VariableProviderInterface
     public function resolve(string $variable, ContextBag $context): ?string
     {
         return match ($variable) {
-            'name'          => get_bloginfo('name'),
-            'tagline'       => get_bloginfo('description'),
-            'description'   => get_bloginfo('description'),
-            'url'           => home_url('/'),
-            'language'      => get_bloginfo('language'),
-            'locale'        => get_locale(),
-            'charset'       => get_bloginfo('charset'),
-            'admin_email'   => get_bloginfo('admin_email'),
+            'name' => get_bloginfo('name'),
+            'tagline' => get_bloginfo('description'),
+            'description' => get_bloginfo('description'),
+            'url' => home_url('/'),
+            'language' => get_bloginfo('language'),
+            'locale' => get_locale(),
+            'charset' => get_bloginfo('charset'),
+            'admin_email' => get_bloginfo('admin_email'),
             'default_image' => $this->getDefaultImage(),
-            default         => null,
+            default => null,
         };
     }
 
@@ -61,14 +61,29 @@ final class SiteProvider implements VariableProviderInterface
     {
         return [
             new VariableDefinition('name', __('Site name', 'seopulse'), 'My Website', 'site'),
-            new VariableDefinition('tagline', __('Site tagline / description', 'seopulse'), 'Just another WordPress site', 'site'),
-            new VariableDefinition('description', __('Site description (alias of tagline)', 'seopulse'), 'Just another WordPress site', 'site'),
+            new VariableDefinition(
+                'tagline',
+                __('Site tagline / description', 'seopulse'),
+                'Just another WordPress site',
+                'site',
+            ),
+            new VariableDefinition(
+                'description',
+                __('Site description (alias of tagline)', 'seopulse'),
+                'Just another WordPress site',
+                'site',
+            ),
             new VariableDefinition('url', __('Site home URL', 'seopulse'), 'https://example.com/', 'site'),
             new VariableDefinition('language', __('Site language', 'seopulse'), 'en-US', 'site'),
             new VariableDefinition('locale', __('WordPress locale', 'seopulse'), 'en_US', 'site'),
             new VariableDefinition('charset', __('Site character set', 'seopulse'), 'UTF-8', 'site'),
             new VariableDefinition('admin_email', __('Admin email address', 'seopulse'), 'admin@example.com', 'site'),
-            new VariableDefinition('default_image', __('Default Open Graph fallback image', 'seopulse'), 'https://example.com/default.jpg', 'site'),
+            new VariableDefinition(
+                'default_image',
+                __('Default Open Graph fallback image', 'seopulse'),
+                'https://example.com/default.jpg',
+                'site',
+            ),
         ];
     }
 

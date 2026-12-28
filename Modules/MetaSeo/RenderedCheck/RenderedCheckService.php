@@ -20,7 +20,7 @@ use WP_Error;
 use WP_Post;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class RenderedCheckService
@@ -40,7 +40,7 @@ final class RenderedCheckService
      */
     public function __construct(?\Closure $fetcher = null, ?\Closure $expected = null)
     {
-        $this->fetcher  = $fetcher;
+        $this->fetcher = $fetcher;
         $this->expected = $expected;
     }
 
@@ -50,22 +50,34 @@ final class RenderedCheckService
     public function check(WP_Post $post)
     {
         if ('publish' !== $post->post_status) {
-            return new WP_Error('seopulse_check_not_public', __('Publish the content first: the check reads the public page.', 'seopulse'), ['status' => 409]);
+            return new WP_Error(
+                'seopulse_check_not_public',
+                __('Publish the content first: the check reads the public page.', 'seopulse'),
+                ['status' => 409],
+            );
         }
 
         if (!empty($post->post_password)) {
-            return new WP_Error('seopulse_check_protected', __('A password protected page cannot be checked.', 'seopulse'), ['status' => 409]);
+            return new WP_Error(
+                'seopulse_check_protected',
+                __('A password protected page cannot be checked.', 'seopulse'),
+                ['status' => 409],
+            );
         }
 
         $url = (string) get_permalink($post);
 
         if ('' === $url || !$this->sameSite($url)) {
-            return new WP_Error('seopulse_check_url', __('This content has no address on this site.', 'seopulse'), ['status' => 409]);
+            return new WP_Error('seopulse_check_url', __('This content has no address on this site.', 'seopulse'), [
+                'status' => 409,
+            ]);
         }
 
         $lock = 'seopulse_rendered_check_' . $post->ID;
         if (false !== get_transient($lock)) {
-            return new WP_Error('seopulse_check_wait', __('A check was just run. Wait a few seconds.', 'seopulse'), ['status' => 429]);
+            return new WP_Error('seopulse_check_wait', __('A check was just run. Wait a few seconds.', 'seopulse'), [
+                'status' => 429,
+            ]);
         }
         set_transient($lock, 1, self::COOLDOWN);
 
@@ -76,24 +88,26 @@ final class RenderedCheckService
         }
 
         $expected = $this->expected ? ($this->expected)($post) : $this->expectedHead($post);
-        $parsed   = HeadParser::parse((string) ($page['body'] ?? ''));
+        $parsed = HeadParser::parse((string) ($page['body'] ?? ''));
         $findings = RenderedFindings::evaluate(
             $parsed,
             [
-                'status'    => (int) ($page['status'] ?? 0),
-                'location'  => (string) ($page['location'] ?? ''),
-                'x_robots'  => (string) ($page['x_robots'] ?? ''),
+                'status' => (int) ($page['status'] ?? 0),
+                'location' => (string) ($page['location'] ?? ''),
+                'x_robots' => (string) ($page['x_robots'] ?? ''),
             ],
             $expected,
         );
 
-        $count = static fn (string $level): int => count(array_filter($findings, static fn (array $f): bool => $f['level'] === $level));
+        $count = static fn(string $level): int => count(
+            array_filter($findings, static fn(array $f): bool => $f['level'] === $level),
+        );
 
         return [
-            'url'        => $url,
+            'url' => $url,
             'checked_at' => time(),
-            'findings'   => $findings,
-            'summary'    => ['errors' => $count(RenderedFindings::ERROR), 'warnings' => $count(RenderedFindings::WARNING)],
+            'findings' => $findings,
+            'summary' => ['errors' => $count(RenderedFindings::ERROR), 'warnings' => $count(RenderedFindings::WARNING)],
         ];
     }
 
@@ -103,12 +117,12 @@ final class RenderedCheckService
     private function fetch(string $url)
     {
         $response = wp_remote_get($url, [
-            'timeout'     => 8,
+            'timeout' => 8,
             'redirection' => 0,
             // The certificate is checked, except in a local environment where self-signed certificates are the norm.
-            'sslverify'   => (bool) apply_filters('https_local_ssl_verify', 'local' !== wp_get_environment_type()),
-            'user-agent'  => 'SEOPulse-RenderCheck/' . (defined('SEOPULSE_VERSION') ? SEOPULSE_VERSION : '2'),
-            'headers'     => ['Accept' => 'text/html'],
+            'sslverify' => (bool) apply_filters('https_local_ssl_verify', 'local' !== wp_get_environment_type()),
+            'user-agent' => 'SEOPulse-RenderCheck/' . (defined('SEOPULSE_VERSION') ? SEOPULSE_VERSION : '2'),
+            'headers' => ['Accept' => 'text/html'],
         ]);
 
         if (is_wp_error($response)) {
@@ -124,11 +138,11 @@ final class RenderedCheckService
         }
 
         return [
-            'status'   => (int) wp_remote_retrieve_response_code($response),
+            'status' => (int) wp_remote_retrieve_response_code($response),
             'location' => (string) wp_remote_retrieve_header($response, 'location'),
             'x_robots' => implode(', ', (array) wp_remote_retrieve_header($response, 'x-robots-tag')),
             // The head and the first headings are all that is read: no need to keep a huge page.
-            'body'     => substr((string) wp_remote_retrieve_body($response), 0, 2_000_000),
+            'body' => substr((string) wp_remote_retrieve_body($response), 0, 2_000_000),
         ];
     }
 
@@ -141,10 +155,10 @@ final class RenderedCheckService
         $payload = is_array($payload) ? $payload : [];
 
         return [
-            'title'       => (string) ($payload['title'] ?? ''),
+            'title' => (string) ($payload['title'] ?? ''),
             'description' => (string) ($payload['description'] ?? ''),
-            'robots'      => (string) ($payload['robots'] ?? ''),
-            'canonical'   => (string) ($payload['canonical'] ?? ''),
+            'robots' => (string) ($payload['robots'] ?? ''),
+            'canonical' => (string) ($payload['canonical'] ?? ''),
         ];
     }
 

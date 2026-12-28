@@ -17,6 +17,11 @@ if (!defined('ABSPATH')) {
 
 /**
  * SchemaBlockDetector — a validated seopulse/schema block wins over the automatic providers.
+ *
+ * HowTo (decision, 2.2.0): the detector still reads a HowTo node of a hand-written block. The block prints what the
+ * author validated (Assets::render_schema_block()), so the headless payload must carry the same node, or the two
+ * front ends would differ. Google no longer shows HowTo rich results (2023): the plugin generates none itself, and the
+ * block editor warns the author (assets/src/blocks/schema/deprecatedTypes.ts). Nothing is removed or blocked.
  */
 final class SchemaBlockDetector
 {

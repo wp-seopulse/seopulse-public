@@ -19,7 +19,7 @@ declare(strict_types=1);
 namespace SEOPulse\Services\Migration;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -27,12 +27,12 @@ if (!defined('ABSPATH')) {
  */
 final class AioseoRedirectRule
 {
-    public const SKIP_NO_SOURCE    = 'no_source';
-    public const SKIP_NO_TARGET    = 'no_target';
+    public const SKIP_NO_SOURCE = 'no_source';
+    public const SKIP_NO_TARGET = 'no_target';
     public const SKIP_CUSTOM_RULES = 'custom_rules';
 
     /** Codes with a destination, and codes without. */
-    private const REDIRECT_CODES    = [301, 302, 303, 307, 308];
+    private const REDIRECT_CODES = [301, 302, 303, 307, 308];
     private const MAINTENANCE_CODES = [410, 451];
 
     /**
@@ -51,16 +51,16 @@ final class AioseoRedirectRule
             return ['rules' => [], 'skipped' => self::SKIP_CUSTOM_RULES];
         }
 
-        $type        = (int) ($row['type'] ?? 301);
+        $type = (int) ($row['type'] ?? 301);
         $maintenance = in_array($type, self::MAINTENANCE_CODES, true) ? $type : null;
-        $target      = null === $maintenance ? SeoPressRedirectRule::target((string) ($row['target_url'] ?? '')) : '';
+        $target = null === $maintenance ? SeoPressRedirectRule::target((string) ($row['target_url'] ?? '')) : '';
 
         if (null === $maintenance && '' === $target) {
             return ['rules' => [], 'skipped' => self::SKIP_NO_TARGET];
         }
 
         $is_regex = !empty($row['regex']);
-        $sources  = [$path];
+        $sources = [$path];
 
         // SEOPulse's exact rules are strict about the trailing slash; AIOSEO's default is to ignore it.
         // Two exact rules keep the indexed lookup, which a pattern would not.
@@ -72,16 +72,17 @@ final class AioseoRedirectRule
 
         foreach ($sources as $source) {
             $rules[] = [
-                'source_url'       => $source,
-                'target_url'       => $target,
-                'redirect_type'    => null !== $maintenance ? 301 : (in_array($type, self::REDIRECT_CODES, true) ? $type : 301),
+                'source_url' => $source,
+                'target_url' => $target,
+                'redirect_type' =>
+                    null !== $maintenance ? 301 : (in_array($type, self::REDIRECT_CODES, true) ? $type : 301),
                 'maintenance_code' => $maintenance,
-                'match_type'       => $is_regex ? 'regex' : 'exact',
-                'regex'            => $is_regex ? 1 : 0,
-                'ignore_case'      => array_key_exists('ignore_case', $row) ? (empty($row['ignore_case']) ? 0 : 1) : 1,
-                'group_name'       => 'AIOSEO',
-                'category'         => 'AIOSEO',
-                'status'           => !empty($row['enabled']) ? 'active' : 'inactive',
+                'match_type' => $is_regex ? 'regex' : 'exact',
+                'regex' => $is_regex ? 1 : 0,
+                'ignore_case' => array_key_exists('ignore_case', $row) ? (empty($row['ignore_case']) ? 0 : 1) : 1,
+                'group_name' => 'AIOSEO',
+                'category' => 'AIOSEO',
+                'status' => !empty($row['enabled']) ? 'active' : 'inactive',
             ];
         }
 
@@ -100,7 +101,7 @@ final class AioseoRedirectRule
         }
 
         if (preg_match('#^https?://#i', $source)) {
-            $parts  = parse_url($source);
+            $parts = parse_url($source);
             $source = (string) ($parts['path'] ?? '/');
             if (isset($parts['query']) && '' !== $parts['query']) {
                 $source .= '?' . $parts['query'];
@@ -142,27 +143,57 @@ final class AioseoRedirectRule
             switch ($reason) {
                 case self::SKIP_CUSTOM_RULES:
                     /* translators: %d: number of redirections */
-                    $text = _n('%d All in One SEO redirection has custom conditions (login status, role, etc.) that SEOPulse does not have: not imported.', '%d All in One SEO redirections have custom conditions (login status, role, etc.) that SEOPulse does not have: not imported.', $count, 'seopulse');
+                    $text = _n(
+                        '%d All in One SEO redirection has custom conditions (login status, role, etc.) that SEOPulse does not have: not imported.',
+                        '%d All in One SEO redirections have custom conditions (login status, role, etc.) that SEOPulse does not have: not imported.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 case self::SKIP_NO_TARGET:
                     /* translators: %d: number of redirections */
-                    $text = _n('%d All in One SEO redirection has no valid destination and was not imported.', '%d All in One SEO redirections have no valid destination and were not imported.', $count, 'seopulse');
+                    $text = _n(
+                        '%d All in One SEO redirection has no valid destination and was not imported.',
+                        '%d All in One SEO redirections have no valid destination and were not imported.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 case self::SKIP_NO_SOURCE:
                     /* translators: %d: number of redirections */
-                    $text = _n('%d All in One SEO redirection has no address to redirect from and was not imported.', '%d All in One SEO redirections have no address to redirect from and were not imported.', $count, 'seopulse');
+                    $text = _n(
+                        '%d All in One SEO redirection has no address to redirect from and was not imported.',
+                        '%d All in One SEO redirections have no address to redirect from and were not imported.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 case 'exists':
                     /* translators: %d: number of redirections */
-                    $text = _n('%d All in One SEO redirection was not imported: a SEOPulse redirection already uses that address.', '%d All in One SEO redirections were not imported: a SEOPulse redirection already uses that address.', $count, 'seopulse');
+                    $text = _n(
+                        '%d All in One SEO redirection was not imported: a SEOPulse redirection already uses that address.',
+                        '%d All in One SEO redirections were not imported: a SEOPulse redirection already uses that address.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 case 'invalid':
                     /* translators: %d: number of redirections */
-                    $text = _n('%d All in One SEO redirection was refused by the Redirections module (for example an invalid pattern) and was not imported.', '%d All in One SEO redirections were refused by the Redirections module (for example an invalid pattern) and were not imported.', $count, 'seopulse');
+                    $text = _n(
+                        '%d All in One SEO redirection was refused by the Redirections module (for example an invalid pattern) and was not imported.',
+                        '%d All in One SEO redirections were refused by the Redirections module (for example an invalid pattern) and were not imported.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 case 'unavailable':
                     /* translators: %d: number of redirections */
-                    $text = _n('%d All in One SEO redirection was not imported: the Redirections table is not available. Activate the Redirections module and import again.', '%d All in One SEO redirections were not imported: the Redirections table is not available. Activate the Redirections module and import again.', $count, 'seopulse');
+                    $text = _n(
+                        '%d All in One SEO redirection was not imported: the Redirections table is not available. Activate the Redirections module and import again.',
+                        '%d All in One SEO redirections were not imported: the Redirections table is not available. Activate the Redirections module and import again.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 default:
                     continue 2;

@@ -17,7 +17,7 @@ declare(strict_types=1);
 namespace SEOPulse\Services;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use WP_Post;
@@ -41,15 +41,17 @@ class ImageAltCache
     {
         $this->generation ??= (string) get_option(ImageAltFiller::GENERATION_OPTION, '0');
 
-        return md5(implode("\x1f", [
-            $alt_format,
-            $title_format,
-            $this->generation,
-            (string) ($attachment->post_modified_gmt ?? ''),
-            (string) ($attachment->post_title ?? ''),
-            (string) ($attachment->post_parent ?? ''),
-            function_exists('determine_locale') ? determine_locale() : '',
-        ]));
+        return md5(
+            implode("\x1f", [
+                $alt_format,
+                $title_format,
+                $this->generation,
+                (string) ($attachment->post_modified_gmt ?? ''),
+                (string) ($attachment->post_title ?? ''),
+                (string) ($attachment->post_parent ?? ''),
+                function_exists('determine_locale') ? determine_locale() : '',
+            ]),
+        );
     }
 
     /**
@@ -73,7 +75,11 @@ class ImageAltCache
      */
     public function set(int $attachment_id, string $signature, array $values): void
     {
-        $this->write($this->key($attachment_id), ['sig' => $signature, 'alt' => $values['alt'], 'title' => $values['title']]);
+        $this->write($this->key($attachment_id), [
+            'sig' => $signature,
+            'alt' => $values['alt'],
+            'title' => $values['title'],
+        ]);
     }
 
     public function forget(int $attachment_id): void

@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace SEOPulse\Admin\Images;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Contracts\ExecuteHooksAdmin;
@@ -59,18 +59,18 @@ class MediaLibraryAlt implements ExecuteHooksAdmin
     public function add_column($columns): array
     {
         $columns = is_array($columns) ? $columns : [];
-        $new     = [];
+        $new = [];
 
         foreach ($columns as $key => $label) {
-            $new[ $key ] = $label;
+            $new[$key] = $label;
 
             if ($key === 'title') {
-                $new[ self::COLUMN ] = __('Alt text', 'seopulse');
+                $new[self::COLUMN] = __('Alt text', 'seopulse');
             }
         }
 
-        if (!isset($new[ self::COLUMN ])) {
-            $new[ self::COLUMN ] = __('Alt text', 'seopulse');
+        if (!isset($new[self::COLUMN])) {
+            $new[self::COLUMN] = __('Alt text', 'seopulse');
         }
 
         return $new;
@@ -122,7 +122,7 @@ class MediaLibraryAlt implements ExecuteHooksAdmin
     {
         $columns = is_array($columns) ? $columns : [];
 
-        $columns[ self::COLUMN ] = self::COLUMN;
+        $columns[self::COLUMN] = self::COLUMN;
 
         return $columns;
     }
@@ -132,7 +132,7 @@ class MediaLibraryAlt implements ExecuteHooksAdmin
      */
     public function sort_by_alt($query): void
     {
-        if (!$query instanceof WP_Query || !is_admin() || !$query->is_main_query()) {
+        if (!($query instanceof WP_Query) || !is_admin() || !$query->is_main_query()) {
             return;
         }
 
@@ -141,8 +141,8 @@ class MediaLibraryAlt implements ExecuteHooksAdmin
         }
 
         $has_alt = [
-            'relation'    => 'OR',
-            self::COLUMN  => ['key' => self::ALT_KEY, 'compare' => 'EXISTS'],
+            'relation' => 'OR',
+            self::COLUMN => ['key' => self::ALT_KEY, 'compare' => 'EXISTS'],
             'seopulse_no' => ['key' => self::ALT_KEY, 'compare' => 'NOT EXISTS'],
         ];
 
@@ -164,7 +164,7 @@ class MediaLibraryAlt implements ExecuteHooksAdmin
     {
         $actions = is_array($actions) ? $actions : [];
 
-        $actions[ self::BULK_ACTION ] = __('Fill missing alt text', 'seopulse');
+        $actions[self::BULK_ACTION] = __('Fill missing alt text', 'seopulse');
 
         return $actions;
     }
@@ -187,18 +187,18 @@ class MediaLibraryAlt implements ExecuteHooksAdmin
             return $redirect_to;
         }
 
-        $filler   = $this->filler ??= new ImageAltFiller();
+        $filler = $this->filler ??= new ImageAltFiller();
         $strategy = (string) ($filler->get_settings()['strategy'] ?? ImageAltFiller::STRATEGY_FILENAME);
-        $updated  = 0;
-        $skipped  = 0;
+        $updated = 0;
+        $skipped = 0;
 
         foreach (array_map('absint', $ids) as $id) {
             $post = $this->is_image($id) ? get_post($id) : null;
 
             if (
-                !$post instanceof WP_Post
-                || !current_user_can('edit_post', $id)
-                || trim((string) get_post_meta($id, self::ALT_KEY, true)) !== ''
+                !($post instanceof WP_Post) ||
+                !current_user_can('edit_post', $id) ||
+                trim((string) get_post_meta($id, self::ALT_KEY, true)) !== ''
             ) {
                 ++$skipped;
                 continue;
@@ -215,10 +215,7 @@ class MediaLibraryAlt implements ExecuteHooksAdmin
             ++$updated;
         }
 
-        return add_query_arg(
-            ['seopulse_alt_updated' => $updated, 'seopulse_alt_skipped' => $skipped],
-            $redirect_to,
-        );
+        return add_query_arg(['seopulse_alt_updated' => $updated, 'seopulse_alt_skipped' => $skipped], $redirect_to);
     }
 
     /**
@@ -227,12 +224,16 @@ class MediaLibraryAlt implements ExecuteHooksAdmin
     public function bulk_notice(): void
     {
         // The values are only printed as numbers.
-        if (!isset($_GET['seopulse_alt_updated']) || !current_user_can('upload_files')) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing flag, or the nonce is verified by the caller.
+        if (!isset($_GET['seopulse_alt_updated']) || !current_user_can('upload_files')) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
             return;
         }
 
-        $updated = absint(wp_unslash($_GET['seopulse_alt_updated'])); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        $skipped = absint(wp_unslash($_GET['seopulse_alt_skipped'] ?? 0)); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $updated = absint(wp_unslash($_GET['seopulse_alt_updated']));
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $skipped = absint(wp_unslash($_GET['seopulse_alt_skipped'] ?? 0));
 
         printf(
             '<div class="notice notice-success is-dismissible"><p>%s</p></div>',
@@ -256,7 +257,10 @@ class MediaLibraryAlt implements ExecuteHooksAdmin
             return;
         }
 
-        wp_add_inline_style('common', '.column-seopulse_alt{width:18%}.seopulse-alt-missing{color:#b32d2e;font-weight:600}');
+        wp_add_inline_style(
+            'common',
+            '.column-seopulse_alt{width:18%}.seopulse-alt-missing{color:#b32d2e;font-weight:600}',
+        );
     }
 
     private function is_image(int $attachment_id): bool

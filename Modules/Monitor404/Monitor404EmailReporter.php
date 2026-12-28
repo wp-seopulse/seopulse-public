@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Monitor404;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 class Monitor404EmailReporter
@@ -70,16 +70,11 @@ class Monitor404EmailReporter
             return;
         }
 
-        $data    = $this->repo->getWeeklyReportData();
+        $data = $this->repo->getWeeklyReportData();
         $subject = $this->buildSubject();
-        $body    = $this->buildBody($data);
+        $body = $this->buildBody($data);
 
-        wp_mail(
-            $recipient,
-            $subject,
-            $body,
-            ['Content-Type: text/html; charset=UTF-8'],
-        );
+        wp_mail($recipient, $subject, $body, ['Content-Type: text/html; charset=UTF-8']);
     }
 
     /**
@@ -91,7 +86,7 @@ class Monitor404EmailReporter
     public function sendTest(string $recipient = ''): array
     {
         if (empty($recipient)) {
-            $opts      = $this->getOptions();
+            $opts = $this->getOptions();
             $recipient = sanitize_email($opts['email_report_recipient'] ?? '');
         }
 
@@ -105,7 +100,7 @@ class Monitor404EmailReporter
             return ['sent' => false, 'error' => 'No valid recipient address.'];
         }
 
-        $data    = $this->repo->getWeeklyReportData();
+        $data = $this->repo->getWeeklyReportData();
         $subject = sprintf(
             /* translators: %s: site name */
             __('[%s] Test — Weekly 404 Error Report', 'seopulse'),
@@ -115,17 +110,12 @@ class Monitor404EmailReporter
 
         // Capture wp_mail_failed to surface PHPMailer / SMTP errors.
         $mail_error = null;
-        $capture    = static function (\WP_Error $error) use (&$mail_error): void {
+        $capture = static function (\WP_Error $error) use (&$mail_error): void {
             $mail_error = $error->get_error_message();
         };
         add_action('wp_mail_failed', $capture);
 
-        $sent = (bool) wp_mail(
-            $recipient,
-            $subject,
-            $body,
-            ['Content-Type: text/html; charset=UTF-8'],
-        );
+        $sent = (bool) wp_mail($recipient, $subject, $body, ['Content-Type: text/html; charset=UTF-8']);
 
         remove_action('wp_mail_failed', $capture);
 
@@ -156,40 +146,51 @@ class Monitor404EmailReporter
      */
     private function buildBody(array $data): string
     {
-        $siteUrl  = get_bloginfo('url');
+        $siteUrl = get_bloginfo('url');
         $siteName = get_bloginfo('name');
         $adminUrl = admin_url('admin.php?page=seopulse-404-monitor');
-        $accent   = '#2271b1';
-        $company  = 'SEOPulse';
+        $accent = '#2271b1';
+        $company = 'SEOPulse';
 
         $topUrlsHtml = '';
         foreach ($data['top_urls'] as $item) {
-            $url          = esc_html($item['url'] ?? '');
-            $hits         = (int) ($item['hits'] ?? 0);
-            $topUrlsHtml .= "<tr><td style='padding:8px 12px;border-bottom:1px solid #eee;'>{$url}</td>"
-                            . "<td style='padding:8px 12px;border-bottom:1px solid #eee;text-align:right;font-weight:600;'>{$hits}</td></tr>";
+            $url = esc_html($item['url'] ?? '');
+            $hits = (int) ($item['hits'] ?? 0);
+            $topUrlsHtml .=
+                "<tr><td style='padding:8px 12px;border-bottom:1px solid #eee;'>{$url}</td>" .
+                "<td style='padding:8px 12px;border-bottom:1px solid #eee;text-align:right;font-weight:600;'>{$hits}</td></tr>";
         }
 
         $topRefHtml = '';
         foreach ($data['top_referrers'] as $ref) {
-            $refUrl      = esc_html($ref['referrer'] ?? '');
-            $hits        = (int) ($ref['total_hits'] ?? 0);
-            $topRefHtml .= "<tr><td style='padding:8px 12px;border-bottom:1px solid #eee;'>{$refUrl}</td>"
-                        . "<td style='padding:8px 12px;border-bottom:1px solid #eee;text-align:right;font-weight:600;'>{$hits}</td></tr>";
+            $refUrl = esc_html($ref['referrer'] ?? '');
+            $hits = (int) ($ref['total_hits'] ?? 0);
+            $topRefHtml .=
+                "<tr><td style='padding:8px 12px;border-bottom:1px solid #eee;'>{$refUrl}</td>" .
+                "<td style='padding:8px 12px;border-bottom:1px solid #eee;text-align:right;font-weight:600;'>{$hits}</td></tr>";
         }
 
         $newCount = (int) $data['new_count'];
 
-        $html  = '<!DOCTYPE html>';
+        $html = '<!DOCTYPE html>';
         $html .= '<html>';
         $html .= '<head><meta charset="UTF-8"><title>404 Report</title></head>';
-        $html .= '<body style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif;background:#f0f0f1;margin:0;padding:24px;">';
-        $html .= '<div style="max-width:600px;margin:0 auto;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08);">';
+        $html .=
+            '<body style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif;'
+                . 'background:#f0f0f1;margin:0;padding:24px;">';
+        $html .=
+            '<div style="max-width:600px;margin:0 auto;background:#fff;border-radius:8px;overflow:hidden;'
+                . 'box-shadow:0 2px 8px rgba(0,0,0,.08);">';
 
         // Header
         $html .= '<div style="background:' . esc_attr($accent) . ';padding:24px 32px;">';
         $html .= '<h1 style="color:#fff;margin:0;font-size:20px;">404 Error Weekly Report</h1>';
-        $html .= '<p style="color:rgba(255,255,255,.75);margin:4px 0 0;font-size:14px;">' . esc_html($siteName) . ' &mdash; ' . esc_html($siteUrl) . '</p>';
+        $html .=
+            '<p style="color:rgba(255,255,255,.75);margin:4px 0 0;font-size:14px;">' .
+            esc_html($siteName) .
+            ' &mdash; ' .
+            esc_html($siteUrl) .
+            '</p>';
         $html .= '</div>';
 
         // Summary
@@ -222,12 +223,25 @@ class Monitor404EmailReporter
 
         // CTA
         $html .= '<div style="padding:16px 32px 32px;text-align:center;">';
-        $html .= '<a href="' . esc_url($adminUrl) . '" style="display:inline-block;padding:12px 24px;background:' . esc_attr($accent) . ';color:#fff;border-radius:4px;text-decoration:none;font-size:14px;font-weight:600;">';
+        $html .=
+            '<a href="' .
+            esc_url($adminUrl) .
+            '" style="display:inline-block;padding:12px 24px;background:' .
+            esc_attr($accent) .
+            ';color:#fff;border-radius:4px;text-decoration:none;font-size:14px;font-weight:600;">';
         $html .= 'View Full Report &rarr;</a></div>';
 
         // Footer
-        $html .= '<div style="padding:16px 32px;border-top:1px solid #eee;text-align:center;font-size:12px;color:#999;">';
-        $html .= 'This report was sent by ' . esc_html($company) . ' &bull; <a href="' . esc_url($adminUrl) . '" style="color:' . esc_attr($accent) . ';">Manage settings</a>';
+        $html .=
+            '<div style="padding:16px 32px;border-top:1px solid #eee;text-align:center;font-size:12px;color:#999;">';
+        $html .=
+            'This report was sent by ' .
+            esc_html($company) .
+            ' &bull; <a href="' .
+            esc_url($adminUrl) .
+            '" style="color:' .
+            esc_attr($accent) .
+            ';">Manage settings</a>';
         $html .= '</div>';
 
         $html .= '</div></body></html>';

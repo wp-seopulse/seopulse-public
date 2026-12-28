@@ -20,7 +20,7 @@ declare(strict_types=1);
 namespace SEOPulse\Services\Migration;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -28,10 +28,10 @@ if (!defined('ABSPATH')) {
  */
 final class SeoPressRedirectRule
 {
-    public const SKIP_NO_SOURCE      = 'no_source';
-    public const SKIP_NO_TARGET      = 'no_target';
-    public const SKIP_REGEX          = 'regex';
-    public const SKIP_LOGGED_STATUS  = 'logged_status';
+    public const SKIP_NO_SOURCE = 'no_source';
+    public const SKIP_NO_TARGET = 'no_target';
+    public const SKIP_REGEX = 'regex';
+    public const SKIP_LOGGED_STATUS = 'logged_status';
 
     /** Codes SEOPress offers; 410 and 451 have no destination. */
     private const CODES = [301, 302, 307, 410, 451];
@@ -45,8 +45,14 @@ final class SeoPressRedirectRule
      * @param string $logged_status `_seopress_redirections_logged_status` ("both" or empty: everybody).
      * @return array{rule: array<string, mixed>|null, skipped: string}
      */
-    public static function from(string $title, string $enabled, string $type, string $value, string $regex, string $logged_status): array
-    {
+    public static function from(
+        string $title,
+        string $enabled,
+        string $type,
+        string $value,
+        string $regex,
+        string $logged_status,
+    ): array {
         $title = trim($title);
 
         if ('' === trim($title, '/')) {
@@ -63,9 +69,9 @@ final class SeoPressRedirectRule
             return ['rule' => null, 'skipped' => self::SKIP_REGEX];
         }
 
-        $code        = in_array((int) $type, self::CODES, true) ? (int) $type : 301;
+        $code = in_array((int) $type, self::CODES, true) ? (int) $type : 301;
         $maintenance = in_array($code, [410, 451], true) ? $code : null;
-        $target      = $maintenance !== null ? '' : self::target($value);
+        $target = $maintenance !== null ? '' : self::target($value);
 
         if ($maintenance === null && '' === $target) {
             return ['rule' => null, 'skipped' => self::SKIP_NO_TARGET];
@@ -74,17 +80,17 @@ final class SeoPressRedirectRule
         [$source, $match_type] = self::source($title);
 
         return [
-            'rule'    => [
-                'source_url'       => $source,
-                'target_url'       => $target,
-                'redirect_type'    => $maintenance !== null ? 301 : $code,
+            'rule' => [
+                'source_url' => $source,
+                'target_url' => $target,
+                'redirect_type' => $maintenance !== null ? 301 : $code,
                 'maintenance_code' => $maintenance,
-                'match_type'       => $match_type,
-                'regex'            => 'regex' === $match_type ? 1 : 0,
-                'ignore_case'      => 1,
-                'group_name'       => 'SEOPress',
-                'category'         => 'SEOPress',
-                'status'           => 'yes' === $enabled ? 'active' : 'inactive',
+                'match_type' => $match_type,
+                'regex' => 'regex' === $match_type ? 1 : 0,
+                'ignore_case' => 1,
+                'group_name' => 'SEOPress',
+                'category' => 'SEOPress',
+                'status' => 'yes' === $enabled ? 'active' : 'inactive',
             ],
             'skipped' => '',
         ];
@@ -108,31 +114,66 @@ final class SeoPressRedirectRule
             switch ($reason) {
                 case self::SKIP_REGEX:
                     /* translators: %d: number of redirections */
-                    $text = _n('%d SEOPress redirection uses a pattern (regular expression) and was not imported: recreate it in Redirections.', '%d SEOPress redirections use a pattern (regular expression) and were not imported: recreate them in Redirections.', $count, 'seopulse');
+                    $text = _n(
+                        '%d SEOPress redirection uses a pattern (regular expression) and was not imported: recreate it in Redirections.',
+                        '%d SEOPress redirections use a pattern (regular expression) and were not imported: recreate them in Redirections.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 case self::SKIP_LOGGED_STATUS:
                     /* translators: %d: number of redirections */
-                    $text = _n('%d SEOPress redirection applies only to logged-in or only to logged-out visitors, which SEOPulse cannot tell apart: not imported.', '%d SEOPress redirections apply only to logged-in or only to logged-out visitors, which SEOPulse cannot tell apart: not imported.', $count, 'seopulse');
+                    $text = _n(
+                        '%d SEOPress redirection applies only to logged-in or only to logged-out visitors, which SEOPulse cannot tell apart: not imported.',
+                        '%d SEOPress redirections apply only to logged-in or only to logged-out visitors, which SEOPulse cannot tell apart: not imported.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 case self::SKIP_NO_TARGET:
                     /* translators: %d: number of redirections */
-                    $text = _n('%d SEOPress redirection has no valid destination and was not imported.', '%d SEOPress redirections have no valid destination and were not imported.', $count, 'seopulse');
+                    $text = _n(
+                        '%d SEOPress redirection has no valid destination and was not imported.',
+                        '%d SEOPress redirections have no valid destination and were not imported.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 case self::SKIP_NO_SOURCE:
                     /* translators: %d: number of redirections */
-                    $text = _n('%d SEOPress redirection has no address to redirect from and was not imported.', '%d SEOPress redirections have no address to redirect from and were not imported.', $count, 'seopulse');
+                    $text = _n(
+                        '%d SEOPress redirection has no address to redirect from and was not imported.',
+                        '%d SEOPress redirections have no address to redirect from and were not imported.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 case 'exists':
                     /* translators: %d: number of redirections */
-                    $text = _n('%d SEOPress redirection was not imported: a SEOPulse redirection already uses that address.', '%d SEOPress redirections were not imported: a SEOPulse redirection already uses that address.', $count, 'seopulse');
+                    $text = _n(
+                        '%d SEOPress redirection was not imported: a SEOPulse redirection already uses that address.',
+                        '%d SEOPress redirections were not imported: a SEOPulse redirection already uses that address.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 case 'invalid':
                     /* translators: %d: number of redirections */
-                    $text = _n('%d SEOPress redirection was refused by the Redirections module and was not imported.', '%d SEOPress redirections were refused by the Redirections module and were not imported.', $count, 'seopulse');
+                    $text = _n(
+                        '%d SEOPress redirection was refused by the Redirections module and was not imported.',
+                        '%d SEOPress redirections were refused by the Redirections module and were not imported.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 case 'unavailable':
                     /* translators: %d: number of redirections */
-                    $text = _n('%d SEOPress redirection was not imported: the Redirections table is not available. Activate the Redirections module and import again.', '%d SEOPress redirections were not imported: the Redirections table is not available. Activate the Redirections module and import again.', $count, 'seopulse');
+                    $text = _n(
+                        '%d SEOPress redirection was not imported: the Redirections table is not available. Activate the Redirections module and import again.',
+                        '%d SEOPress redirections were not imported: the Redirections table is not available. Activate the Redirections module and import again.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 default:
                     continue 2;

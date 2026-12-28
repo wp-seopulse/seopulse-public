@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Engine\Providers;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\MetaSeo\Engine\ContextBag;
@@ -34,8 +34,8 @@ final class ErrorProvider implements VariableProviderInterface
     public function resolve(string $variable, ContextBag $context): ?string
     {
         return match ($variable) {
-            'code'  => '404',
-            'url'   => $this->getRequestedUrl(),
+            'code' => '404',
+            'url' => $this->getRequestedUrl(),
             'label' => __('Page not found', 'seopulse'),
             default => null,
         };
@@ -45,7 +45,12 @@ final class ErrorProvider implements VariableProviderInterface
     {
         return [
             new VariableDefinition('code', __('HTTP error code', 'seopulse'), '404', 'error'),
-            new VariableDefinition('url', __('Requested URL that triggered the error', 'seopulse'), '/missing-page/', 'error'),
+            new VariableDefinition(
+                'url',
+                __('Requested URL that triggered the error', 'seopulse'),
+                '/missing-page/',
+                'error',
+            ),
             new VariableDefinition('label', __('Localised error label', 'seopulse'), 'Page not found', 'error'),
         ];
     }

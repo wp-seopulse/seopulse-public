@@ -220,7 +220,7 @@ class SetupWizardPage implements ExecuteHooksAdmin
 <div class="seopulse-setup-wizard-wrap">
     <div id="seopulse-setup-wizard-root"></div>
 </div>
-<?php
+        <?php
     }
 
     /**
@@ -323,5 +323,4 @@ class SetupWizardPage implements ExecuteHooksAdmin
             'pageCount'      => (int) wp_count_posts('page')->publish,
         ];
     }
-
 }

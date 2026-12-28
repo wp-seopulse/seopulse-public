@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Headless;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Constants\Options;
@@ -30,11 +30,11 @@ class HeadHooks implements ExecuteHooks
      * REST field name.
      */
     public const FIELD = 'seopulse_head_json';
-/**
+    /**
      * Cron action that warms the cache of a published post.
      */
     public const WARM_ACTION = 'seopulse_head_warm';
-/**
+    /**
      * Post meta keys that change the payload without going through save_post.
      *
      * @var string[]
@@ -46,11 +46,11 @@ class HeadHooks implements ExecuteHooks
         '_thumbnail_id',
         '_wp_attachment_image_alt',
     ];
-/**
+    /**
      * Term meta key holding term-level SEO overrides.
      */
     private const TERM_META_SEO = '_seopulse_term_meta_seo';
-/**
+    /**
      * Exact option names that change the payload.
      *
      * @var string[]
@@ -77,19 +77,19 @@ class HeadHooks implements ExecuteHooks
         'site_icon',
         'WPLANG',
     ];
-/**
+    /**
      * Payload generator, created on first use.
      *
      * @var HeadPayloadGenerator|null
      */
     private ?HeadPayloadGenerator $generator = null;
-/**
+    /**
      * Payloads built by the REST field during this request.
      *
      * @var int
      */
     private int $cold_built = 0;
-/**
+    /**
      * Registers WordPress hooks.
      *
      * @return void
@@ -114,7 +114,8 @@ class HeadHooks implements ExecuteHooks
             add_action($hook, [$this, 'on_option'], 20, 1);
         }
 
-        foreach (['created_term', 'edited_term', 'delete_term', 'profile_update', 'deleted_user', 'after_switch_theme'] as $hook) {
+        $items = ['created_term', 'edited_term', 'delete_term', 'profile_update', 'deleted_user', 'after_switch_theme'];
+        foreach ($items as $hook) {
             add_action($hook, [$this, 'invalidate'], 20, 0);
         }
     }
@@ -130,23 +131,29 @@ class HeadHooks implements ExecuteHooks
             return;
         }
 
-        $post_types = get_post_types([
-                'public'       => true,
+        $post_types = get_post_types(
+            [
+                'public' => true,
                 'show_in_rest' => true,
-            ], 'names',);
+            ],
+            'names',
+        );
         if (empty($post_types)) {
             return;
         }
 
         register_rest_field(array_values($post_types), self::FIELD, [
-                'get_callback' => [$this, 'get_field'],
-                'schema'       => [
-                    'description' => __('SEO head data (title, robots, canonical, Open Graph, Twitter, JSON-LD) for headless rendering. Null when the content is not public.', 'seopulse'),
-                    'type'        => ['object', 'null'],
-                    'context'     => ['view', 'edit'],
-                    'readonly'    => true,
-                ],
-            ],);
+            'get_callback' => [$this, 'get_field'],
+            'schema' => [
+                'description' => __(
+                    'SEO head data (title, robots, canonical, Open Graph, Twitter, JSON-LD) for headless rendering. Null when the content is not public.',
+                    'seopulse',
+                ),
+                'type' => ['object', 'null'],
+                'context' => ['view', 'edit'],
+                'readonly' => true,
+            ],
+        ]);
     }
 
     /**
@@ -158,7 +165,7 @@ class HeadHooks implements ExecuteHooks
     public function get_field(array $item): ?array
     {
         $post = isset($item['id']) ? get_post((int) $item['id']) : null;
-        if (!$post instanceof WP_Post) {
+        if (!($post instanceof WP_Post)) {
             return null;
         }
 
@@ -255,12 +262,12 @@ class HeadHooks implements ExecuteHooks
         }
 
         $post = get_post((int) $object_id);
-        if (!$post instanceof WP_Post) {
+        if (!($post instanceof WP_Post)) {
             return;
         }
 
         if ('attachment' === $post->post_type) {
-// An image can feed any content.
+            // An image can feed any content.
             $this->invalidate();
         } elseif (is_post_publicly_viewable($post)) {
             (new HeadCache())->touch_post($post->ID);
@@ -295,9 +302,10 @@ class HeadHooks implements ExecuteHooks
             return;
         }
 
-        $is_watched = in_array($option, self::WATCHED_OPTIONS, true)
-            || str_starts_with($option, Options::META_TEMPLATES . '_')
-            || str_starts_with($option, 'theme_mods_');
+        $is_watched =
+            in_array($option, self::WATCHED_OPTIONS, true) ||
+            str_starts_with($option, Options::META_TEMPLATES . '_') ||
+            str_starts_with($option, 'theme_mods_');
         if ($is_watched) {
             $this->invalidate();
         }
@@ -324,10 +332,7 @@ class HeadHooks implements ExecuteHooks
         MetaEngine::shared()->invalidatePost($post->ID);
         (new HeadWebhook())->queue('content', $this->permalink($post));
 
-        if (
-            is_post_status_viewable(get_post_status($post))
-            && !wp_next_scheduled(self::WARM_ACTION, [$post->ID])
-        ) {
+        if (is_post_status_viewable(get_post_status($post)) && !wp_next_scheduled(self::WARM_ACTION, [$post->ID])) {
             wp_schedule_single_event(time() + 10, self::WARM_ACTION, [$post->ID]);
         }
     }
@@ -341,12 +346,12 @@ class HeadHooks implements ExecuteHooks
     public function warm($post_id): void
     {
         $post = get_post((int) $post_id);
-        if (!$post instanceof WP_Post || !is_post_publicly_viewable($post)) {
+        if (!($post instanceof WP_Post) || !is_post_publicly_viewable($post)) {
             return;
         }
 
         $generator = $this->generator ??= new HeadPayloadGenerator();
-        $url       = $this->permalink($post);
+        $url = $this->permalink($post);
         $generator->for_post($post);
         if ('' !== $url) {
             $generator->for_url($url);

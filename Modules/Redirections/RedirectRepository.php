@@ -23,7 +23,7 @@ use SEOPulse\Core\Cache\ObjectCache;
 use SEOPulse\Core\Csv\CsvEscaper;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 // phpcs:disable WordPress.DB.PreparedSQLPlaceholders -- Dynamic placeholder counts via array_fill() and spread params; values always go through $wpdb->prepare().
@@ -73,60 +73,60 @@ class RedirectRepository
     {
         global $wpdb;
 
-        $status     = sanitize_text_field($args['status'] ?? '');
-        $group      = sanitize_text_field($args['group'] ?? '');
-        $category   = sanitize_text_field($args['category'] ?? '');
+        $status = sanitize_text_field($args['status'] ?? '');
+        $group = sanitize_text_field($args['group'] ?? '');
+        $category = sanitize_text_field($args['category'] ?? '');
         $match_type = sanitize_text_field($args['match_type'] ?? '');
-        $search     = sanitize_text_field($args['search'] ?? '');
-        $sort_by    = $args['sort_by'] ?? 'created_at';
-        $order      = strtoupper($args['order'] ?? 'DESC') === 'ASC' ? 'ASC' : 'DESC';
-        $page       = max(1, (int) ($args['page'] ?? 1));
-        $per_page   = min(100, max(1, (int) ($args['per_page'] ?? 25)));
-        $offset     = ($page - 1) * $per_page;
+        $search = sanitize_text_field($args['search'] ?? '');
+        $sort_by = $args['sort_by'] ?? 'created_at';
+        $order = strtoupper($args['order'] ?? 'DESC') === 'ASC' ? 'ASC' : 'DESC';
+        $page = max(1, (int) ($args['page'] ?? 1));
+        $per_page = min(100, max(1, (int) ($args['per_page'] ?? 25)));
+        $offset = ($page - 1) * $per_page;
 
         // Allowlisted ORDER BY — maps column + direction to hardcoded SQL.
         $allowed_columns = [
-            'source_url'    => 'source_url',
-            'target_url'    => 'target_url',
+            'source_url' => 'source_url',
+            'target_url' => 'target_url',
             'redirect_type' => 'redirect_type',
-            'match_type'    => 'match_type',
-            'hits'          => 'hits',
+            'match_type' => 'match_type',
+            'hits' => 'hits',
             'last_accessed' => 'last_accessed',
-            'status'        => 'status',
-            'created_at'    => 'created_at',
-            'updated_at'    => 'updated_at',
-            'group_name'    => 'group_name',
-            'category'      => 'category',
+            'status' => 'status',
+            'created_at' => 'created_at',
+            'updated_at' => 'updated_at',
+            'group_name' => 'group_name',
+            'category' => 'category',
         ];
         $safe_column = $allowed_columns[$sort_by] ?? 'created_at';
         $order_by_sql = $safe_column . ' ' . $order;
 
-        $where  = ['1=1'];
+        $where = ['1=1'];
         $params = [];
 
         if ($status !== '') {
-            $where[]  = 'status = %s';
+            $where[] = 'status = %s';
             $params[] = $status;
         }
 
         if ($group !== '') {
-            $where[]  = 'group_name = %s';
+            $where[] = 'group_name = %s';
             $params[] = $group;
         }
 
         if ($category !== '') {
-            $where[]  = 'category = %s';
+            $where[] = 'category = %s';
             $params[] = $category;
         }
 
         if ($match_type !== '' && in_array($match_type, self::MATCH_TYPES, true)) {
-            $where[]  = 'match_type = %s';
+            $where[] = 'match_type = %s';
             $params[] = $match_type;
         }
 
         if ($search !== '') {
-            $where[]  = '(source_url LIKE %s OR target_url LIKE %s OR description LIKE %s)';
-            $like     = '%' . $wpdb->esc_like($search) . '%';
+            $where[] = '(source_url LIKE %s OR target_url LIKE %s OR description LIKE %s)';
+            $like = '%' . $wpdb->esc_like($search) . '%';
             $params[] = $like;
             $params[] = $like;
             $params[] = $like;
@@ -141,18 +141,18 @@ class RedirectRepository
             );
         } else {
             // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where_clause is built from hardcoded SQL fragments with placeholders.
+            // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
             $total = (int) $wpdb->get_var(
-                $wpdb->prepare(
-                    "SELECT COUNT(*) FROM `{$wpdb->seopulse_redirects}` WHERE {$where_clause}",
-                    ...$params,
-                ),
+                $wpdb->prepare("SELECT COUNT(*) FROM `{$wpdb->seopulse_redirects}` WHERE {$where_clause}", ...$params),
             );
+            // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         }
 
         $params[] = $per_page;
         $params[] = $offset;
 
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where_clause is built from hardcoded fragments; $order_by_sql is fully allowlisted.
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
         $items = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT * FROM `{$wpdb->seopulse_redirects}`
@@ -163,6 +163,7 @@ class RedirectRepository
             ),
             ARRAY_A,
         );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
         return [
             'items' => $items ?: [],
@@ -207,10 +208,7 @@ class RedirectRepository
             );
         } else {
             $rows = $wpdb->get_results(
-                $wpdb->prepare(
-                    "SELECT * FROM `{$wpdb->seopulse_redirects}` WHERE source_url = %s",
-                    $source,
-                ),
+                $wpdb->prepare("SELECT * FROM `{$wpdb->seopulse_redirects}` WHERE source_url = %s", $source),
                 ARRAY_A,
             );
         }
@@ -237,10 +235,16 @@ class RedirectRepository
         $placeholders = implode(', ', array_fill(0, count($targets), '%s'));
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
         $rows = $wpdb->get_results(
-            $wpdb->prepare("SELECT * FROM `{$wpdb->seopulse_redirects}` WHERE target_url IN ({$placeholders})", ...$targets), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+            $wpdb->prepare(
+                "SELECT * FROM `{$wpdb->seopulse_redirects}` WHERE target_url IN ({$placeholders})",
+                ...$targets,
+            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+            ),
             ARRAY_A,
         );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
         return $rows ?: [];
     }
@@ -261,7 +265,7 @@ class RedirectRepository
         }
 
         $hashed = UrlHash::isReady();
-        $hash   = UrlHash::of($path);
+        $hash = UrlHash::of($path);
 
         $exact_sql = $hashed
             ? "SELECT * FROM `{$wpdb->seopulse_redirects}`
@@ -273,9 +277,8 @@ class RedirectRepository
                  AND match_type = 'exact' AND status = 'active'
                LIMIT 1";
 
-        $row = $wpdb->get_row(
-            $hashed ? $wpdb->prepare($exact_sql, $hash, $path) : $wpdb->prepare($exact_sql, $path),
-        );
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table names and fixed SQL fragments only; values go through prepare().
+        $row = $wpdb->get_row($hashed ? $wpdb->prepare($exact_sql, $hash, $path) : $wpdb->prepare($exact_sql, $path));
 
         if ($row) {
             return $row;
@@ -296,9 +299,8 @@ class RedirectRepository
                  AND match_type = 'exact' AND ignore_case = 1 AND status = 'active'
                LIMIT 1";
 
-        $row = $wpdb->get_row(
-            $hashed ? $wpdb->prepare($nocase_sql, $hash, $path) : $wpdb->prepare($nocase_sql, $path),
-        );
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table names and fixed SQL fragments only; values go through prepare().
+        $row = $wpdb->get_row($hashed ? $wpdb->prepare($nocase_sql, $hash, $path) : $wpdb->prepare($nocase_sql, $path));
 
         return $row ?: null;
     }
@@ -315,26 +317,21 @@ class RedirectRepository
             return [];
         }
 
-        $rules = ObjectCache::remember(
-            'pattern_rules',
-            'redirects',
-            HOUR_IN_SECONDS,
-            function (): array {
-                global $wpdb;
+        $rules = ObjectCache::remember('pattern_rules', 'redirects', HOUR_IN_SECONDS, function (): array {
+            global $wpdb;
 
-                $rows = $wpdb->get_results(
-                    $wpdb->prepare(
-                        "SELECT * FROM `{$wpdb->seopulse_redirects}`
+            $rows = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT * FROM `{$wpdb->seopulse_redirects}`
                          WHERE match_type IN ('contains','starts_with','ends_with','regex')
                            AND status = %s
                          ORDER BY match_type ASC, id ASC",
-                        'active',
-                    ),
-                );
+                    'active',
+                ),
+            );
 
-                return is_array($rows) ? $rows : [];
-            },
-        );
+            return is_array($rows) ? $rows : [];
+        });
 
         return is_array($rules) ? $rules : [];
     }
@@ -399,15 +396,14 @@ class RedirectRepository
     {
         static $cache = [];
 
-        if (!isset($cache[ $this->table ])) {
+        if (!isset($cache[$this->table])) {
             global $wpdb;
 
-            $cache[ $this->table ] = $this->table === $wpdb->get_var(
-                $wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($this->table)),
-            );
+            $cache[$this->table] =
+                $this->table === $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($this->table)));
         }
 
-        return $cache[ $this->table ];
+        return $cache[$this->table];
     }
 
     /**
@@ -433,12 +429,14 @@ class RedirectRepository
             ARRAY_A,
         );
 
-        return $row ? array_map('intval', $row) : [
-            'total'      => 0,
-            'active'     => 0,
-            'disabled'   => 0,
-            'total_hits' => 0,
-        ];
+        return $row
+            ? array_map('intval', $row)
+            : [
+                'total' => 0,
+                'active' => 0,
+                'disabled' => 0,
+                'total_hits' => 0,
+            ];
     }
 
     // =========================================================================
@@ -483,21 +481,21 @@ class RedirectRepository
             // Recency score (0-30): full points if accessed today, decays over 30 days.
             $recencyScore = 0;
             if (!empty($item['last_accessed'])) {
-                $lastTs       = strtotime($item['last_accessed']);
-                $daysSince    = max(0, ($now - $lastTs) / 86400);
+                $lastTs = strtotime($item['last_accessed']);
+                $daysSince = max(0, ($now - $lastTs) / 86400);
                 $recencyScore = $daysSince <= 30 ? (1 - $daysSince / 30) * 30 : 0;
             }
 
             $item['impact_score'] = (int) min(100, round($hitScore + $recencyScore));
-            $item['impact_level'] = $item['impact_score'] >= 70 ? 'high'
-                : ($item['impact_score'] >= 40 ? 'medium' : 'low');
+            $item['impact_level'] =
+                $item['impact_score'] >= 70 ? 'high' : ($item['impact_score'] >= 40 ? 'medium' : 'low');
         }
         unset($item);
 
         // Sort by impact_score if requested.
         if (($args['sort_by'] ?? '') === 'impact_score') {
             $order = strtoupper($args['order'] ?? 'DESC') === 'ASC' ? 1 : -1;
-            usort($result['items'], fn ($a, $b) => ($a['impact_score'] <=> $b['impact_score']) * $order);
+            usort($result['items'], fn($a, $b) => ($a['impact_score'] <=> $b['impact_score']) * $order);
         }
 
         return $result;
@@ -570,18 +568,18 @@ class RedirectRepository
         }
 
         $insert = [
-            'source_url'        => $source_url,
-            'target_url'        => $maintenance_code ? '' : esc_url_raw($data['target_url'] ?? ''),
-            'redirect_type'     => (int) ($data['redirect_type'] ?? 301),
-            'regex'             => $match_type === 'regex' ? 1 : (int) (bool) ($data['regex'] ?? false),
-            'match_type'        => $match_type,
-            'ignore_case'       => (int) ($data['ignore_case'] ?? 1),
-            'maintenance_code'  => $maintenance_code,
-            'group_name'        => sanitize_text_field($data['group_name'] ?? ''),
-            'category'          => sanitize_text_field($data['category'] ?? ''),
-            'description'       => sanitize_textarea_field($data['description'] ?? ''),
+            'source_url' => $source_url,
+            'target_url' => $maintenance_code ? '' : esc_url_raw($data['target_url'] ?? ''),
+            'redirect_type' => (int) ($data['redirect_type'] ?? 301),
+            'regex' => $match_type === 'regex' ? 1 : (int) (bool) ($data['regex'] ?? false),
+            'match_type' => $match_type,
+            'ignore_case' => (int) ($data['ignore_case'] ?? 1),
+            'maintenance_code' => $maintenance_code,
+            'group_name' => sanitize_text_field($data['group_name'] ?? ''),
+            'category' => sanitize_text_field($data['category'] ?? ''),
+            'description' => sanitize_textarea_field($data['description'] ?? ''),
             'pass_query_string' => (int) ($data['pass_query_string'] ?? 1),
-            'status'            => $status,
+            'status' => $status,
         ];
 
         $formats = ['%s', '%s', '%d', '%d', '%s', '%d', '%d', '%s', '%s', '%s', '%d', '%s'];
@@ -609,77 +607,75 @@ class RedirectRepository
         global $wpdb;
 
         $map = [
-            'source_url'        => [
+            'source_url' => [
                 'sanitize' => 'sanitize_text_field',
-                'format'   => '%s',
+                'format' => '%s',
             ],
-            'target_url'        => [
+            'target_url' => [
                 'sanitize' => 'esc_url_raw',
-                'format'   => '%s',
+                'format' => '%s',
             ],
-            'redirect_type'     => [
+            'redirect_type' => [
                 'sanitize' => 'intval',
-                'format'   => '%d',
+                'format' => '%d',
             ],
-            'regex'             => [
-                'sanitize' => fn ($v) => (int) (bool) $v,
-                'format'   => '%d',
+            'regex' => [
+                'sanitize' => fn($v) => (int) (bool) $v,
+                'format' => '%d',
             ],
-            'match_type'        => [
+            'match_type' => [
                 'sanitize' => 'sanitize_text_field',
-                'format'   => '%s',
-                'allowed'  => self::MATCH_TYPES,
+                'format' => '%s',
+                'allowed' => self::MATCH_TYPES,
             ],
-            'ignore_case'       => [
+            'ignore_case' => [
                 'sanitize' => 'intval',
-                'format'   => '%d',
+                'format' => '%d',
             ],
-            'maintenance_code'  => [
+            'maintenance_code' => [
                 'sanitize' => 'intval',
-                'format'   => '%d',
-                'allowed'  => [0, 410, 451],
+                'format' => '%d',
+                'allowed' => [0, 410, 451],
             ],
-            'group_name'        => [
+            'group_name' => [
                 'sanitize' => 'sanitize_text_field',
-                'format'   => '%s',
+                'format' => '%s',
             ],
-            'category'          => [
+            'category' => [
                 'sanitize' => 'sanitize_text_field',
-                'format'   => '%s',
+                'format' => '%s',
             ],
-            'description'       => [
+            'description' => [
                 'sanitize' => 'sanitize_textarea_field',
-                'format'   => '%s',
+                'format' => '%s',
             ],
             'pass_query_string' => [
                 'sanitize' => 'intval',
-                'format'   => '%d',
+                'format' => '%d',
             ],
-            'status'            => [
+            'status' => [
                 'sanitize' => 'sanitize_text_field',
-                'format'   => '%s',
-                'allowed'  => self::STATUSES,
+                'format' => '%s',
+                'allowed' => self::STATUSES,
             ],
         ];
 
         $update_data = [];
-        $formats     = [];
+        $formats = [];
 
         foreach ($map as $field => $cfg) {
             if (!array_key_exists($field, $data)) {
                 continue;
             }
 
-            $value = is_callable($cfg['sanitize'])
-                ? call_user_func($cfg['sanitize'], $data[ $field ])
-                : $data[ $field ];
+            $value = is_callable($cfg['sanitize']) ? call_user_func($cfg['sanitize'], $data[$field]) : $data[$field];
 
             if (isset($cfg['allowed']) && !in_array($value, $cfg['allowed'], true)) {
                 continue;
             }
 
-            $update_data[ $field ] = $value;
-            $formats[]             = $cfg['format'];
+            $update_data[$field] = $value;
+            $formats[] = $cfg['format'];
         }
 
         if (empty($update_data)) {
@@ -742,9 +738,11 @@ class RedirectRepository
         $placeholders = implode(',', array_fill(0, count($ids), '%d'));
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
         $deleted = (int) $wpdb->query(
             $wpdb->prepare("DELETE FROM `{$wpdb->seopulse_redirects}` WHERE id IN ({$placeholders})", ...$ids),
         );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
         if ($deleted > 0) {
             RedirectState::invalidate();
@@ -776,6 +774,7 @@ class RedirectRepository
         $placeholders = implode(',', array_fill(0, count($ids), '%d'));
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
         $updated = (int) $wpdb->query(
             $wpdb->prepare(
                 "UPDATE `{$wpdb->seopulse_redirects}` SET status = %s, updated_at = %s WHERE id IN ({$placeholders})",
@@ -784,6 +783,7 @@ class RedirectRepository
                 ...$ids,
             ),
         );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
         if ($updated > 0) {
             RedirectState::invalidate();
@@ -901,7 +901,10 @@ class RedirectRepository
 
         $query = $include_disabled
             ? $wpdb->prepare("SELECT * FROM `{$wpdb->seopulse_redirects}` WHERE 1=%d ORDER BY created_at DESC", 1)
-            : $wpdb->prepare("SELECT * FROM `{$wpdb->seopulse_redirects}` WHERE status = %s ORDER BY created_at DESC", 'active');
+            : $wpdb->prepare(
+                "SELECT * FROM `{$wpdb->seopulse_redirects}` WHERE status = %s ORDER BY created_at DESC",
+                'active',
+            );
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
         $rows = $wpdb->get_results(
@@ -931,10 +934,10 @@ class RedirectRepository
 
         $csv = implode(',', $headers) . "\n";
 
-        foreach (($rows ?: []) as $row) {
+        foreach ($rows ?: [] as $row) {
             $line = [];
             foreach ($headers as $h) {
-                $val    = $row[ $h ] ?? '';
+                $val = $row[$h] ?? '';
                 $line[] = '"' . str_replace('"', '""', CsvEscaper::cell($val)) . '"';
             }
             $csv .= implode(',', $line) . "\n";
@@ -968,7 +971,7 @@ class RedirectRepository
         $header = array_map('trim', $header);
         $header = array_map('strtolower', $header);
 
-        $src_idx  = array_search('source_url', $header, true);
+        $src_idx = array_search('source_url', $header, true);
         $dest_idx = array_search('target_url', $header, true);
 
         // Also support 'source' / 'destination' as header aliases.
@@ -996,8 +999,8 @@ class RedirectRepository
 
             $cols = str_getcsv($line);
 
-            $source = sanitize_text_field($cols[ $src_idx ] ?? '');
-            $target = $dest_idx !== false ? sanitize_text_field($cols[ $dest_idx ] ?? '') : '';
+            $source = sanitize_text_field($cols[$src_idx] ?? '');
+            $target = $dest_idx !== false ? sanitize_text_field($cols[$dest_idx] ?? '') : '';
 
             if ($source === '') {
                 ++$stats['skipped'];
@@ -1021,32 +1024,32 @@ class RedirectRepository
 
             // Map remaining header columns.
             $field_map = [
-                'redirect_type'     => 'redirect_type',
-                'type'              => 'redirect_type',
-                'match_type'        => 'match_type',
-                'matching'          => 'match_type',
-                'ignore_case'       => 'ignore_case',
-                'maintenance_code'  => 'maintenance_code',
-                'group_name'        => 'group_name',
-                'group'             => 'group_name',
-                'category'          => 'category',
-                'description'       => 'description',
+                'redirect_type' => 'redirect_type',
+                'type' => 'redirect_type',
+                'match_type' => 'match_type',
+                'matching' => 'match_type',
+                'ignore_case' => 'ignore_case',
+                'maintenance_code' => 'maintenance_code',
+                'group_name' => 'group_name',
+                'group' => 'group_name',
+                'category' => 'category',
+                'description' => 'description',
                 'pass_query_string' => 'pass_query_string',
-                'status'            => 'status',
+                'status' => 'status',
             ];
 
             foreach ($field_map as $csv_key => $db_key) {
                 $idx = array_search($csv_key, $header, true);
-                if ($idx !== false && isset($cols[ $idx ]) && $cols[ $idx ] !== '') {
-                    $row_data[ $db_key ] = $cols[ $idx ];
+                if ($idx !== false && isset($cols[$idx]) && $cols[$idx] !== '') {
+                    $row_data[$db_key] = $cols[$idx];
                 }
             }
 
             // If we have an ID in the CSV, attempt update.
-            if ($id_idx !== false && !empty($cols[ $id_idx ]) && is_numeric($cols[ $id_idx ])) {
-                $existing = $this->getById((int) $cols[ $id_idx ]);
+            if ($id_idx !== false && !empty($cols[$id_idx]) && is_numeric($cols[$id_idx])) {
+                $existing = $this->getById((int) $cols[$id_idx]);
                 if ($existing) {
-                    if ($this->update((int) $cols[ $id_idx ], $row_data)) {
+                    if ($this->update((int) $cols[$id_idx], $row_data)) {
                         ++$stats['updated'];
                     } else {
                         ++$stats['skipped'];
@@ -1069,7 +1072,7 @@ class RedirectRepository
                     continue;
                 }
                 $r = $this->create($row_data);
-                ++$stats[ $r !== false ? 'created' : 'skipped' ];
+                ++$stats[$r !== false ? 'created' : 'skipped'];
             }
         }
 
@@ -1103,7 +1106,7 @@ class RedirectRepository
             'RewriteEngine On',
         ];
 
-        foreach (($rows ?: []) as $row) {
+        foreach ($rows ?: [] as $row) {
             $mc = (int) ($row['maintenance_code'] ?? 0);
 
             // Maintenance codes.
@@ -1119,8 +1122,8 @@ class RedirectRepository
             }
 
             $pattern = $this->toHtaccessPattern($row);
-            $code    = (int) ($row['redirect_type'] ?? 301);
-            $flags   = $code === 301 ? 'R=301,L' : "R={$code},L";
+            $code = (int) ($row['redirect_type'] ?? 301);
+            $flags = $code === 301 ? 'R=301,L' : "R={$code},L";
 
             $lines[] = "RewriteRule {$pattern} {$target} [{$flags}]";
         }
@@ -1142,10 +1145,7 @@ class RedirectRepository
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         $rows = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT * FROM `{$wpdb->seopulse_redirects}` WHERE status = %s ORDER BY id ASC",
-                'active',
-            ),
+            $wpdb->prepare("SELECT * FROM `{$wpdb->seopulse_redirects}` WHERE status = %s ORDER BY id ASC", 'active'),
             ARRAY_A,
         );
 
@@ -1160,7 +1160,7 @@ class RedirectRepository
             $pa = $priority[$a['match_type'] ?? ''] ?? 1;
             $pb = $priority[$b['match_type'] ?? ''] ?? 1;
 
-            return $pa <=> $pb ?: ((int) ($a['id'] ?? 0) <=> (int) ($b['id'] ?? 0));
+            return $pa <=> $pb ?: (int) ($a['id'] ?? 0) <=> (int) ($b['id'] ?? 0);
         });
 
         $lines = [
@@ -1180,12 +1180,12 @@ class RedirectRepository
         $skipped = 0;
 
         foreach ($rows as $row) {
-            $mc         = (int) ($row['maintenance_code'] ?? 0);
-            $source     = $this->normalizeSourcePath((string) ($row['source_url'] ?? ''));
-            $target     = trim((string) ($row['target_url'] ?? ''));
-            $type       = $row['match_type'] ?? 'exact';
-            $ci         = !empty($row['case_insensitive'] ?? false); // column option
-            $keep_query = !empty($row['preserve_query'] ?? false);   // column option
+            $mc = (int) ($row['maintenance_code'] ?? 0);
+            $source = $this->normalizeSourcePath((string) ($row['source_url'] ?? ''));
+            $target = trim((string) ($row['target_url'] ?? ''));
+            $type = $row['match_type'] ?? 'exact';
+            $ci = !empty($row['case_insensitive'] ?? false); // column option
+            $keep_query = !empty($row['preserve_query'] ?? false); // column option
 
             // An empty or invalid source would break the location directive — it is ignored.
             if ($source === '') {
@@ -1205,9 +1205,9 @@ class RedirectRepository
                 continue;
             }
 
-            $code           = $this->sanitizeRedirectCode((int) ($row['redirect_type'] ?? 301));
+            $code = $this->sanitizeRedirectCode((int) ($row['redirect_type'] ?? 301));
             $target_escaped = $this->escapeNginxString($target);
-            $args_suffix    = $keep_query ? '$is_args$args' : '';
+            $args_suffix = $keep_query ? '$is_args$args' : '';
 
             $return_stmt = "return {$code} \"{$target_escaped}{$args_suffix}\";";
 
@@ -1240,15 +1240,20 @@ class RedirectRepository
      * @param string $return_stmt Return statement to execute inside the block.
      * @return string The formatted Nginx location block.
      */
-    private function buildLocationBlock(string $type, bool $case_insensitive, string $source_escaped, array $row, string $return_stmt): string
-    {
+    private function buildLocationBlock(
+        string $type,
+        bool $case_insensitive,
+        string $source_escaped,
+        array $row,
+        string $return_stmt,
+    ): string {
         if ($type === 'exact') {
             return "location = \"{$source_escaped}\" { {$return_stmt} }";
         }
 
-        $pattern         = $this->toNginxPattern($row);
+        $pattern = $this->toNginxPattern($row);
         $pattern_escaped = $this->escapeNginxString($pattern);
-        $modifier        = $case_insensitive ? '~*' : '~';
+        $modifier = $case_insensitive ? '~*' : '~';
 
         return "location {$modifier} \"{$pattern_escaped}\" { {$return_stmt} }";
     }
@@ -1323,42 +1328,42 @@ class RedirectRepository
         if (empty($all)) {
             return [
                 'chains' => [],
-                'loops'  => [],
+                'loops' => [],
             ];
         }
 
         // Build source->target lookup (exact match only for reliable detection).
         $map = [];
         foreach ($all as $row) {
-            $map[ $row['source_url'] ] = $row;
+            $map[$row['source_url']] = $row;
         }
 
         $chains = [];
-        $loops  = [];
+        $loops = [];
 
         foreach ($all as $row) {
             $visited = [$row['source_url']];
             $current = $row['target_url'];
-            $path    = [(int) $row['id']];
+            $path = [(int) $row['id']];
 
-            while (isset($map[ $current ])) {
+            while (isset($map[$current])) {
                 if (in_array($current, $visited, true)) {
                     // Loop detected.
                     $loops[] = [
-                        'ids'  => $path,
+                        'ids' => $path,
                         'path' => $visited,
                     ];
                     break;
                 }
 
                 $visited[] = $current;
-                $path[]    = (int) $map[ $current ]['id'];
-                $current   = $map[ $current ]['target_url'];
+                $path[] = (int) $map[$current]['id'];
+                $current = $map[$current]['target_url'];
             }
 
             if (count($path) > 1 && !in_array($row['target_url'], array_column($loops, 'path'), true)) {
                 $chains[] = [
-                    'ids'  => $path,
+                    'ids' => $path,
                     'path' => $visited,
                 ];
             }
@@ -1366,7 +1371,7 @@ class RedirectRepository
 
         return [
             'chains' => $chains,
-            'loops'  => $loops,
+            'loops' => $loops,
         ];
     }
 
@@ -1396,16 +1401,16 @@ class RedirectRepository
     private function toHtaccessPattern(array $row): string
     {
         $source = ltrim($row['source_url'] ?? '', '/');
-        $type   = $row['match_type'] ?? 'exact';
-        $ci     = !empty($row['ignore_case']) ? ' [NC]' : '';
+        $type = $row['match_type'] ?? 'exact';
+        $ci = !empty($row['ignore_case']) ? ' [NC]' : '';
 
         return match ($type) {
-            'exact'       => "^{$source}/?$" . $ci,
-            'contains'    => ".*{$source}.*" . $ci,
+            'exact' => "^{$source}/?$" . $ci,
+            'contains' => ".*{$source}.*" . $ci,
             'starts_with' => "^{$source}" . $ci,
-            'ends_with'   => "{$source}$" . $ci,
-            'regex'       => $source . $ci,
-            default       => "^{$source}/?$" . $ci,
+            'ends_with' => "{$source}$" . $ci,
+            'regex' => $source . $ci,
+            default => "^{$source}/?$" . $ci,
         };
     }
 
@@ -1415,15 +1420,15 @@ class RedirectRepository
     private function toNginxPattern(array $row): string
     {
         $source = $row['source_url'] ?? '';
-        $type   = $row['match_type'] ?? 'exact';
-        $ci     = !empty($row['ignore_case']) ? '(?i)' : '';
+        $type = $row['match_type'] ?? 'exact';
+        $ci = !empty($row['ignore_case']) ? '(?i)' : '';
 
         return match ($type) {
-            'contains'    => $ci . '.*' . preg_quote($source, '/') . '.*',
+            'contains' => $ci . '.*' . preg_quote($source, '/') . '.*',
             'starts_with' => $ci . '^' . preg_quote($source, '/'),
-            'ends_with'   => $ci . preg_quote($source, '/') . '$',
-            'regex'       => $ci . $source,
-            default       => $ci . '^' . preg_quote($source, '/') . '/?$',
+            'ends_with' => $ci . preg_quote($source, '/') . '$',
+            'regex' => $ci . $source,
+            default => $ci . '^' . preg_quote($source, '/') . '/?$',
         };
     }
 }

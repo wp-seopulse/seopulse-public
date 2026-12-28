@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Revalidation webhook for headless frontends.
  *
@@ -15,7 +16,6 @@ if (!defined('ABSPATH')) {
 }
 
 use SEOPulse\Core\Constants\Options;
-
 /**
  * Tells the frontend which head payloads changed.
  *
@@ -25,29 +25,25 @@ use SEOPulse\Core\Constants\Options;
 final class HeadWebhook
 {
     public const EVENT = 'seopulse.head.invalidated';
-
-    /**
+/**
      * Scopes ordered by breadth; the broadest one queued wins.
      *
      * @var array<string, int>
      */
     private const RANK = ['post' => 1, 'content' => 2, 'global' => 3];
-
-    /**
+/**
      * Broadest scope queued in this request.
      *
      * @var string|null
      */
     private static ?string $scope = null;
-
-    /**
+/**
      * Frontend URLs queued in this request.
      *
      * @var string[]
      */
     private static array $urls = [];
-
-    /**
+/**
      * Queues an invalidation.
      *
      * @param string $scope "post", "content" or "global".
@@ -78,20 +74,15 @@ final class HeadWebhook
     {
         $endpoint = $this->endpoint();
         $secret   = $this->secret();
-
         if (null === self::$scope || '' === $endpoint || '' === $secret) {
             return;
         }
 
         $body = (string) wp_json_encode($this->build_body(self::$scope, array_values(array_unique(self::$urls))));
-
         self::$scope = null;
         self::$urls  = [];
-
-        // Safe variant: refuses private and loopback targets (SSRF).
-        wp_safe_remote_post(
-            $endpoint,
-            [
+// Safe variant: refuses private and loopback targets (SSRF).
+        wp_safe_remote_post($endpoint, [
                 'blocking'    => false,
                 'timeout'     => 5,
                 'redirection' => 0,
@@ -101,8 +92,7 @@ final class HeadWebhook
                     'X-SEOPulse-Signature' => $this->sign($body, $secret),
                 ],
                 'body'        => $body,
-            ],
-        );
+            ],);
     }
 
     /**
@@ -148,7 +138,6 @@ final class HeadWebhook
          * @param string $url Webhook URL, empty to disable.
          */
         $url = apply_filters('seopulse_head_webhook_url', $this->setting('headless_webhook_url'));
-
         return is_string($url) ? esc_url_raw(trim($url), ['http', 'https']) : '';
     }
 
@@ -166,7 +155,6 @@ final class HeadWebhook
          * @param string $secret Secret.
          */
         $secret = apply_filters('seopulse_head_webhook_secret', $this->setting('headless_webhook_secret'));
-
         return is_string($secret) ? $secret : '';
     }
 
@@ -179,7 +167,6 @@ final class HeadWebhook
     private function setting(string $key): string
     {
         $settings = get_option(Options::META_SEO_GLOBAL, []);
-
         return is_array($settings) && is_string($settings[$key] ?? null) ? $settings[$key] : '';
     }
 }

@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace SEOPulse\Services;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -44,38 +44,38 @@ class ImageAudit
     public function run(): array
     {
         $threshold = ImageSettings::size_threshold_bytes();
-        $usage     = $this->usage();
-        $used      = $usage['complete'] ? array_flip($usage['ids']) : [];
+        $usage = $this->usage();
+        $used = $usage['complete'] ? array_flip($usage['ids']) : [];
 
         $summary = [
-            'total'          => 0,
-            'missing_alt'    => 0,
-            'decorative'     => 0,
-            'poor_filename'  => 0,
-            'large_size'     => 0,
-            'unused'         => $usage['complete'] ? 0 : null,
-            'total_bytes'    => 0,
+            'total' => 0,
+            'missing_alt' => 0,
+            'decorative' => 0,
+            'poor_filename' => 0,
+            'large_size' => 0,
+            'unused' => $usage['complete'] ? 0 : null,
+            'total_bytes' => 0,
             'size_threshold' => $threshold,
-            'formats'        => [],
+            'formats' => [],
         ];
-        $items   = array_fill_keys(self::ISSUES, []);
-        $after   = 0;
+        $items = array_fill_keys(self::ISSUES, []);
+        $after = 0;
 
         do {
             $rows = $this->page($after, self::PAGE);
 
             foreach ($rows as $row) {
-                $id    = (int) $row['id'];
+                $id = (int) $row['id'];
                 $after = max($after, $id);
-                $file  = (string) $row['file'];
-                $name  = basename($file);
-                $ext   = strtolower((string) pathinfo($name, PATHINFO_EXTENSION));
-                $ext   = $ext === 'jpeg' ? 'jpg' : $ext;
-                $size  = $file !== '' ? $this->file_size($file) : 0;
+                $file = (string) $row['file'];
+                $name = basename($file);
+                $ext = strtolower((string) pathinfo($name, PATHINFO_EXTENSION));
+                $ext = $ext === 'jpeg' ? 'jpg' : $ext;
+                $size = $file !== '' ? $this->file_size($file) : 0;
 
                 ++$summary['total'];
                 $summary['total_bytes'] += $size;
-                $summary['formats'][ $ext ] = ($summary['formats'][ $ext ] ?? 0) + 1;
+                $summary['formats'][$ext] = ($summary['formats'][$ext] ?? 0) + 1;
 
                 $entry = ['id' => $id, 'file' => $file, 'alt' => (string) $row['alt'], 'size' => $size];
 
@@ -98,7 +98,7 @@ class ImageAudit
                     $items['large_size'][] = $entry;
                 }
 
-                if ($usage['complete'] && !isset($used[ $id ])) {
+                if ($usage['complete'] && !isset($used[$id])) {
                     ++$summary['unused'];
                     $items['unused'][] = $entry;
                 }
@@ -117,7 +117,9 @@ class ImageAudit
     {
         $index = new ImageUsageIndex();
 
-        return $index->is_complete() ? ['complete' => true, 'ids' => $index->used_ids()] : ['complete' => false, 'ids' => []];
+        return $index->is_complete()
+            ? ['complete' => true, 'ids' => $index->used_ids()]
+            : ['complete' => false, 'ids' => []];
     }
 
     /**
@@ -132,27 +134,31 @@ class ImageAudit
         $placeholders = ImageAltFiller::mime_placeholders();
 
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- placeholders are fixed %s tokens
+        // phpcs:disable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
         $rows = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT p.ID AS id, pm_file.meta_value AS file, pm_alt.meta_value AS alt, pm_deco.meta_value AS decorative
                  FROM {$wpdb->posts} p
                  LEFT JOIN {$wpdb->postmeta} pm_file ON p.ID = pm_file.post_id AND pm_file.meta_key = '_wp_attached_file'
                  LEFT JOIN {$wpdb->postmeta} pm_alt ON p.ID = pm_alt.post_id AND pm_alt.meta_key = '_wp_attachment_image_alt'
-                 LEFT JOIN {$wpdb->postmeta} pm_deco ON p.ID = pm_deco.post_id AND pm_deco.meta_key = '" . ImageMediaOptions::DECORATIVE . "'
+                 LEFT JOIN {$wpdb->postmeta} pm_deco ON p.ID = pm_deco.post_id AND pm_deco.meta_key = '" .
+                    ImageMediaOptions::DECORATIVE .
+                    "'
                  WHERE p.post_type = 'attachment' AND p.post_status = 'inherit'
                    AND p.post_mime_type IN ({$placeholders}) AND p.ID > %d
                  GROUP BY p.ID ORDER BY p.ID ASC LIMIT %d",
                 ...array_merge(ImageAltFiller::mime_types(), [$after_id, $limit]),
             ),
         );
+        // phpcs:enable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
         $out = [];
 
         foreach (is_array($rows) ? $rows : [] as $row) {
             $out[] = [
-                'id'         => (int) $row->id,
-                'file'       => (string) $row->file,
-                'alt'        => (string) $row->alt,
+                'id' => (int) $row->id,
+                'file' => (string) $row->file,
+                'alt' => (string) $row->alt,
                 'decorative' => (string) $row->decorative !== '',
             ];
         }
@@ -166,7 +172,7 @@ class ImageAudit
     protected function file_size(string $relative): int
     {
         $uploads = wp_get_upload_dir();
-        $path    = rtrim((string) ($uploads['basedir'] ?? ''), '/') . '/' . $relative;
+        $path = rtrim((string) ($uploads['basedir'] ?? ''), '/') . '/' . $relative;
 
         return is_file($path) ? (int) filesize($path) : 0;
     }

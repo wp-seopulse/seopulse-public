@@ -19,7 +19,7 @@ use SEOPulse\Core\Database\UrlHash;
 use SEOPulse\Core\Csv\CsvEscaper;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 // phpcs:disable WordPress.DB.PreparedSQLPlaceholders -- Dynamic placeholder counts via array_fill() and spread params; values always go through $wpdb->prepare().
@@ -32,12 +32,12 @@ class Monitor404Repository
     public function __construct()
     {
         global $wpdb;
-        $this->table      = $wpdb->prefix . 'seopulse_404_logs';
+        $this->table = $wpdb->prefix . 'seopulse_404_logs';
         $this->statsTable = $wpdb->prefix . 'seopulse_404_stats';
 
         // Register custom tables on $wpdb so they are recognised as safe
         // identifiers by WordPress coding standards (same as $wpdb->posts).
-        $wpdb->seopulse_404_logs  = $this->table;
+        $wpdb->seopulse_404_logs = $this->table;
         $wpdb->seopulse_404_stats = $this->statsTable;
     }
 
@@ -65,56 +65,56 @@ class Monitor404Repository
     {
         global $wpdb;
 
-        $status    = sanitize_text_field($args['status'] ?? '');
-        $search    = sanitize_text_field($args['search'] ?? '');
-        $sort_by   = $args['sort_by'] ?? 'last_hit';
-        $order     = strtoupper($args['order'] ?? 'DESC') === 'ASC' ? 'ASC' : 'DESC';
-        $page      = max(1, (int) ($args['page'] ?? 1));
-        $per_page  = min(200, max(1, (int) ($args['per_page'] ?? 25)));
-        $offset    = ($page - 1) * $per_page;
-        $is_bot    = isset($args['is_bot']) ? (int) $args['is_bot'] : null;
+        $status = sanitize_text_field($args['status'] ?? '');
+        $search = sanitize_text_field($args['search'] ?? '');
+        $sort_by = $args['sort_by'] ?? 'last_hit';
+        $order = strtoupper($args['order'] ?? 'DESC') === 'ASC' ? 'ASC' : 'DESC';
+        $page = max(1, (int) ($args['page'] ?? 1));
+        $per_page = min(200, max(1, (int) ($args['per_page'] ?? 25)));
+        $offset = ($page - 1) * $per_page;
+        $is_bot = isset($args['is_bot']) ? (int) $args['is_bot'] : null;
         $date_from = $args['date_from'] ?? '';
-        $date_to   = $args['date_to'] ?? '';
+        $date_to = $args['date_to'] ?? '';
 
         // Allowlisted ORDER BY — fully maps column + direction to hardcoded SQL.
         $allowed_columns = [
-            'url'      => 'url',
-            'hits'     => 'hits',
+            'url' => 'url',
+            'hits' => 'hits',
             'first_hit' => 'first_hit',
             'last_hit' => 'last_hit',
-            'status'   => 'status',
-            'is_bot'   => 'is_bot',
+            'status' => 'status',
+            'is_bot' => 'is_bot',
         ];
         $safe_column = $allowed_columns[$sort_by] ?? 'last_hit';
         $order_by_sql = $safe_column . ' ' . $order;
 
-        $where  = ['1=1'];
+        $where = ['1=1'];
         $params = [];
 
         if ($status !== '') {
-            $where[]  = 'status = %s';
+            $where[] = 'status = %s';
             $params[] = $status;
         }
 
         if ($search !== '') {
-            $where[]  = '(url LIKE %s OR referrer LIKE %s)';
-            $like     = '%' . $wpdb->esc_like($search) . '%';
+            $where[] = '(url LIKE %s OR referrer LIKE %s)';
+            $like = '%' . $wpdb->esc_like($search) . '%';
             $params[] = $like;
             $params[] = $like;
         }
 
         if ($is_bot !== null) {
-            $where[]  = 'is_bot = %d';
+            $where[] = 'is_bot = %d';
             $params[] = $is_bot;
         }
 
         if ($date_from !== '') {
-            $where[]  = 'last_hit >= %s';
+            $where[] = 'last_hit >= %s';
             $params[] = sanitize_text_field($date_from) . ' 00:00:00';
         }
 
         if ($date_to !== '') {
-            $where[]  = 'last_hit <= %s';
+            $where[] = 'last_hit <= %s';
             $params[] = sanitize_text_field($date_to) . ' 23:59:59';
         }
 
@@ -122,12 +122,11 @@ class Monitor404Repository
 
         if (!empty($params)) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where_clause is built from hardcoded SQL fragments with placeholders.
+            // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
             $total = (int) $wpdb->get_var(
-                $wpdb->prepare(
-                    "SELECT COUNT(*) FROM `{$wpdb->seopulse_404_logs}` WHERE {$where_clause}",
-                    ...$params,
-                ),
+                $wpdb->prepare("SELECT COUNT(*) FROM `{$wpdb->seopulse_404_logs}` WHERE {$where_clause}", ...$params),
             );
+            // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         } else {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery
             $total = (int) $wpdb->get_var(
@@ -137,6 +136,7 @@ class Monitor404Repository
 
         $queryParams = array_merge($params, [$per_page, $offset]);
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where_clause is built from hardcoded fragments; $order_by_sql is fully allowlisted.
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
         $items = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT * FROM `{$wpdb->seopulse_404_logs}` WHERE {$where_clause} ORDER BY {$order_by_sql} LIMIT %d OFFSET %d",
@@ -144,6 +144,7 @@ class Monitor404Repository
             ),
             ARRAY_A,
         );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
         return [
             'items' => $items ?: [],
@@ -160,10 +161,7 @@ class Monitor404Repository
         global $wpdb;
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        $row = $wpdb->get_row(
-            $wpdb->prepare("SELECT * FROM `{$wpdb->seopulse_404_logs}` WHERE id = %d", $id),
-            ARRAY_A,
-        );
+        $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM `{$wpdb->seopulse_404_logs}` WHERE id = %d", $id), ARRAY_A);
 
         return $row ?: null;
     }
@@ -237,20 +235,21 @@ class Monitor404Repository
         global $wpdb;
 
         $conditions = ["status = 'active'"];
-        $params     = [];
+        $params = [];
 
         if ($botsOnly) {
             $conditions[] = 'is_bot = %d';
-            $params[]     = 1;
+            $params[] = 1;
         } elseif ($humansOnly) {
             $conditions[] = 'is_bot = %d';
-            $params[]     = 0;
+            $params[] = 0;
         }
 
         $where_clause = implode(' AND ', $conditions);
-        $params[]     = $limit;
+        $params[] = $limit;
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where_clause is built from hardcoded SQL fragments with placeholders.
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
         return $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT url, hits, last_hit, is_bot, bot_name, suggestion, suggestion_score
@@ -261,7 +260,9 @@ class Monitor404Repository
                 ...$params,
             ),
             ARRAY_A,
-        ) ?: [];
+        ) ?:
+            [];
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
     }
 
     /**
@@ -283,7 +284,8 @@ class Monitor404Repository
                 $limit,
             ),
             ARRAY_A,
-        ) ?: [];
+        ) ?:
+            [];
     }
 
     /**
@@ -308,7 +310,8 @@ class Monitor404Repository
                 $since,
             ),
             ARRAY_A,
-        ) ?: [];
+        ) ?:
+            [];
     }
 
     /**
@@ -336,12 +339,12 @@ class Monitor404Repository
         );
 
         return [
-            'total_hits'  => (int) ($row['total_hits'] ?? 0),
+            'total_hits' => (int) ($row['total_hits'] ?? 0),
             'unique_urls' => (int) ($row['unique_urls'] ?? 0),
-            'active'      => (int) ($row['active_count'] ?? 0),
-            'redirected'  => (int) ($row['redirected_count'] ?? 0),
-            'ignored'     => (int) ($row['ignored_count'] ?? 0),
-            'bot_hits'    => (int) ($row['bot_hits'] ?? 0),
+            'active' => (int) ($row['active_count'] ?? 0),
+            'redirected' => (int) ($row['redirected_count'] ?? 0),
+            'ignored' => (int) ($row['ignored_count'] ?? 0),
+            'bot_hits' => (int) ($row['bot_hits'] ?? 0),
         ];
     }
 
@@ -376,7 +379,7 @@ class Monitor404Repository
         $maxHits = max($maxHits, 1);
 
         $homeHost = wp_parse_url(home_url(), PHP_URL_HOST);
-        $now      = time();
+        $now = time();
 
         $spamPatterns = [
             '/wp-login',
@@ -391,10 +394,10 @@ class Monitor404Repository
         ];
 
         foreach ($result['items'] as &$item) {
-            $hits  = max(1, (int) ($item['hits'] ?? 1));
+            $hits = max(1, (int) ($item['hits'] ?? 1));
             $isBot = (int) ($item['is_bot'] ?? 0);
-            $ref   = $item['referrer'] ?? '';
-            $url   = $item['url'] ?? '';
+            $ref = $item['referrer'] ?? '';
+            $url = $item['url'] ?? '';
 
             // Hit score (0-35)
             $hitScore = (log($hits + 1) / log($maxHits + 1)) * 35;
@@ -402,14 +405,14 @@ class Monitor404Repository
             // Referrer score (0-25)
             $refScore = 0;
             if (!empty($ref)) {
-                $refHost  = wp_parse_url($ref, PHP_URL_HOST) ?: '';
-                $refScore = ($refHost !== '' && $refHost !== $homeHost) ? 25 : 15;
+                $refHost = wp_parse_url($ref, PHP_URL_HOST) ?: '';
+                $refScore = $refHost !== '' && $refHost !== $homeHost ? 25 : 15;
             }
 
             // Recency score (0-20)
             $recencyScore = 0;
             if (!empty($item['last_hit'])) {
-                $daysSince    = max(0, ($now - strtotime($item['last_hit'])) / 86400);
+                $daysSince = max(0, ($now - strtotime($item['last_hit'])) / 86400);
                 $recencyScore = $daysSince <= 7 ? (1 - $daysSince / 7) * 20 : 0;
             }
 
@@ -419,7 +422,7 @@ class Monitor404Repository
             // Recurrence span (0-10)
             $spanScore = 0;
             if (!empty($item['first_hit']) && !empty($item['last_hit'])) {
-                $spanDays  = max(0, (strtotime($item['last_hit']) - strtotime($item['first_hit'])) / 86400);
+                $spanDays = max(0, (strtotime($item['last_hit']) - strtotime($item['first_hit'])) / 86400);
                 $spanScore = min(10, $spanDays);
             }
 
@@ -427,7 +430,7 @@ class Monitor404Repository
 
             // Classification
             $category = 'unknown';
-            $isSpam   = false;
+            $isSpam = false;
             foreach ($spamPatterns as $pat) {
                 if (stripos($url, $pat) !== false) {
                     $isSpam = true;
@@ -440,22 +443,22 @@ class Monitor404Repository
             } elseif ($isBot && empty($ref)) {
                 $category = 'crawler_artifact';
             } elseif (!empty($ref)) {
-                $refHost  = wp_parse_url($ref, PHP_URL_HOST) ?: '';
-                $category = ($refHost === $homeHost) ? 'broken_internal' : 'external_broken';
+                $refHost = wp_parse_url($ref, PHP_URL_HOST) ?: '';
+                $category = $refHost === $homeHost ? 'broken_internal' : 'external_broken';
             } else {
                 $category = 'removed_content';
             }
 
             $item['severity_score'] = $score;
             $item['severity_level'] = $score >= 70 ? 'critical' : ($score >= 40 ? 'warning' : 'low');
-            $item['category']       = $category;
+            $item['category'] = $category;
         }
         unset($item);
 
         // Sort by severity if requested
         if (($args['sort_by'] ?? '') === 'severity_score') {
             $order = strtoupper($args['order'] ?? 'DESC') === 'ASC' ? 1 : -1;
-            usort($result['items'], fn ($a, $b) => ($a['severity_score'] <=> $b['severity_score']) * $order);
+            usort($result['items'], fn($a, $b) => ($a['severity_score'] <=> $b['severity_score']) * $order);
         }
 
         return $result;
@@ -466,19 +469,17 @@ class Monitor404Repository
      */
     public function getPrioritized(int $limit = 20, string $category = ''): array
     {
-        $result = $this->getAllWithSeverity(
-            [
-                'status'   => 'active',
-                'sort_by'  => 'severity_score',
-                'order'    => 'DESC',
-                'per_page' => 200,
-            ],
-        );
+        $result = $this->getAllWithSeverity([
+            'status' => 'active',
+            'sort_by' => 'severity_score',
+            'order' => 'DESC',
+            'per_page' => 200,
+        ]);
 
         $items = $result['items'] ?? [];
 
         if ($category !== '') {
-            $items = array_filter($items, fn ($i) => ($i['category'] ?? '') === $category);
+            $items = array_filter($items, fn($i) => ($i['category'] ?? '') === $category);
             $items = array_values($items);
         }
 
@@ -500,7 +501,7 @@ class Monitor404Repository
         return (bool) $wpdb->update(
             $this->table,
             [
-                'status'      => 'redirected',
+                'status' => 'redirected',
                 'redirect_id' => $redirect_id,
             ],
             ['id' => $id],
@@ -520,7 +521,7 @@ class Monitor404Repository
         return (bool) $wpdb->update(
             $this->table,
             [
-                'status'         => 'ignored',
+                'status' => 'ignored',
                 'ignored_reason' => substr($reason, 0, 255),
             ],
             ['id' => $id],
@@ -540,7 +541,7 @@ class Monitor404Repository
         return (bool) $wpdb->update(
             $this->table,
             [
-                'suggestion'       => substr($suggestionUrl, 0, 2048),
+                'suggestion' => substr($suggestionUrl, 0, 2048),
                 'suggestion_score' => min(100, max(0, $score)),
             ],
             ['id' => $id],
@@ -571,16 +572,15 @@ class Monitor404Repository
 
         global $wpdb;
 
-        $ids          = array_map('intval', $ids);
+        $ids = array_map('intval', $ids);
         $placeholders = implode(',', array_fill(0, count($ids), '%d'));
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
         return (int) $wpdb->query(
-            $wpdb->prepare(
-                "DELETE FROM `{$wpdb->seopulse_404_logs}` WHERE id IN ({$placeholders})",
-                ...$ids,
-            ),
+            $wpdb->prepare("DELETE FROM `{$wpdb->seopulse_404_logs}` WHERE id IN ({$placeholders})", ...$ids),
         );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
     }
 
     /**
@@ -594,16 +594,18 @@ class Monitor404Repository
 
         global $wpdb;
 
-        $ids          = array_map('intval', $ids);
+        $ids = array_map('intval', $ids);
         $placeholders = implode(',', array_fill(0, count($ids), '%d'));
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
         return (int) $wpdb->query(
             $wpdb->prepare(
                 "UPDATE `{$wpdb->seopulse_404_logs}` SET status='ignored' WHERE id IN ({$placeholders})",
                 ...$ids,
             ),
         );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
     }
 
     /**
@@ -614,9 +616,7 @@ class Monitor404Repository
         global $wpdb;
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        return (int) $wpdb->get_var(
-            $wpdb->prepare("SELECT COUNT(*) FROM `{$wpdb->seopulse_404_logs}` WHERE 1=%d", 1),
-        );
+        return (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM `{$wpdb->seopulse_404_logs}` WHERE 1=%d", 1));
     }
 
     /**
@@ -686,9 +686,7 @@ class Monitor404Repository
         global $wpdb;
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        return (bool) $wpdb->query(
-            $wpdb->prepare("DELETE FROM `{$wpdb->seopulse_404_logs}` WHERE 1=%d", 1),
-        );
+        return (bool) $wpdb->query($wpdb->prepare("DELETE FROM `{$wpdb->seopulse_404_logs}` WHERE 1=%d", 1));
     }
 
     // =========================================================================
@@ -720,9 +718,21 @@ class Monitor404Repository
             return '';
         }
 
-        fputcsv($handle, ['ID', 'URL', 'Referrer', 'User Agent', 'Hits', 'First Hit', 'Last Hit', 'Status', 'Is Bot', 'Bot Name', 'Suggestion']);
+        fputcsv($handle, [
+            'ID',
+            'URL',
+            'Referrer',
+            'User Agent',
+            'Hits',
+            'First Hit',
+            'Last Hit',
+            'Status',
+            'Is Bot',
+            'Bot Name',
+            'Suggestion',
+        ]);
 
-        foreach (($items ?: []) as $row) {
+        foreach ($items ?: [] as $row) {
             fputcsv(
                 $handle,
                 CsvEscaper::row([
@@ -799,21 +809,22 @@ class Monitor404Repository
             ARRAY_A,
         );
 
-        $totalHits  = (int) ($row['total_hits'] ?? 0);
+        $totalHits = (int) ($row['total_hits'] ?? 0);
         $uniqueUrls = (int) ($row['unique_urls'] ?? 0);
-        $botHits    = (int) ($row['bot_hits'] ?? 0);
-        $humanHits  = (int) ($row['human_hits'] ?? 0);
+        $botHits = (int) ($row['bot_hits'] ?? 0);
+        $humanHits = (int) ($row['human_hits'] ?? 0);
 
         // Find top URL for that day
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        $topUrl = $wpdb->get_var(
-            $wpdb->prepare(
-                "SELECT url FROM `{$wpdb->seopulse_404_logs}`
+        $topUrl =
+            $wpdb->get_var(
+                $wpdb->prepare(
+                    "SELECT url FROM `{$wpdb->seopulse_404_logs}`
                  WHERE DATE(last_hit) = %s
                  ORDER BY hits DESC LIMIT 1",
-                $yesterday,
-            ),
-        ) ?? '';
+                    $yesterday,
+                ),
+            ) ?? '';
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         $wpdb->query(
@@ -848,16 +859,18 @@ class Monitor404Repository
         $since = gmdate('Y-m-d', strtotime("-{$days} days"));
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        $aggregated = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT stat_date AS date, total_hits AS hits, unique_urls, bot_hits, human_hits
+        $aggregated =
+            $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT stat_date AS date, total_hits AS hits, unique_urls, bot_hits, human_hits
                  FROM `{$wpdb->seopulse_404_stats}`
                  WHERE stat_date >= %s
                  ORDER BY stat_date ASC",
-                $since,
-            ),
-            ARRAY_A,
-        ) ?: [];
+                    $since,
+                ),
+                ARRAY_A,
+            ) ?:
+            [];
 
         // Get today's live data (not yet aggregated)
         $today = gmdate('Y-m-d');
@@ -899,15 +912,12 @@ class Monitor404Repository
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         $newCount = (int) $wpdb->get_var(
-            $wpdb->prepare(
-                "SELECT COUNT(*) FROM `{$wpdb->seopulse_404_logs}` WHERE first_hit >= %s",
-                $since,
-            ),
+            $wpdb->prepare("SELECT COUNT(*) FROM `{$wpdb->seopulse_404_logs}` WHERE first_hit >= %s", $since),
         );
 
         return [
-            'new_count'     => $newCount,
-            'top_urls'      => $this->getTopUrls(10, false, true),
+            'new_count' => $newCount,
+            'top_urls' => $this->getTopUrls(10, false, true),
             'top_referrers' => $this->getTopReferrers(5),
         ];
     }

@@ -17,7 +17,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class WpdbKeywordUsageStore implements KeywordUsageStore
@@ -40,23 +40,24 @@ final class WpdbKeywordUsageStore implements KeywordUsageStore
 
         $limit = max(1, min(50, $limit));
 
-        $keyMarks    = implode(',', array_fill(0, count($indexKeys), '%s'));
+        $keyMarks = implode(',', array_fill(0, count($indexKeys), '%s'));
         $statusMarks = implode(',', array_fill(0, count($this->statuses), '%s'));
-        $typeMarks   = implode(',', array_fill(0, count($this->postTypes), '%s'));
+        $typeMarks = implode(',', array_fill(0, count($this->postTypes), '%s'));
 
         $args = [KeywordIndex::INDEX_PREFIX, KeywordIndex::MAIN_PREFIX];
         $args = array_merge($args, $indexKeys, [$normalizedKeyword], $this->statuses, $this->postTypes);
 
         $excludeSql = '';
-        $excludeIds = array_values(array_filter(array_map('intval', $excludeIds), static fn (int $id): bool => $id > 0));
+        $excludeIds = array_values(array_filter(array_map('intval', $excludeIds), static fn(int $id): bool => $id > 0));
         if ($excludeIds !== []) {
             $excludeSql = ' AND pm.post_id NOT IN (' . implode(',', array_fill(0, count($excludeIds), '%d')) . ')';
-            $args       = array_merge($args, $excludeIds);
+            $args = array_merge($args, $excludeIds);
         }
 
         $args[] = $limit;
 
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- placeholders are generated above, values are passed to prepare().
+        // phpcs:disable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- table names and fixed SQL fragments only; values go through prepare().
         $sql = $wpdb->prepare(
             "SELECT pm.post_id AS post_id, MAX(mm.meta_id IS NOT NULL) AS is_primary
              FROM {$wpdb->postmeta} pm
@@ -72,9 +73,11 @@ final class WpdbKeywordUsageStore implements KeywordUsageStore
              LIMIT %d",
             $args,
         );
+        // phpcs:enable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
         // phpcs:enable
 
-        $rows = $wpdb->get_results((string) $sql, ARRAY_A); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- the index is read live on purpose: a cached answer would be wrong right after an edit.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- the index is read live on purpose: a cached answer would be wrong right after an edit. table names and fixed SQL fragments only; values go through prepare().
+        $rows = $wpdb->get_results((string) $sql, ARRAY_A);
 
         $out = [];
         foreach ((array) $rows as $row) {

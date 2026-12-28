@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Sitemap;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Cache\ObjectCache;
@@ -26,11 +26,11 @@ final class HtmlSitemap
 {
     public const SHORTCODE = 'seopulse_html_sitemap';
 
-    private const BLOCK_NAME      = 'seopulse/html-sitemap';
-    private const CACHE_GROUP     = 'seopulse_html_sitemap';
-    private const VERSION_OPTION  = 'seopulse_html_sitemap_version';
-    private const CACHE_TTL       = 12 * HOUR_IN_SECONDS;
-    private const MAX_LIMIT       = 5000;
+    private const BLOCK_NAME = 'seopulse/html-sitemap';
+    private const CACHE_GROUP = 'seopulse_html_sitemap';
+    private const VERSION_OPTION = 'seopulse_html_sitemap_version';
+    private const CACHE_TTL = 12 * HOUR_IN_SECONDS;
+    private const MAX_LIMIT = 5000;
 
     private SitemapIndexability $indexability;
 
@@ -83,17 +83,15 @@ final class HtmlSitemap
      */
     public function renderBlock(array $attributes): string
     {
-        return $this->render(
-            [
-                'post_types'         => $attributes['postTypes'] ?? '',
-                'exclude_post_types' => $attributes['excludePostTypes'] ?? '',
-                'taxonomies'         => $attributes['taxonomies'] ?? 'category',
-                'exclude_terms'      => $attributes['excludeTerms'] ?? '',
-                'exclude_ids'        => $attributes['excludeIds'] ?? '',
-                'show_date'          => !empty($attributes['showDate']) ? '1' : '0',
-                'limit'              => $attributes['limit'] ?? 500,
-            ],
-        );
+        return $this->render([
+            'post_types' => $attributes['postTypes'] ?? '',
+            'exclude_post_types' => $attributes['excludePostTypes'] ?? '',
+            'taxonomies' => $attributes['taxonomies'] ?? 'category',
+            'exclude_terms' => $attributes['excludeTerms'] ?? '',
+            'exclude_ids' => $attributes['excludeIds'] ?? '',
+            'show_date' => !empty($attributes['showDate']) ? '1' : '0',
+            'limit' => $attributes['limit'] ?? 500,
+        ]);
     }
 
     /**
@@ -104,7 +102,7 @@ final class HtmlSitemap
     public function render(array $atts): string
     {
         $args = $this->normalize($atts);
-        $key  = 'seopulse_hs_' . md5((string) wp_json_encode([$this->version(), get_locale(), $args]));
+        $key = 'seopulse_hs_' . md5((string) wp_json_encode([$this->version(), get_locale(), $args]));
 
         $cached = $this->cacheGet($key);
 
@@ -140,49 +138,46 @@ final class HtmlSitemap
 
     /**
      * @param array<string, mixed> $atts Raw attributes.
-     * @return array{post_types: string[], taxonomies: string[], exclude_terms: array<string, int[]>, exclude_ids: int[], show_date: bool, limit: int}
+     * @return array{post_types: string[], taxonomies: string[], exclude_terms: array<string, int[]>, exclude_ids:
+     *     int[], show_date: bool, limit: int}
      */
     private function normalize(array $atts): array
     {
         $atts = shortcode_atts(
             [
-                'post_types'         => '',
+                'post_types' => '',
                 'exclude_post_types' => '',
-                'taxonomies'         => 'category',
-                'exclude_terms'      => '',
-                'exclude_ids'        => '',
-                'show_date'          => '0',
-                'limit'              => 500,
+                'taxonomies' => 'category',
+                'exclude_terms' => '',
+                'exclude_ids' => '',
+                'show_date' => '0',
+                'limit' => 500,
             ],
             $atts,
             self::SHORTCODE,
         );
 
         $requested = array_map('sanitize_key', $this->csv((string) $atts['post_types']));
-        $excluded  = array_map('sanitize_key', $this->csv((string) $atts['exclude_post_types']));
+        $excluded = array_map('sanitize_key', $this->csv((string) $atts['exclude_post_types']));
 
         $post_types = $requested !== [] ? $requested : $this->defaultPostTypes();
         $post_types = array_values(
-            array_filter(
-                array_diff($post_types, $excluded),
-                static function (string $pt): bool {
-                    $object = get_post_type_object($pt);
+            array_filter(array_diff($post_types, $excluded), static function (string $pt): bool {
+                $object = get_post_type_object($pt);
 
-                    return $object !== null && $object->public && $pt !== 'attachment';
-                },
-            ),
+                return $object !== null && $object->public && $pt !== 'attachment';
+            }),
         );
         sort($post_types);
 
         $taxonomies = array_values(
-            array_filter(
-                array_map('sanitize_key', $this->csv((string) $atts['taxonomies'])),
-                static function (string $tax): bool {
-                    $object = get_taxonomy($tax);
+            array_filter(array_map('sanitize_key', $this->csv((string) $atts['taxonomies'])), static function (
+                string $tax,
+            ): bool {
+                $object = get_taxonomy($tax);
 
-                    return $object !== false && $object->public;
-                },
-            ),
+                return $object !== false && $object->public;
+            }),
         );
         sort($taxonomies);
 
@@ -190,12 +185,12 @@ final class HtmlSitemap
         sort($ids);
 
         return [
-            'post_types'    => $post_types,
-            'taxonomies'    => $taxonomies,
+            'post_types' => $post_types,
+            'taxonomies' => $taxonomies,
             'exclude_terms' => $this->resolveExcludedTerms($this->csv((string) $atts['exclude_terms'])),
-            'exclude_ids'   => $ids,
-            'show_date'     => filter_var($atts['show_date'], FILTER_VALIDATE_BOOLEAN),
-            'limit'         => max(1, min(self::MAX_LIMIT, absint($atts['limit']))),
+            'exclude_ids' => $ids,
+            'show_date' => filter_var($atts['show_date'], FILTER_VALIDATE_BOOLEAN),
+            'limit' => max(1, min(self::MAX_LIMIT, absint($atts['limit']))),
         ];
     }
 
@@ -211,7 +206,7 @@ final class HtmlSitemap
             return [];
         }
 
-        $ids   = [];
+        $ids = [];
         $slugs = [];
 
         foreach ($tokens as $token) {
@@ -222,8 +217,8 @@ final class HtmlSitemap
             }
         }
 
-        $base  = [
-            'taxonomy'   => array_values(get_taxonomies(['public' => true])),
+        $base = [
+            'taxonomy' => array_values(get_taxonomies(['public' => true])),
             'hide_empty' => false,
         ];
         $terms = [];
@@ -240,14 +235,14 @@ final class HtmlSitemap
 
         foreach ($terms as $term) {
             if ($term instanceof WP_Term) {
-                $grouped[ $term->taxonomy ][] = $term->term_id;
+                $grouped[$term->taxonomy][] = $term->term_id;
             }
         }
 
         foreach ($grouped as $taxonomy => $term_ids) {
             $term_ids = array_values(array_unique($term_ids));
             sort($term_ids);
-            $grouped[ $taxonomy ] = $term_ids;
+            $grouped[$taxonomy] = $term_ids;
         }
 
         ksort($grouped);
@@ -268,8 +263,8 @@ final class HtmlSitemap
         return array_values(
             array_filter(
                 get_post_types(['public' => true], 'names'),
-                static fn (string $pt): bool => isset($options[ "enable_{$pt}" ])
-                    ? !empty($options[ "enable_{$pt}" ])
+                static fn(string $pt): bool => isset($options["enable_{$pt}"])
+                    ? !empty($options["enable_{$pt}"])
                     : in_array($pt, ['post', 'page'], true),
             ),
         );
@@ -303,16 +298,16 @@ final class HtmlSitemap
     private function buildPostGroup(string $post_type, array $args): string
     {
         $query = [
-            'post_type'              => $post_type,
-            'post_status'            => 'publish',
-            'has_password'           => false,
-            'posts_per_page'         => $args['limit'],
-            'orderby'                => 'title',
-            'order'                  => 'ASC',
-            'post__not_in'           => array_merge($args['exclude_ids'], \SEOPulse\Services\WooCommerceSystemPages::ids()),
-            'no_found_rows'          => true,
+            'post_type' => $post_type,
+            'post_status' => 'publish',
+            'has_password' => false,
+            'posts_per_page' => $args['limit'],
+            'orderby' => 'title',
+            'order' => 'ASC',
+            'post__not_in' => array_merge($args['exclude_ids'], \SEOPulse\Services\WooCommerceSystemPages::ids()),
+            'no_found_rows' => true,
             'update_post_term_cache' => false,
-            'suppress_filters'       => false,
+            'suppress_filters' => false,
         ];
 
         $tax_query = [];
@@ -321,8 +316,8 @@ final class HtmlSitemap
             if (is_object_in_taxonomy($post_type, $taxonomy)) {
                 $tax_query[] = [
                     'taxonomy' => $taxonomy,
-                    'field'    => 'term_id',
-                    'terms'    => $term_ids,
+                    'field' => 'term_id',
+                    'terms' => $term_ids,
                     'operator' => 'NOT IN',
                 ];
             }
@@ -335,7 +330,7 @@ final class HtmlSitemap
         $items = '';
 
         foreach (get_posts($query) as $post) {
-            if (!$post instanceof WP_Post || !$this->indexability->isPostIndexable($post)) {
+            if (!($post instanceof WP_Post) || !$this->indexability->isPostIndexable($post)) {
                 continue;
             }
 
@@ -367,20 +362,18 @@ final class HtmlSitemap
      */
     private function buildTermGroup(string $taxonomy, array $args): string
     {
-        $terms = get_terms(
-            [
-                'taxonomy'   => $taxonomy,
-                'hide_empty' => true,
-                'orderby'    => 'name',
-                'number'     => $args['limit'],
-                'exclude'    => $args['exclude_terms'][ $taxonomy ] ?? [],
-            ],
-        );
+        $terms = get_terms([
+            'taxonomy' => $taxonomy,
+            'hide_empty' => true,
+            'orderby' => 'name',
+            'number' => $args['limit'],
+            'exclude' => $args['exclude_terms'][$taxonomy] ?? [],
+        ]);
 
         $items = '';
 
         foreach (is_array($terms) ? $terms : [] as $term) {
-            if (!$term instanceof WP_Term || !$this->indexability->isTermIndexable($term)) {
+            if (!($term instanceof WP_Term) || !$this->indexability->isTermIndexable($term)) {
                 continue;
             }
 
@@ -405,7 +398,8 @@ final class HtmlSitemap
         }
 
         return sprintf(
-            '<section class="seopulse-html-sitemap__group seopulse-html-sitemap__group--%1$s"><h2 class="seopulse-html-sitemap__title">%2$s</h2><ul>%3$s</ul></section>',
+            '<section class="seopulse-html-sitemap__group seopulse-html-sitemap__group--%1$s"><h2 '
+                . 'class="seopulse-html-sitemap__title">%2$s</h2><ul>%3$s</ul></section>',
             esc_attr($slug),
             esc_html($label),
             $items,
@@ -419,7 +413,7 @@ final class HtmlSitemap
     {
         return array_values(
             array_unique(
-                array_filter(array_map('trim', explode(',', $value)), static fn (string $v): bool => $v !== ''),
+                array_filter(array_map('trim', explode(',', $value)), static fn(string $v): bool => $v !== ''),
             ),
         );
     }

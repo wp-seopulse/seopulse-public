@@ -19,7 +19,7 @@ use WP_REST_Request;
 use WP_REST_Response;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -34,40 +34,33 @@ class SchemaController extends RestController
      */
     public function register_routes(): void
     {
-        register_rest_route(
-            $this->namespace,
-            '/schema/types',
-            [
-                'methods'             => 'GET',
-                'callback'            => [$this, 'get_types'],
-                'permission_callback' => [$this, 'check_permissions'],
-            ],
-        );
+        register_rest_route($this->namespace, '/schema/types', [
+            'methods' => 'GET',
+            'callback' => [$this, 'get_types'],
+            'permission_callback' => [$this, 'check_permissions'],
+        ]);
 
-        register_rest_route(
-            $this->namespace,
-            '/posts/(?P<post_id>\d+)/schema',
+        register_rest_route($this->namespace, '/posts/(?P<post_id>\d+)/schema', [
             [
-                [
-                    'methods'             => 'GET',
-                    'callback'            => [$this, 'get_schema'],
-                    'permission_callback' => [$this, 'check_permissions'],
-                    'args'                => [
-                        'post_id' => ['type' => 'integer', 'required' => true],
-                    ],
-                ],
-                [
-                    'methods'             => 'POST',
-                    'callback'            => [$this, 'update_schema'],
-                    'permission_callback' => [$this, 'check_permissions'],
-                    'args'                => [
-                        'post_id' => ['type' => 'integer', 'required' => true],
-                        'type'    => ['type' => 'string', 'required' => true],
-                        'data'    => ['type' => 'object', 'required' => false],
-                    ],
+                'methods' => 'GET',
+                'callback' => [$this, 'get_schema'],
+                'permission_callback' => [$this, 'check_permissions'],
+                'args' => [
+                    'post_id' => ['type' => 'integer', 'required' => true],
                 ],
             ],
-        );
+            [
+                'methods' => 'POST',
+                'callback' => [$this, 'update_schema'],
+                'permission_callback' => [$this, 'check_permissions'],
+                'args' => [
+                    'post_id' => ['type' => 'integer', 'required' => true],
+                    'type' => ['type' => 'string', 'required' => false],
+                    'data' => ['type' => 'object', 'required' => false],
+                    'schemas' => ['type' => 'array', 'required' => false],
+                ],
+            ],
+        ]);
     }
 
     /**
@@ -101,7 +94,7 @@ class SchemaController extends RestController
             return $post;
         }
 
-        return $this->success($this->payload($post, SchemaCatalog::get($post->ID)));
+        return $this->success($this->payload($post, SchemaCatalog::all($post->ID)));
     }
 
     /**
@@ -121,16 +114,27 @@ class SchemaController extends RestController
             return $post;
         }
 
-        $type = sanitize_text_field((string) $request->get_param('type'));
-        $data = $request->get_param('data');
+        // `schemas` is the list of the post; `type` and `data` is the single schema older clients send.
+        $schemas = $request->get_param('schemas');
 
-        if ($type !== '' && !SchemaCatalog::has_type($type)) {
-            return $this->error(__('Unknown schema type.', 'seopulse'), 400);
+        if (!is_array($schemas)) {
+            $schemas = [
+                [
+                    'type' => sanitize_text_field((string) $request->get_param('type')),
+                    'data' => $request->get_param('data'),
+                ],
+            ];
         }
 
-        $saved = SchemaCatalog::save($post->ID, $type, is_array($data) ? $data : []);
+        foreach ($schemas as $schema) {
+            $type = is_array($schema) && isset($schema['type']) ? (string) $schema['type'] : '';
 
-        return $this->success($this->payload($post, $saved));
+            if ($type !== '' && !SchemaCatalog::has_type($type)) {
+                return $this->error(__('Unknown schema type.', 'seopulse'), 400);
+            }
+        }
+
+        return $this->success($this->payload($post, SchemaCatalog::save_all($post->ID, $schemas)));
     }
 
     /**
@@ -143,9 +147,9 @@ class SchemaController extends RestController
     private function resolve_post(WP_REST_Request $request)
     {
         $post_id = (int) $request->get_param('post_id');
-        $post    = get_post($post_id);
+        $post = get_post($post_id);
 
-        if (!$post instanceof \WP_Post) {
+        if (!($post instanceof \WP_Post)) {
             return $this->error(__('Post not found.', 'seopulse'), 404);
         }
 
@@ -157,24 +161,35 @@ class SchemaController extends RestController
     }
 
     /**
-     * Response payload with the generated JSON-LD preview
+     * Response payload with the generated JSON-LD preview of each schema
+     *
+     * `type`, `data` and `preview` repeat the first schema for clients written when a post held one.
      *
      * @param \WP_Post $post Post.
-     * @param array{type: string, data: array<string, mixed>}|null $config Configuration.
+     * @param list<array{type: string, data: array<string, mixed>}> $entries Schemas of the post.
      *
      * @return array<string, mixed>
      */
-    private function payload(\WP_Post $post, ?array $config): array
+    private function payload(\WP_Post $post, array $entries): array
     {
-        $preview = $config === null
-            ? []
-            : (new AdvancedSchemaProvider())->build_for($post, $config['type'], $config['data']);
+        $provider = new AdvancedSchemaProvider();
+        $schemas = [];
+
+        foreach ($entries as $entry) {
+            $preview = $provider->build_for($post, $entry['type'], $entry['data']);
+            $schemas[] = [
+                'type' => $entry['type'],
+                'data' => $entry['data'],
+                'preview' => $preview === [] ? null : $preview,
+            ];
+        }
 
         return [
             'post_id' => $post->ID,
-            'type'    => $config['type'] ?? '',
-            'data'    => $config['data'] ?? new \stdClass(),
-            'preview' => $preview === [] ? null : $preview,
+            'schemas' => $schemas,
+            'type' => $schemas[0]['type'] ?? '',
+            'data' => $schemas[0]['data'] ?? new \stdClass(),
+            'preview' => $schemas[0]['preview'] ?? null,
         ];
     }
 }

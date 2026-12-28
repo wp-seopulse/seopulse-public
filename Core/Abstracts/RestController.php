@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Core\Abstracts;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Contracts\ExecuteHooks;
@@ -176,7 +176,7 @@ abstract class RestController implements ExecuteHooks
         return new WP_REST_Response(
             [
                 'success' => true,
-                'data'    => $data,
+                'data' => $data,
             ],
             $status,
         );
@@ -191,12 +191,12 @@ abstract class RestController implements ExecuteHooks
      * @param string $code Machine-readable error code (defaults to the historical 'seopulse_error')
      * @return WP_Error
      */
-    protected function error(string $message, int $status = 400, array $data = [], string $code = 'seopulse_error'): WP_Error
-    {
-        return new WP_Error(
-            $code,
-            $message,
-            array_merge(['status' => $status], $data),
-        );
+    protected function error(
+        string $message,
+        int $status = 400,
+        array $data = [],
+        string $code = 'seopulse_error',
+    ): WP_Error {
+        return new WP_Error($code, $message, array_merge(['status' => $status], $data));
     }
 }

@@ -16,7 +16,7 @@ declare(strict_types=1);
 namespace SEOPulse\Services;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 // phpcs:disable WordPress.DB.DirectDatabaseQuery -- DashboardSummary: direct DB access is intentional; caching is handled at the service/caller layer.
@@ -36,7 +36,7 @@ use SEOPulse\Modules\Monitor404\Monitor404Repository;
 final class DashboardSummary
 {
     /** Cache key and group for the summary. */
-    private const CACHE_KEY   = 'summary_v1';
+    private const CACHE_KEY = 'summary_v1';
     private const CACHE_GROUP = 'dashboard';
 
     /** Cache TTL in seconds (5 minutes). */
@@ -63,8 +63,10 @@ final class DashboardSummary
      *   sitemap_status: array{module_active: bool, configured: bool},
      *   indexation_status: array{author_noindex: bool, date_noindex: bool, search_noindex: bool},
      *   404_tracking_status: array{enabled: bool, logged_count: int},
-     *   content_stats: array{analyzed_count: int, avg_score: int, needs_improvement: int, missing_meta: int, missing_featured_image: int, missing_alt: int},
-     *   top_quick_wins: list<array{type: string, label: string, description: string, action_url: string, priority: string}>,
+     *   content_stats: array{analyzed_count: int, avg_score: int, needs_improvement: int, missing_meta: int,
+     * missing_featured_image: int, missing_alt: int},
+     *   top_quick_wins: list<array{type: string, label: string, description: string, action_url: string, priority:
+     * string}>,
      *   modules_status: array<string, bool>,
      *   image_issues: list<array{id: int, title: string, edit_url: string, issue: string}>
      * }
@@ -76,17 +78,17 @@ final class DashboardSummary
             return $cached;
         }
 
-        $wizard_complete   = (bool) get_option(Options::SETUP_COMPLETE, false);
-        $wizard_profile    = (array) get_option(Options::WIZARD_PROFILE, []);
-        $sitemap_status    = $this->get_sitemap_status();
+        $wizard_complete = (bool) get_option(Options::SETUP_COMPLETE, false);
+        $wizard_profile = (array) get_option(Options::WIZARD_PROFILE, []);
+        $sitemap_status = $this->get_sitemap_status();
         $indexation_status = $this->get_indexation_status();
-        $tracking_status   = $this->get_404_tracking_status();
-        $content_stats     = $this->get_content_stats();
-        $modules_status    = $this->get_modules_status();
-        $https_ok          = $this->is_https();
-        $image_issues      = $this->get_image_issues();
-        $image_seo         = $this->get_image_seo_block($content_stats, $image_issues);
-        $instant_indexing  = $this->get_instant_indexing_block();
+        $tracking_status = $this->get_404_tracking_status();
+        $content_stats = $this->get_content_stats();
+        $modules_status = $this->get_modules_status();
+        $https_ok = $this->is_https();
+        $image_issues = $this->get_image_issues();
+        $image_seo = $this->get_image_seo_block($content_stats, $image_issues);
+        $instant_indexing = $this->get_instant_indexing_block();
 
         $checklist = $this->build_checklist(
             $wizard_complete,
@@ -107,30 +109,25 @@ final class DashboardSummary
             $tracking_status,
         );
 
-        $health_checks = $this->build_health_checks(
-            $https_ok,
-            $sitemap_status,
-            $indexation_status,
-            $tracking_status,
-        );
+        $health_checks = $this->build_health_checks($https_ok, $sitemap_status, $indexation_status, $tracking_status);
 
         $data = [
-            'wizard_complete'     => $wizard_complete,
-            'wizard_profile'      => $wizard_profile,
+            'wizard_complete' => $wizard_complete,
+            'wizard_profile' => $wizard_profile,
             'configuration_score' => $configuration_score,
-            'checklist'           => $checklist,
-            'sitemap_status'      => $sitemap_status,
-            'indexation_status'   => $indexation_status,
+            'checklist' => $checklist,
+            'sitemap_status' => $sitemap_status,
+            'indexation_status' => $indexation_status,
             '404_tracking_status' => $tracking_status,
-            'content_stats'       => $content_stats,
-            'top_quick_wins'      => $quick_wins,
-            'modules_status'      => $modules_status,
-            'health_checks'       => $health_checks,
-            'image_issues'        => $image_issues,
-            'image_seo'           => $image_seo,
-            'technical_audit'     => $this->get_technical_audit_block($health_checks),
-            'instant_indexing'    => $instant_indexing,
-            'score_history'       => $this->get_score_history((int) $content_stats['avg_score']),
+            'content_stats' => $content_stats,
+            'top_quick_wins' => $quick_wins,
+            'modules_status' => $modules_status,
+            'health_checks' => $health_checks,
+            'image_issues' => $image_issues,
+            'image_seo' => $image_seo,
+            'technical_audit' => $this->get_technical_audit_block($health_checks),
+            'instant_indexing' => $instant_indexing,
+            'score_history' => $this->get_score_history((int) $content_stats['avg_score']),
         ];
 
         ObjectCache::set(self::CACHE_KEY, $data, self::CACHE_GROUP, self::CACHE_TTL);
@@ -149,17 +146,17 @@ final class DashboardSummary
     private function get_score_history(int $today_score): array
     {
         $option_key = 'seopulse_score_history';
-        $history    = (array) get_option($option_key, []);
-        $today      = gmdate('Y-m-d');
+        $history = (array) get_option($option_key, []);
+        $today = gmdate('Y-m-d');
 
         // Replace or append today's entry; track whether a DB write is needed.
         $needs_save = false;
-        $found      = false;
+        $found = false;
         foreach ($history as &$entry) {
             if (is_array($entry) && ($entry['date'] ?? '') === $today) {
                 if ((int) ($entry['score'] ?? -1) !== $today_score) {
                     $entry['score'] = $today_score;
-                    $needs_save     = true;
+                    $needs_save = true;
                 }
                 $found = true;
                 break;
@@ -168,13 +165,13 @@ final class DashboardSummary
         unset($entry);
 
         if (!$found) {
-            $history[]  = ['date' => $today, 'score' => $today_score];
+            $history[] = ['date' => $today, 'score' => $today_score];
             $needs_save = true;
         }
 
         if ($needs_save) {
             // Keep only the last 14 days, sorted ascending by date
-            usort($history, static fn ($a, $b) => strcmp((string) ($a['date'] ?? ''), (string) ($b['date'] ?? '')));
+            usort($history, static fn($a, $b) => strcmp((string) ($a['date'] ?? ''), (string) ($b['date'] ?? '')));
             $history = array_slice($history, -14);
             update_option($option_key, $history, false);
         }
@@ -190,14 +187,14 @@ final class DashboardSummary
     private function get_sitemap_status(): array
     {
         $module_active = Kernel::isModuleEnabled('sitemap');
-        $settings      = (array) get_option(Options::SITEMAP, []);
+        $settings = (array) get_option(Options::SITEMAP, []);
 
         // Consider configured if the module is active and settings have been saved
         $configured = $module_active && !empty($settings);
 
         return [
             'module_active' => $module_active,
-            'configured'    => $configured,
+            'configured' => $configured,
         ];
     }
 
@@ -208,16 +205,16 @@ final class DashboardSummary
      */
     private function get_indexation_status(): array
     {
-        $manager  = new ArchiveSettingsManager();
+        $manager = new ArchiveSettingsManager();
         $settings = $manager->getAll();
 
         $author = $settings['author'] ?? [];
-        $date   = $settings['date'] ?? [];
+        $date = $settings['date'] ?? [];
         $search = $settings['search'] ?? [];
 
         return [
             'author_noindex' => !empty($author['noindex_single_author']) || !empty($author['noindex_empty_authors']),
-            'date_noindex'   => str_contains($date['robots'] ?? '', 'noindex'),
+            'date_noindex' => str_contains($date['robots'] ?? '', 'noindex'),
             'search_noindex' => str_contains($search['robots'] ?? '', 'noindex'),
         ];
     }
@@ -233,20 +230,20 @@ final class DashboardSummary
 
         if (!$enabled) {
             return [
-                'enabled'         => false,
-                'logged_count'    => 0,
-                'total_hits'      => 0,
+                'enabled' => false,
+                'logged_count' => 0,
+                'total_hits' => 0,
                 'recurring_count' => 0,
             ];
         }
 
-        $repo    = new Monitor404Repository();
+        $repo = new Monitor404Repository();
         $summary = $repo->getSummary();
 
         return [
-            'enabled'         => true,
-            'logged_count'    => $summary['unique_urls'],
-            'total_hits'      => $summary['total_hits'],
+            'enabled' => true,
+            'logged_count' => $summary['unique_urls'],
+            'total_hits' => $summary['total_hits'],
             'recurring_count' => $summary['active'],
         ];
     }
@@ -254,7 +251,8 @@ final class DashboardSummary
     /**
      * Content analysis statistics from post meta.
      *
-     * @return array{analyzed_count: int, avg_score: int, needs_improvement: int, missing_meta: int, missing_featured_image: int, missing_alt: int}
+     * @return array{analyzed_count: int, avg_score: int, needs_improvement: int, missing_meta: int,
+     *     missing_featured_image: int, missing_alt: int}
      */
     private function get_content_stats(): array
     {
@@ -360,13 +358,13 @@ final class DashboardSummary
         );
 
         return [
-            'analyzed_count'         => $analyzed_count,
-            'avg_score'              => $avg_score,
-            'needs_improvement'      => $needs_improvement,
-            'missing_meta'           => $missing_meta,
+            'analyzed_count' => $analyzed_count,
+            'avg_score' => $avg_score,
+            'needs_improvement' => $needs_improvement,
+            'missing_meta' => $missing_meta,
             'missing_featured_image' => $missing_featured_image,
-            'missing_alt'            => $missing_alt,
-            'score_capped'           => $score_capped,
+            'missing_alt' => $missing_alt,
+            'score_capped' => $score_capped,
         ];
     }
 
@@ -378,10 +376,10 @@ final class DashboardSummary
     private function get_modules_status(): array
     {
         $definitions = ModuleManager::instance()->getDefinitionsForUI();
-        $status      = [];
+        $status = [];
 
         foreach (array_keys($definitions) as $key) {
-            $status[ $key ] = Kernel::isModuleEnabled($key);
+            $status[$key] = Kernel::isModuleEnabled($key);
         }
 
         return $status;
@@ -447,22 +445,22 @@ final class DashboardSummary
         $items = [];
 
         foreach ($no_thumb as $row) {
-            $id      = (int) $row->ID;
+            $id = (int) $row->ID;
             $items[] = [
-                'id'       => $id,
-                'title'    => $row->post_title,
+                'id' => $id,
+                'title' => $row->post_title,
                 'edit_url' => get_edit_post_link($id, 'raw') ?: '',
-                'issue'    => 'no_featured_image',
+                'issue' => 'no_featured_image',
             ];
         }
 
         foreach ($no_alt as $row) {
-            $id      = (int) $row->ID;
+            $id = (int) $row->ID;
             $items[] = [
-                'id'       => $id,
-                'title'    => $row->post_title,
+                'id' => $id,
+                'title' => $row->post_title,
                 'edit_url' => get_edit_post_link($id, 'raw') ?: '',
-                'issue'    => 'missing_alt',
+                'issue' => 'missing_alt',
             ];
         }
 
@@ -487,46 +485,46 @@ final class DashboardSummary
     ): array {
         return [
             [
-                'key'        => 'wizard',
-                'label'      => __('Complete the setup wizard', 'seopulse'),
-                'done'       => $wizard_complete,
+                'key' => 'wizard',
+                'label' => __('Complete the setup wizard', 'seopulse'),
+                'done' => $wizard_complete,
                 'action_url' => admin_url('admin.php?page=seopulse-setup-wizard'),
-                'weight'     => 25,
+                'weight' => 25,
             ],
             [
-                'key'        => 'https',
-                'label'      => __('Enable HTTPS on your site', 'seopulse'),
-                'done'       => $https_ok,
+                'key' => 'https',
+                'label' => __('Enable HTTPS on your site', 'seopulse'),
+                'done' => $https_ok,
                 'action_url' => '',
-                'weight'     => 15,
+                'weight' => 15,
             ],
             [
-                'key'        => 'sitemap',
-                'label'      => __('Activate and configure the sitemap', 'seopulse'),
-                'done'       => $sitemap_status['configured'],
+                'key' => 'sitemap',
+                'label' => __('Activate and configure the sitemap', 'seopulse'),
+                'done' => $sitemap_status['configured'],
                 'action_url' => admin_url('admin.php?page=seopulse-sitemap'),
-                'weight'     => 15,
+                'weight' => 15,
             ],
             [
-                'key'        => 'indexation',
-                'label'      => __('Configure archive search visibility', 'seopulse'),
-                'done'       => $indexation_status['search_noindex'] && $indexation_status['date_noindex'],
+                'key' => 'indexation',
+                'label' => __('Configure archive search visibility', 'seopulse'),
+                'done' => $indexation_status['search_noindex'] && $indexation_status['date_noindex'],
                 'action_url' => admin_url('admin.php?page=seopulse-meta-seo#tab=archives'),
-                'weight'     => 15,
+                'weight' => 15,
             ],
             [
-                'key'        => '404_tracking',
-                'label'      => __('Enable 404 error tracking', 'seopulse'),
-                'done'       => $tracking_status['enabled'],
+                'key' => '404_tracking',
+                'label' => __('Enable 404 error tracking', 'seopulse'),
+                'done' => $tracking_status['enabled'],
                 'action_url' => admin_url('admin.php?page=seopulse-404-monitor'),
-                'weight'     => 10,
+                'weight' => 10,
             ],
             [
-                'key'        => 'first_analysis',
-                'label'      => __('Analyze at least one post', 'seopulse'),
-                'done'       => $content_stats['analyzed_count'] > 0,
+                'key' => 'first_analysis',
+                'label' => __('Analyze at least one post', 'seopulse'),
+                'done' => $content_stats['analyzed_count'] > 0,
                 'action_url' => admin_url('edit.php'),
-                'weight'     => 20,
+                'weight' => 20,
             ],
         ];
     }
@@ -557,7 +555,8 @@ final class DashboardSummary
      * dashboard quick wins and editorial recommendations share a
      * unified contract.
      *
-     * @return list<array{key: string, type: string, label: string, description: string, action_url: string, priority: string, category: string, estimated_impact: int, difficulty: string, icon: string, pro_only: bool}>
+     * @return list<array{key: string, type: string, label: string, description: string, action_url: string,
+     *     priority: string, category: string, estimated_impact: int, difficulty: string, icon: string, pro_only: bool}>
      */
     private function build_quick_wins(
         bool $wizard_complete,
@@ -570,57 +569,57 @@ final class DashboardSummary
 
         if (!$wizard_complete) {
             $wins[] = [
-                'key'              => 'setup_incomplete',
-                'type'             => 'setup',
-                'label'            => __('Complete the setup wizard', 'seopulse'),
-                'description'      => __('Configure SEOPulse to unlock its full potential.', 'seopulse'),
-                'action_url'       => admin_url('admin.php?page=seopulse-setup-wizard'),
-                'priority'         => 'critical',
-                'category'         => RecommendationPrioritizer::CATEGORY_BLOCKER,
+                'key' => 'setup_incomplete',
+                'type' => 'setup',
+                'label' => __('Complete the setup wizard', 'seopulse'),
+                'description' => __('Configure SEOPulse to unlock its full potential.', 'seopulse'),
+                'action_url' => admin_url('admin.php?page=seopulse-setup-wizard'),
+                'priority' => 'critical',
+                'category' => RecommendationPrioritizer::CATEGORY_BLOCKER,
                 'estimated_impact' => 25,
-                'difficulty'       => 'easy',
-                'icon'             => 'admin-generic',
-                'pro_only'         => false,
+                'difficulty' => 'easy',
+                'icon' => 'admin-generic',
+                'pro_only' => false,
             ];
         }
 
         if (!$https_ok) {
             $wins[] = [
-                'key'              => 'no_https',
-                'type'             => 'technical',
-                'label'            => __('Switch your site to HTTPS', 'seopulse'),
-                'description'      => __('Search engines penalize non-secure sites.', 'seopulse'),
-                'action_url'       => '',
-                'priority'         => 'critical',
-                'category'         => RecommendationPrioritizer::CATEGORY_BLOCKER,
+                'key' => 'no_https',
+                'type' => 'technical',
+                'label' => __('Switch your site to HTTPS', 'seopulse'),
+                'description' => __('Search engines penalize non-secure sites.', 'seopulse'),
+                'action_url' => '',
+                'priority' => 'critical',
+                'category' => RecommendationPrioritizer::CATEGORY_BLOCKER,
                 'estimated_impact' => 15,
-                'difficulty'       => 'hard',
-                'icon'             => 'lock',
-                'pro_only'         => false,
+                'difficulty' => 'hard',
+                'icon' => 'lock',
+                'pro_only' => false,
             ];
         }
 
         if (!$sitemap_status['configured']) {
             $wins[] = [
-                'key'              => 'sitemap_not_configured',
-                'type'             => 'technical',
-                'label'            => __('Configure your XML sitemap', 'seopulse'),
-                'description'      => __('Help search engines discover all your pages.', 'seopulse'),
-                'action_url'       => admin_url('admin.php?page=seopulse-sitemap'),
-                'priority'         => 'high',
-                'category'         => RecommendationPrioritizer::CATEGORY_QUICK_WIN,
+                'key' => 'sitemap_not_configured',
+                'type' => 'technical',
+                'label' => __('Configure your XML sitemap', 'seopulse'),
+                'description' => __('Help search engines discover all your pages.', 'seopulse'),
+                'action_url' => admin_url('admin.php?page=seopulse-sitemap'),
+                'priority' => 'high',
+                'category' => RecommendationPrioritizer::CATEGORY_QUICK_WIN,
                 'estimated_impact' => 15,
-                'difficulty'       => 'easy',
-                'icon'             => 'sitemap',
-                'pro_only'         => false,
+                'difficulty' => 'easy',
+                'icon' => 'sitemap',
+                'pro_only' => false,
             ];
         }
 
         if ($content_stats['missing_meta'] > 0) {
             $wins[] = [
-                'key'              => 'missing_meta_desc',
-                'type'             => 'content',
-                'label'            => sprintf(
+                'key' => 'missing_meta_desc',
+                'type' => 'content',
+                'label' => sprintf(
                     /* translators: %d: number of posts missing meta descriptions */
                     _n(
                         'Add a meta description to %d post',
@@ -630,22 +629,22 @@ final class DashboardSummary
                     ),
                     $content_stats['missing_meta'],
                 ),
-                'description'      => __('Meta descriptions improve click-through rates from search results.', 'seopulse'),
-                'action_url'       => admin_url('edit.php'),
-                'priority'         => 'high',
-                'category'         => RecommendationPrioritizer::CATEGORY_QUICK_WIN,
+                'description' => __('Meta descriptions improve click-through rates from search results.', 'seopulse'),
+                'action_url' => admin_url('edit.php'),
+                'priority' => 'high',
+                'category' => RecommendationPrioritizer::CATEGORY_QUICK_WIN,
                 'estimated_impact' => 20,
-                'difficulty'       => 'easy',
-                'icon'             => 'media-document',
-                'pro_only'         => false,
+                'difficulty' => 'easy',
+                'icon' => 'media-document',
+                'pro_only' => false,
             ];
         }
 
         if ($content_stats['needs_improvement'] > 0) {
             $wins[] = [
-                'key'              => 'needs_improvement',
-                'type'             => 'content',
-                'label'            => sprintf(
+                'key' => 'needs_improvement',
+                'type' => 'content',
+                'label' => sprintf(
                     /* translators: %d: number of posts with low SEO scores */
                     _n(
                         'Improve the SEO score of %d post',
@@ -655,22 +654,22 @@ final class DashboardSummary
                     ),
                     $content_stats['needs_improvement'],
                 ),
-                'description'      => __('Posts scoring below 60 need attention to rank well.', 'seopulse'),
-                'action_url'       => admin_url('edit.php'),
-                'priority'         => 'medium',
-                'category'         => RecommendationPrioritizer::CATEGORY_IMPROVEMENT,
+                'description' => __('Posts scoring below 60 need attention to rank well.', 'seopulse'),
+                'action_url' => admin_url('edit.php'),
+                'priority' => 'medium',
+                'category' => RecommendationPrioritizer::CATEGORY_IMPROVEMENT,
                 'estimated_impact' => 10,
-                'difficulty'       => 'medium',
-                'icon'             => 'chart-line',
-                'pro_only'         => false,
+                'difficulty' => 'medium',
+                'icon' => 'chart-line',
+                'pro_only' => false,
             ];
         }
 
         if (($content_stats['score_capped'] ?? 0) > 0) {
             $wins[] = [
-                'key'              => 'score_capped',
-                'type'             => 'content',
-                'label'            => sprintf(
+                'key' => 'score_capped',
+                'type' => 'content',
+                'label' => sprintf(
                     /* translators: %d: number of posts whose score is limited */
                     _n(
                         'Give %d post what its score needs to go further',
@@ -680,39 +679,42 @@ final class DashboardSummary
                     ),
                     $content_stats['score_capped'],
                 ),
-                'description'      => __('Their score stays below "excellent" until they have a focus keyword and enough text. Open a post to see why.', 'seopulse'),
-                'action_url'       => admin_url('edit.php'),
-                'priority'         => 'medium',
-                'category'         => RecommendationPrioritizer::CATEGORY_IMPROVEMENT,
+                'description' => __(
+                    'Their score stays below "excellent" until they have a focus keyword and enough text. Open a post to see why.',
+                    'seopulse',
+                ),
+                'action_url' => admin_url('edit.php'),
+                'priority' => 'medium',
+                'category' => RecommendationPrioritizer::CATEGORY_IMPROVEMENT,
                 'estimated_impact' => 8,
-                'difficulty'       => 'easy',
-                'icon'             => 'chart-line',
-                'pro_only'         => false,
+                'difficulty' => 'easy',
+                'icon' => 'chart-line',
+                'pro_only' => false,
             ];
         }
 
         if ($content_stats['analyzed_count'] === 0) {
             $wins[] = [
-                'key'              => 'first_analysis',
-                'type'             => 'content',
-                'label'            => __('Run your first SEO analysis', 'seopulse'),
-                'description'      => __('Edit a post and click "Analyze" to see optimization tips.', 'seopulse'),
-                'action_url'       => admin_url('edit.php'),
-                'priority'         => 'high',
-                'category'         => RecommendationPrioritizer::CATEGORY_QUICK_WIN,
+                'key' => 'first_analysis',
+                'type' => 'content',
+                'label' => __('Run your first SEO analysis', 'seopulse'),
+                'description' => __('Edit a post and click "Analyze" to see optimization tips.', 'seopulse'),
+                'action_url' => admin_url('edit.php'),
+                'priority' => 'high',
+                'category' => RecommendationPrioritizer::CATEGORY_QUICK_WIN,
                 'estimated_impact' => 20,
-                'difficulty'       => 'easy',
-                'icon'             => 'chart-bar',
-                'pro_only'         => false,
+                'difficulty' => 'easy',
+                'icon' => 'chart-bar',
+                'pro_only' => false,
             ];
         }
 
         // Image SEO quick wins
         if ($content_stats['missing_alt'] > 0) {
             $wins[] = [
-                'key'              => 'image_seo_missing_alt',
-                'type'             => 'image_seo',
-                'label'            => sprintf(
+                'key' => 'image_seo_missing_alt',
+                'type' => 'image_seo',
+                'label' => sprintf(
                     /* translators: %d: number of posts with images missing alt text */
                     _n(
                         'Add alt text to images in %d post',
@@ -722,22 +724,25 @@ final class DashboardSummary
                     ),
                     $content_stats['missing_alt'],
                 ),
-                'description'      => __('Alt text improves accessibility and helps search engines understand your images.', 'seopulse'),
-                'action_url'       => admin_url('admin.php?page=seopulse-images#tab=diagnostic'),
-                'priority'         => 'high',
-                'category'         => RecommendationPrioritizer::CATEGORY_QUICK_WIN,
+                'description' => __(
+                    'Alt text improves accessibility and helps search engines understand your images.',
+                    'seopulse',
+                ),
+                'action_url' => admin_url('admin.php?page=seopulse-images#tab=diagnostic'),
+                'priority' => 'high',
+                'category' => RecommendationPrioritizer::CATEGORY_QUICK_WIN,
                 'estimated_impact' => 8,
-                'difficulty'       => 'easy',
-                'icon'             => 'format-image',
-                'pro_only'         => false,
+                'difficulty' => 'easy',
+                'icon' => 'format-image',
+                'pro_only' => false,
             ];
         }
 
         if ($content_stats['missing_featured_image'] > 0) {
             $wins[] = [
-                'key'              => 'missing_featured_image',
-                'type'             => 'image_seo',
-                'label'            => sprintf(
+                'key' => 'missing_featured_image',
+                'type' => 'image_seo',
+                'label' => sprintf(
                     /* translators: %d: number of posts missing a featured image */
                     _n(
                         'Add a featured image to %d post',
@@ -747,40 +752,41 @@ final class DashboardSummary
                     ),
                     $content_stats['missing_featured_image'],
                 ),
-                'description'      => __('Featured images increase click-through rates from search results and social sharing.', 'seopulse'),
-                'action_url'       => admin_url('edit.php'),
-                'priority'         => 'medium',
-                'category'         => RecommendationPrioritizer::CATEGORY_IMPROVEMENT,
+                'description' => __(
+                    'Featured images increase click-through rates from search results and social sharing.',
+                    'seopulse',
+                ),
+                'action_url' => admin_url('edit.php'),
+                'priority' => 'medium',
+                'category' => RecommendationPrioritizer::CATEGORY_IMPROVEMENT,
                 'estimated_impact' => 10,
-                'difficulty'       => 'easy',
-                'icon'             => 'images-alt2',
-                'pro_only'         => false,
+                'difficulty' => 'easy',
+                'icon' => 'images-alt2',
+                'pro_only' => false,
             ];
         }
 
         $recurring_404s = $tracking_status['recurring_count'] ?? 0;
         if ($recurring_404s > 0) {
             $wins[] = [
-                'key'              => 'recurring_404',
-                'type'             => 'technical',
-                'label'            => sprintf(
+                'key' => 'recurring_404',
+                'type' => 'technical',
+                'label' => sprintf(
                     /* translators: %d: number of recurring 404 URLs */
-                    _n(
-                        'Fix %d recurring 404 error',
-                        'Fix %d recurring 404 errors',
-                        $recurring_404s,
-                        'seopulse',
-                    ),
+                    _n('Fix %d recurring 404 error', 'Fix %d recurring 404 errors', $recurring_404s, 'seopulse'),
                     $recurring_404s,
                 ),
-                'description'      => __('Recurring 404 errors waste crawl budget and hurt user experience. Create redirections for broken URLs.', 'seopulse'),
-                'action_url'       => admin_url('admin.php?page=seopulse-404-monitor'),
-                'priority'         => 'high',
-                'category'         => RecommendationPrioritizer::CATEGORY_QUICK_WIN,
+                'description' => __(
+                    'Recurring 404 errors waste crawl budget and hurt user experience. Create redirections for broken URLs.',
+                    'seopulse',
+                ),
+                'action_url' => admin_url('admin.php?page=seopulse-404-monitor'),
+                'priority' => 'high',
+                'category' => RecommendationPrioritizer::CATEGORY_QUICK_WIN,
                 'estimated_impact' => 15,
-                'difficulty'       => 'easy',
-                'icon'             => 'warning',
-                'pro_only'         => false,
+                'difficulty' => 'easy',
+                'icon' => 'warning',
+                'pro_only' => false,
             ];
         }
 
@@ -809,7 +815,7 @@ final class DashboardSummary
             $indexed[] = [$weights[(string) ($win['priority'] ?? '')] ?? 4, $i, $win];
         }
         // Stable: equal priorities keep their original order.
-        usort($indexed, static fn (array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+        usort($indexed, static fn(array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
 
         return array_slice(array_column($indexed, 2), 0, 10);
     }
@@ -831,110 +837,118 @@ final class DashboardSummary
 
         // 1. HTTPS
         $checks[] = [
-            'key'        => 'https',
-            'label'      => __('HTTPS', 'seopulse'),
-            'status'     => $https_ok ? 'pass' : 'fail',
-            'detail'     => $https_ok
+            'key' => 'https',
+            'label' => __('HTTPS', 'seopulse'),
+            'status' => $https_ok ? 'pass' : 'fail',
+            'detail' => $https_ok
                 ? __('Your site uses a secure connection.', 'seopulse')
                 : __('Your site is not served over HTTPS.', 'seopulse'),
             'action_url' => '',
-            'icon'       => 'dashicons-lock',
+            'icon' => 'dashicons-lock',
         ];
 
         // 2. Search engine visibility (blog_public)
         $blog_public = (string) get_option('blog_public', '1');
-        $checks[]    = [
-            'key'        => 'search_visibility',
-            'label'      => __('Search engine visibility', 'seopulse'),
-            'status'     => $blog_public !== '0' ? 'pass' : 'fail',
-            'detail'     => $blog_public !== '0'
-                ? __('Search engines are allowed to index your site.', 'seopulse')
-                : __('Search engines are blocked from indexing your site.', 'seopulse'),
+        $checks[] = [
+            'key' => 'search_visibility',
+            'label' => __('Search engine visibility', 'seopulse'),
+            'status' => $blog_public !== '0' ? 'pass' : 'fail',
+            'detail' =>
+                $blog_public !== '0'
+                    ? __('Search engines are allowed to index your site.', 'seopulse')
+                    : __('Search engines are blocked from indexing your site.', 'seopulse'),
             'action_url' => admin_url('options-reading.php'),
-            'icon'       => 'dashicons-visibility',
+            'icon' => 'dashicons-visibility',
         ];
 
         // 3. Permalink structure
         $permalink_structure = (string) get_option('permalink_structure', '');
-        $checks[]            = [
-            'key'        => 'permalinks',
-            'label'      => __('Permalink structure', 'seopulse'),
-            'status'     => $permalink_structure !== '' ? 'pass' : 'warn',
-            'detail'     => $permalink_structure !== ''
-                ? __('SEO-friendly permalinks are configured.', 'seopulse')
-                : __('Plain permalinks are not optimal for SEO.', 'seopulse'),
+        $checks[] = [
+            'key' => 'permalinks',
+            'label' => __('Permalink structure', 'seopulse'),
+            'status' => $permalink_structure !== '' ? 'pass' : 'warn',
+            'detail' =>
+                $permalink_structure !== ''
+                    ? __('SEO-friendly permalinks are configured.', 'seopulse')
+                    : __('Plain permalinks are not optimal for SEO.', 'seopulse'),
             'action_url' => admin_url('options-permalink.php'),
-            'icon'       => 'dashicons-admin-links',
+            'icon' => 'dashicons-admin-links',
         ];
 
         // 4. Robots.txt
         $has_physical_robots = file_exists(ABSPATH . 'robots.txt');
-        $has_virtual_robots  = Kernel::isModuleEnabled('sitemap');
-        $robots_ok           = $has_physical_robots || $has_virtual_robots;
-        $checks[]            = [
-            'key'        => 'robots_txt',
-            'label'      => __('Robots.txt', 'seopulse'),
-            'status'     => $robots_ok ? 'pass' : 'warn',
-            'detail'     => $robots_ok
+        $has_virtual_robots = Kernel::isModuleEnabled('sitemap');
+        $robots_ok = $has_physical_robots || $has_virtual_robots;
+        $checks[] = [
+            'key' => 'robots_txt',
+            'label' => __('Robots.txt', 'seopulse'),
+            'status' => $robots_ok ? 'pass' : 'warn',
+            'detail' => $robots_ok
                 ? ($has_physical_robots
                     ? __('Physical robots.txt file found.', 'seopulse')
                     : __('Virtual robots.txt served by SEOPulse.', 'seopulse'))
                 : __('No robots.txt detected. Enable the sitemap module to generate one.', 'seopulse'),
             'action_url' => admin_url('admin.php?page=seopulse-sitemap'),
-            'icon'       => 'dashicons-media-text',
+            'icon' => 'dashicons-media-text',
         ];
 
         // 5. Sitemap
         $checks[] = [
-            'key'        => 'sitemap',
-            'label'      => __('XML Sitemap', 'seopulse'),
-            'status'     => $sitemap_status['configured'] ? 'pass' : ($sitemap_status['module_active'] ? 'warn' : 'fail'),
-            'detail'     => $sitemap_status['configured']
+            'key' => 'sitemap',
+            'label' => __('XML Sitemap', 'seopulse'),
+            'status' => $sitemap_status['configured'] ? 'pass' : ($sitemap_status['module_active'] ? 'warn' : 'fail'),
+            'detail' => $sitemap_status['configured']
                 ? __('Sitemap is active and configured.', 'seopulse')
                 : ($sitemap_status['module_active']
                     ? __('Sitemap module is active but not yet configured.', 'seopulse')
                     : __('Sitemap module is disabled.', 'seopulse')),
             'action_url' => admin_url('admin.php?page=seopulse-sitemap'),
-            'icon'       => 'dashicons-networking',
+            'icon' => 'dashicons-networking',
         ];
 
         // 6. Archive indexation
         $archives_ok = $indexation_status['search_noindex'] && $indexation_status['date_noindex'];
-        $checks[]    = [
-            'key'        => 'archive_indexation',
-            'label'      => __('Archive indexation', 'seopulse'),
-            'status'     => $archives_ok ? 'pass' : 'warn',
-            'detail'     => $archives_ok
+        $checks[] = [
+            'key' => 'archive_indexation',
+            'label' => __('Archive indexation', 'seopulse'),
+            'status' => $archives_ok ? 'pass' : 'warn',
+            'detail' => $archives_ok
                 ? __('Search and date archives are noindexed.', 'seopulse')
                 : __('Some archives may be indexed by search engines.', 'seopulse'),
             'action_url' => admin_url('admin.php?page=seopulse-meta-seo#tab=archives'),
-            'icon'       => 'dashicons-archive',
+            'icon' => 'dashicons-archive',
         ];
 
         // 7. 404 tracking
         $tracking_ok = $tracking_status['enabled'] && ($tracking_status['recurring_count'] ?? 0) === 0;
         if ($tracking_status['enabled']) {
-            $tracking_detail = ($tracking_status['recurring_count'] ?? 0) > 0
-                ? sprintf(
-                    /* translators: %d: number of recurring 404 errors */
-                    _n('%d recurring 404 needs attention', '%d recurring 404s need attention', $tracking_status['recurring_count'], 'seopulse'),
-                    $tracking_status['recurring_count'],
-                )
-                : __('404 tracking is active, no recurring errors.', 'seopulse');
+            $tracking_detail =
+                ($tracking_status['recurring_count'] ?? 0) > 0
+                    ? sprintf(
+                        /* translators: %d: number of recurring 404 errors */
+                        _n(
+                            '%d recurring 404 needs attention',
+                            '%d recurring 404s need attention',
+                            $tracking_status['recurring_count'],
+                            'seopulse',
+                        ),
+                        $tracking_status['recurring_count'],
+                    )
+                    : __('404 tracking is active, no recurring errors.', 'seopulse');
         } else {
             $tracking_detail = __('404 tracking is disabled.', 'seopulse');
         }
         $checks[] = [
-            'key'        => '404_tracking',
-            'label'      => __('404 Tracking', 'seopulse'),
-            'status'     => $tracking_ok ? 'pass' : ($tracking_status['enabled'] ? 'warn' : 'fail'),
-            'detail'     => $tracking_detail,
+            'key' => '404_tracking',
+            'label' => __('404 Tracking', 'seopulse'),
+            'status' => $tracking_ok ? 'pass' : ($tracking_status['enabled'] ? 'warn' : 'fail'),
+            'detail' => $tracking_detail,
             'action_url' => admin_url('admin.php?page=seopulse-404-monitor'),
-            'icon'       => 'dashicons-warning',
+            'icon' => 'dashicons-warning',
         ];
 
         // 8. Active redirections
-        $redirections     = (array) get_option(Options::REDIRECTIONS, []);
+        $redirections = (array) get_option(Options::REDIRECTIONS, []);
         $active_redirects = 0;
         foreach ($redirections as $r) {
             if (!empty($r['enabled'])) {
@@ -942,11 +956,11 @@ final class DashboardSummary
             }
         }
         $has_redirections = $active_redirects > 0;
-        $checks[]         = [
-            'key'        => 'redirections',
-            'label'      => __('Redirects Manager', 'seopulse'),
-            'status'     => $has_redirections ? 'pass' : 'info',
-            'detail'     => $has_redirections
+        $checks[] = [
+            'key' => 'redirections',
+            'label' => __('Redirects Manager', 'seopulse'),
+            'status' => $has_redirections ? 'pass' : 'info',
+            'detail' => $has_redirections
                 ? sprintf(
                     /* translators: %d: number of active redirections */
                     _n('%d active redirection', '%d active redirections', $active_redirects, 'seopulse'),
@@ -954,7 +968,7 @@ final class DashboardSummary
                 )
                 : __('No redirections configured yet.', 'seopulse'),
             'action_url' => admin_url('admin.php?page=seopulse-redirections'),
-            'icon'       => 'dashicons-randomize',
+            'icon' => 'dashicons-randomize',
         ];
 
         return $checks;
@@ -972,24 +986,28 @@ final class DashboardSummary
      */
     private function get_image_seo_block(array $content_stats, array $image_issues): array
     {
-        $missing_alt_count      = (int) ($content_stats['missing_alt'] ?? 0);
+        $missing_alt_count = (int) ($content_stats['missing_alt'] ?? 0);
         $missing_featured_count = (int) ($content_stats['missing_featured_image'] ?? 0);
 
         // Media-library level diagnostics
-        $filler      = new ImageAltFiller();
+        $filler = new ImageAltFiller();
         $diagnostics = $filler->get_diagnostics();
 
         // Count images with non-SEO-friendly filenames
         $poor_filename_count = $this->count_poor_filenames($filler);
 
         return [
-            'missing_alt_count'      => $missing_alt_count,
+            'missing_alt_count' => $missing_alt_count,
             'missing_featured_count' => $missing_featured_count,
-            'total_images'           => $diagnostics['total_images'],
-            'media_missing_alt'      => $diagnostics['missing_alt'],
-            'poor_filename_count'    => $poor_filename_count,
-            'has_issues'             => $missing_alt_count > 0 || $missing_featured_count > 0 || $diagnostics['missing_alt'] > 0 || $poor_filename_count > 0,
-            'top_offenders'          => array_slice($image_issues, 0, 5),
+            'total_images' => $diagnostics['total_images'],
+            'media_missing_alt' => $diagnostics['missing_alt'],
+            'poor_filename_count' => $poor_filename_count,
+            'has_issues' =>
+                $missing_alt_count > 0 ||
+                $missing_featured_count > 0 ||
+                $diagnostics['missing_alt'] > 0 ||
+                $poor_filename_count > 0,
+            'top_offenders' => array_slice($image_issues, 0, 5),
         ];
     }
 
@@ -1009,6 +1027,7 @@ final class DashboardSummary
         $mime_placeholders = ImageAltFiller::mime_placeholders();
 
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $mime_placeholders is a fixed set of %s tokens; values go through prepare().
+        // phpcs:disable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- table names and fixed SQL fragments only; values go through prepare().
         $slugs = $wpdb->get_col(
             $wpdb->prepare(
                 "SELECT post_name FROM {$wpdb->posts}
@@ -1019,6 +1038,7 @@ final class DashboardSummary
                 ...array_merge(['attachment'], ImageAltFiller::mime_types(), ['inherit', 500]),
             ),
         );
+        // phpcs:enable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
         $count = 0;
         foreach ($slugs as $slug) {
@@ -1040,7 +1060,8 @@ final class DashboardSummary
      *   pass → ok        (healthy)
      *   info → info      (informational)
      *
-     * @param list<array{key: string, label: string, status: string, detail: string, action_url: string, icon: string}> $health_checks
+     * @param list<array{key: string, label: string, status: string, detail: string, action_url: string, icon:
+     *     string}> $health_checks
      * @return array{checks: list<array>, issues_count: int, pass_count: int, total: int}
      */
     private function get_technical_audit_block(array $health_checks): array
@@ -1054,29 +1075,21 @@ final class DashboardSummary
 
         $checks = [];
         foreach ($health_checks as $check) {
-            $check['severity'] = $status_to_severity[ $check['status'] ] ?? 'info';
-            $checks[]          = $check;
+            $check['severity'] = $status_to_severity[$check['status']] ?? 'info';
+            $checks[] = $check;
         }
 
         $issues_count = count(
-            array_filter(
-                $checks,
-                static fn (array $c): bool => in_array($c['status'], ['fail', 'warn'], true),
-            ),
+            array_filter($checks, static fn(array $c): bool => in_array($c['status'], ['fail', 'warn'], true)),
         );
 
-        $pass_count = count(
-            array_filter(
-                $checks,
-                static fn (array $c): bool => $c['status'] === 'pass',
-            ),
-        );
+        $pass_count = count(array_filter($checks, static fn(array $c): bool => $c['status'] === 'pass'));
 
         return [
-            'checks'       => $checks,
+            'checks' => $checks,
             'issues_count' => $issues_count,
-            'pass_count'   => $pass_count,
-            'total'        => count($checks),
+            'pass_count' => $pass_count,
+            'total' => count($checks),
         ];
     }
 
@@ -1095,9 +1108,9 @@ final class DashboardSummary
         if (empty($recent)) {
             return [
                 'last_submitted_url' => '',
-                'last_submitted_at'  => null,
-                'submissions_today'  => 0,
-                'available'          => true,
+                'last_submitted_at' => null,
+                'submissions_today' => 0,
+                'available' => true,
             ];
         }
 
@@ -1105,9 +1118,9 @@ final class DashboardSummary
 
         return [
             'last_submitted_url' => (string) ($last->url ?? ''),
-            'last_submitted_at'  => isset($last->timestamp) ? strtotime($last->timestamp) : null,
-            'submissions_today'  => IndexingLogger::count(),
-            'available'          => true,
+            'last_submitted_at' => isset($last->timestamp) ? strtotime($last->timestamp) : null,
+            'submissions_today' => IndexingLogger::count(),
+            'available' => true,
         ];
     }
 }

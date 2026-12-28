@@ -17,7 +17,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content\Checks;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Text\SentimentLexicon;
@@ -57,6 +57,9 @@ class TitleSentimentCheck implements ContentCheck
 
         $tone = SentimentLexicon::analyze($context->title, $language);
 
-        return AnalysisRules::result($this->getName(), in_array($tone['tone'], ['positive', 'negative', 'mixed'], true) ? $tone['tone'] : 'none');
+        return AnalysisRules::result(
+            $this->getName(),
+            in_array($tone['tone'], ['positive', 'negative', 'mixed'], true) ? $tone['tone'] : 'none',
+        );
     }
 }

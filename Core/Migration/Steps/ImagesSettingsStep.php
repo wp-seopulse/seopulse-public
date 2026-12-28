@@ -16,7 +16,7 @@ use SEOPulse\Core\Migration\MigrationStep;
 use SEOPulse\Services\ImageSettings;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -43,7 +43,12 @@ final class ImagesSettingsStep implements MigrationStep
 
         $states = get_option(Options::MODULES_ENABLED, []);
 
-        if (is_array($states) && array_key_exists('meta_seo', $states) && !$states['meta_seo'] && !array_key_exists('images', $states)) {
+        if (
+            is_array($states) &&
+            array_key_exists('meta_seo', $states) &&
+            !$states['meta_seo'] &&
+            !array_key_exists('images', $states)
+        ) {
             $states['images'] = false;
             update_option(Options::MODULES_ENABLED, $states);
         }

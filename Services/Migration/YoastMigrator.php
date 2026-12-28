@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace SEOPulse\Services\Migration;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Abstracts\AbstractMigrator;
@@ -30,34 +30,34 @@ use SEOPulse\Core\Constants\Options;
 class YoastMigrator extends AbstractMigrator
 {
     // ── Yoast option keys ────────────────────────
-    private const YO_MAIN     = 'wpseo';
-    private const YO_TITLES   = 'wpseo_titles';
-    private const YO_SOCIAL   = 'wpseo_social';
+    private const YO_MAIN = 'wpseo';
+    private const YO_TITLES = 'wpseo_titles';
+    private const YO_SOCIAL = 'wpseo_social';
     private const YO_TAX_META = 'wpseo_taxonomy_meta';
 
     /** Option holding the redirections of Yoast SEO Premium: rows of origin / url / type / format. */
     private const YO_REDIRECTS_OPTION = 'wpseo-premium-redirects-base';
 
     // ── Yoast post meta keys ─────────────────────
-    private const YO_META_FOCUS_KW    = '_yoast_wpseo_focuskw';
-    private const YO_META_TITLE       = '_yoast_wpseo_title';
-    private const YO_META_DESC        = '_yoast_wpseo_metadesc';
-    private const YO_META_CANONICAL   = '_yoast_wpseo_canonical';
-    private const YO_META_NOINDEX     = '_yoast_wpseo_meta-robots-noindex';
-    private const YO_META_NOFOLLOW    = '_yoast_wpseo_meta-robots-nofollow';
-    private const YO_META_ROBOTS_ADV  = '_yoast_wpseo_meta-robots-adv';
-    private const YO_META_OG_TITLE    = '_yoast_wpseo_opengraph-title';
-    private const YO_META_OG_DESC     = '_yoast_wpseo_opengraph-description';
-    private const YO_META_OG_IMG      = '_yoast_wpseo_opengraph-image';
-    private const YO_META_TW_TITLE    = '_yoast_wpseo_twitter-title';
-    private const YO_META_TW_DESC     = '_yoast_wpseo_twitter-description';
-    private const YO_META_TW_IMG      = '_yoast_wpseo_twitter-image';
-    private const YO_META_REDIRECT    = '_yoast_wpseo_redirect';
-    private const YO_META_LINKDEX     = '_yoast_wpseo_linkdex';
-    private const YO_META_FOCUS_KWS   = '_yoast_wpseo_focuskeywords';
+    private const YO_META_FOCUS_KW = '_yoast_wpseo_focuskw';
+    private const YO_META_TITLE = '_yoast_wpseo_title';
+    private const YO_META_DESC = '_yoast_wpseo_metadesc';
+    private const YO_META_CANONICAL = '_yoast_wpseo_canonical';
+    private const YO_META_NOINDEX = '_yoast_wpseo_meta-robots-noindex';
+    private const YO_META_NOFOLLOW = '_yoast_wpseo_meta-robots-nofollow';
+    private const YO_META_ROBOTS_ADV = '_yoast_wpseo_meta-robots-adv';
+    private const YO_META_OG_TITLE = '_yoast_wpseo_opengraph-title';
+    private const YO_META_OG_DESC = '_yoast_wpseo_opengraph-description';
+    private const YO_META_OG_IMG = '_yoast_wpseo_opengraph-image';
+    private const YO_META_TW_TITLE = '_yoast_wpseo_twitter-title';
+    private const YO_META_TW_DESC = '_yoast_wpseo_twitter-description';
+    private const YO_META_TW_IMG = '_yoast_wpseo_twitter-image';
+    private const YO_META_REDIRECT = '_yoast_wpseo_redirect';
+    private const YO_META_LINKDEX = '_yoast_wpseo_linkdex';
+    private const YO_META_FOCUS_KWS = '_yoast_wpseo_focuskeywords';
     private const YO_META_PRIMARY_CAT = '_yoast_wpseo_primary_category';
-    private const YO_META_OG_IMG_ID   = '_yoast_wpseo_opengraph-image-id';
-    private const YO_META_TW_IMG_ID   = '_yoast_wpseo_twitter-image-id';
+    private const YO_META_OG_IMG_ID = '_yoast_wpseo_opengraph-image-id';
+    private const YO_META_TW_IMG_ID = '_yoast_wpseo_twitter-image-id';
 
     /**
      * Yoast robots noindex values
@@ -66,7 +66,7 @@ class YoastMigrator extends AbstractMigrator
      */
     private const YO_ROBOTS_DEFAULT = ['', '0'];
     private const YO_ROBOTS_NOINDEX = '1';
-    private const YO_ROBOTS_INDEX   = '2';
+    private const YO_ROBOTS_INDEX = '2';
 
     /** Allowed advanced robots directives */
     private const ALLOWED_ADV_ROBOTS = ['noimageindex', 'noarchive', 'nosnippet'];
@@ -94,10 +94,7 @@ class YoastMigrator extends AbstractMigrator
      */
     protected function getPluginSlugs(): array
     {
-        return [
-            'wordpress-seo/wp-seo.php',
-            'wordpress-seo-premium/wp-seo-premium.php',
-        ];
+        return ['wordpress-seo/wp-seo.php', 'wordpress-seo-premium/wp-seo-premium.php'];
     }
 
     /**
@@ -175,10 +172,12 @@ class YoastMigrator extends AbstractMigrator
                 $modules['sitemap'] = 1;
             }
 
-            $verif_count = count(array_filter(
-                ['googleverify', 'msverify', 'baiduverify', 'yandexverify'],
-                static fn (string $k): bool => !empty($main[$k]),
-            ));
+            $verif_count = count(
+                array_filter(
+                    ['googleverify', 'msverify', 'baiduverify', 'yandexverify'],
+                    static fn(string $k): bool => !empty($main[$k]),
+                ),
+            );
 
             if ($verif_count > 0) {
                 $modules['verification'] = $verif_count;
@@ -233,8 +232,8 @@ class YoastMigrator extends AbstractMigrator
         }
 
         $repository = new \SEOPulse\Modules\Redirections\RedirectRepository();
-        $counts     = [];
-        $created    = 0;
+        $counts = [];
+        $created = 0;
 
         if (!$repository->tableExists()) {
             $counts['unavailable'] = count($rows);
@@ -245,7 +244,7 @@ class YoastMigrator extends AbstractMigrator
                 $converted = YoastRedirectRule::from($row, $home_host);
 
                 if ([] === $converted['rules']) {
-                    $counts[ $converted['skipped'] ] = ($counts[ $converted['skipped'] ] ?? 0) + 1;
+                    $counts[$converted['skipped']] = ($counts[$converted['skipped']] ?? 0) + 1;
                     continue;
                 }
 
@@ -271,14 +270,14 @@ class YoastMigrator extends AbstractMigrator
                 }
 
                 if ('created' !== $outcome) {
-                    $counts[ $outcome ] = ($counts[ $outcome ] ?? 0) + 1;
+                    $counts[$outcome] = ($counts[$outcome] ?? 0) + 1;
                     continue;
                 }
 
                 ++$created;
 
                 if ('' !== $converted['review']) {
-                    $counts[ $converted['review'] ] = ($counts[ $converted['review'] ] ?? 0) + 1;
+                    $counts[$converted['review']] = ($counts[$converted['review']] ?? 0) + 1;
                 }
             }
         }
@@ -307,13 +306,16 @@ class YoastMigrator extends AbstractMigrator
         $current = get_option(Options::SITEMAP, []);
 
         if (!empty($current) && !$overwrite) {
-            $result['warnings'][] = __('Sitemap settings already configured — skipped (overwrite disabled).', 'seopulse');
+            $result['warnings'][] = __(
+                'Sitemap settings already configured — skipped (overwrite disabled).',
+                'seopulse',
+            );
 
             return;
         }
 
         $yo_titles = $this->getTitles();
-        $mapped    = [];
+        $mapped = [];
 
         if (!empty($yo_titles)) {
             foreach (get_post_types(['public' => true], 'names') as $cpt) {
@@ -343,7 +345,7 @@ class YoastMigrator extends AbstractMigrator
         $imported = 0;
 
         // ── Focus keyword (primary) ──
-        $yo_kw    = $this->extractMeta($all_meta, self::YO_META_FOCUS_KW);
+        $yo_kw = $this->extractMeta($all_meta, self::YO_META_FOCUS_KW);
         $imported += $this->importFocusKeyword($post_id, $yo_kw, $overwrite);
 
         // ── Additional focus keywords (Yoast Premium — JSON array) ──
@@ -353,7 +355,7 @@ class YoastMigrator extends AbstractMigrator
             if (is_array($decoded)) {
                 $secondary = array_filter(
                     array_column((array) $decoded, 'keyword'),
-                    static fn ($kw): bool => $kw !== '' && $kw !== null,
+                    static fn($kw): bool => $kw !== '' && $kw !== null,
                 );
                 if (!empty($secondary)) {
                     $imported += $this->importFocusKeywords($post_id, array_values($secondary), $overwrite);
@@ -362,11 +364,11 @@ class YoastMigrator extends AbstractMigrator
         }
 
         // ── SEO score (linkdex) ──
-        $yo_score  = $this->extractMeta($all_meta, self::YO_META_LINKDEX);
+        $yo_score = $this->extractMeta($all_meta, self::YO_META_LINKDEX);
         $imported += $this->importScore($post_id, $yo_score, $overwrite);
 
         // ── Meta SEO (title, desc, OG, Twitter, canonical, robots) ──
-        $seo_data  = $this->buildSeoData($all_meta);
+        $seo_data = $this->buildSeoData($all_meta);
         $imported += $this->importSeoMetaData($post_id, $seo_data, $overwrite);
 
         // ── Primary category ──
@@ -377,7 +379,7 @@ class YoastMigrator extends AbstractMigrator
 
         // ── Redirection (Yoast free = 301 only) ──
         $yo_redirect = $this->extractMeta($all_meta, self::YO_META_REDIRECT);
-        $imported   += $this->importRedirection($post_id, $yo_redirect, '301', $overwrite);
+        $imported += $this->importRedirection($post_id, $yo_redirect, '301', $overwrite);
 
         return $imported;
     }
@@ -404,15 +406,15 @@ class YoastMigrator extends AbstractMigrator
         $mapped = [];
 
         if (!empty($yo_titles)) {
-            $mapped['title']       = (string) ($yo_titles['title-home-wpseo'] ?? '');
+            $mapped['title'] = (string) ($yo_titles['title-home-wpseo'] ?? '');
             $mapped['description'] = (string) ($yo_titles['metadesc-home-wpseo'] ?? '');
 
-            $mapped['og_title']       = (string) ($yo_titles['open_graph_frontpage_title'] ?? '');
+            $mapped['og_title'] = (string) ($yo_titles['open_graph_frontpage_title'] ?? '');
             $mapped['og_description'] = (string) ($yo_titles['open_graph_frontpage_desc'] ?? '');
-            $mapped['og_image']       = (string) ($yo_titles['open_graph_frontpage_image'] ?? '');
+            $mapped['og_image'] = (string) ($yo_titles['open_graph_frontpage_image'] ?? '');
 
             // company_name takes priority over website_name (Yoast stores the organisation name there)
-            $site_name = (string) ($yo_titles['company_name'] ?? $yo_titles['website_name'] ?? '');
+            $site_name = (string) ($yo_titles['company_name'] ?? ($yo_titles['website_name'] ?? ''));
             if ($site_name !== '') {
                 $mapped['og_site_name'] = $site_name;
             }
@@ -445,13 +447,13 @@ class YoastMigrator extends AbstractMigrator
                 $mapped['og_image'] = $og_default;
             }
 
-            $mapped['og_type']      = 'website';
+            $mapped['og_type'] = 'website';
             $mapped['twitter_card'] = (string) ($yo_social['twitter_card_type'] ?? 'summary_large_image');
             $mapped['twitter_site'] = (string) ($yo_social['twitter_site'] ?? '');
         }
 
         // Drop empty values to avoid overwriting existing data with blank strings
-        $mapped = array_filter($mapped, static fn ($v): bool => $v !== '');
+        $mapped = array_filter($mapped, static fn($v): bool => $v !== '');
 
         $this->mergeIntoOption(
             Options::META_SEO_GLOBAL,
@@ -479,8 +481,8 @@ class YoastMigrator extends AbstractMigrator
 
         $codes_map = [
             'googleverify' => 'google_verification',
-            'msverify'     => 'bing_verification',
-            'baiduverify'  => 'baidu_verification',
+            'msverify' => 'bing_verification',
+            'baiduverify' => 'baidu_verification',
             'yandexverify' => 'yandex_verification',
         ];
 
@@ -593,7 +595,7 @@ class YoastMigrator extends AbstractMigrator
         $adv_parts = $this->parseAdvancedRobots($adv);
 
         // Skip storing anything when all values are at their Yoast defaults
-        $noindex_is_default  = in_array($noindex, self::YO_ROBOTS_DEFAULT, true);
+        $noindex_is_default = in_array($noindex, self::YO_ROBOTS_DEFAULT, true);
         $nofollow_is_default = in_array($nofollow, self::YO_ROBOTS_DEFAULT, true);
 
         if ($noindex_is_default && $nofollow_is_default && empty($adv_parts)) {
@@ -611,7 +613,7 @@ class YoastMigrator extends AbstractMigrator
         }
 
         // Follow/Nofollow
-        $parts[] = ($nofollow === '1') ? 'nofollow' : 'follow';
+        $parts[] = $nofollow === '1' ? 'nofollow' : 'follow';
 
         return implode(',', [...$parts, ...$adv_parts]);
     }
@@ -630,10 +632,7 @@ class YoastMigrator extends AbstractMigrator
             return [];
         }
 
-        return array_values(array_intersect(
-            array_map('trim', explode(',', $adv)),
-            self::ALLOWED_ADV_ROBOTS,
-        ));
+        return array_values(array_intersect(array_map('trim', explode(',', $adv)), self::ALLOWED_ADV_ROBOTS));
     }
 
     /**
@@ -658,7 +657,7 @@ class YoastMigrator extends AbstractMigrator
     private function getMain(): array
     {
         if ($this->cachedMain === null) {
-            $main              = get_option(self::YO_MAIN, []);
+            $main = get_option(self::YO_MAIN, []);
             $this->cachedMain = is_array($main) ? $main : [];
         }
 
@@ -673,7 +672,7 @@ class YoastMigrator extends AbstractMigrator
     private function getTitles(): array
     {
         if ($this->cachedTitles === null) {
-            $titles              = get_option(self::YO_TITLES, []);
+            $titles = get_option(self::YO_TITLES, []);
             $this->cachedTitles = is_array($titles) ? $titles : [];
         }
 
@@ -688,7 +687,7 @@ class YoastMigrator extends AbstractMigrator
     private function getSocial(): array
     {
         if ($this->cachedSocial === null) {
-            $social              = get_option(self::YO_SOCIAL, []);
+            $social = get_option(self::YO_SOCIAL, []);
             $this->cachedSocial = is_array($social) ? $social : [];
         }
 
@@ -715,10 +714,7 @@ class YoastMigrator extends AbstractMigrator
         }
 
         // Pre-validate taxonomies once, outside the inner loop
-        $valid_taxonomies = array_filter(
-            array_keys($yoast_terms),
-            'taxonomy_exists',
-        );
+        $valid_taxonomies = array_filter(array_keys($yoast_terms), 'taxonomy_exists');
 
         $imported_count = 0;
 
@@ -735,7 +731,7 @@ class YoastMigrator extends AbstractMigrator
                 }
 
                 // Verify the term still exists (could have been deleted since migration)
-                if (!get_term($term_id, $taxonomy) instanceof \WP_Term) {
+                if (!(get_term($term_id, $taxonomy) instanceof \WP_Term)) {
                     continue;
                 }
 
@@ -748,7 +744,7 @@ class YoastMigrator extends AbstractMigrator
 
         if ($imported_count > 0) {
             $result['options_imported'][] = 'term_meta';
-            $result['warnings'][]         = sprintf(
+            $result['warnings'][] = sprintf(
                 /* translators: %d: number of term meta fields imported */
                 __('%d taxonomy term meta fields imported.', 'seopulse'),
                 $imported_count,
@@ -784,8 +780,8 @@ class YoastMigrator extends AbstractMigrator
         // Robots: handles noindex, nofollow and advanced directives for terms
         $noindex = $meta['wpseo_noindex'] ?? '';
         // Yoast stores 'noindex' or 'index' (string) for terms (unlike posts)
-        $has_noindex = ($noindex === 'noindex');
-        $adv_parts   = $this->parseAdvancedRobots((string) ($meta['wpseo_adv_robots'] ?? ''));
+        $has_noindex = $noindex === 'noindex';
+        $adv_parts = $this->parseAdvancedRobots((string) ($meta['wpseo_adv_robots'] ?? ''));
 
         if ($has_noindex || !empty($adv_parts)) {
             $robots_parts = [$has_noindex ? 'noindex' : 'index', 'follow'];

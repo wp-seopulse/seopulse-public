@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\MetaSeo\Engine\ContextBag;
@@ -94,7 +94,7 @@ final class ImageSeoRenderer
      */
     public function filterAttachmentAttributes(array $attr, $attachment): array
     {
-        if (is_admin() || !$attachment instanceof WP_Post) {
+        if (is_admin() || !($attachment instanceof WP_Post)) {
             return $attr;
         }
 
@@ -147,18 +147,22 @@ final class ImageSeoRenderer
             return $image;
         }
 
-        $values     = ['alt' => '', 'title' => ''];
+        $values = ['alt' => '', 'title' => ''];
         $attachment = (int) $attachmentId > 0 ? get_post((int) $attachmentId) : null;
-        $known      = $attachment instanceof WP_Post && $attachment->post_type === 'attachment';
+        $known = $attachment instanceof WP_Post && $attachment->post_type === 'attachment';
         $decorative = $known && ImageMediaOptions::is_decorative($attachment->ID);
-        $override   = $known ? ImageMediaOptions::alt_override($attachment->ID) : '';
+        $override = $known ? ImageMediaOptions::alt_override($attachment->ID) : '';
 
         if ($known && $this->enabled() && !$decorative) {
             $values = $this->resolveValues($attachment);
         }
 
         // Nothing to apply: no option on this media, and the formats are off or have nothing for it
-        if (!$decorative && $override === '' && (!$this->enabled() || ($values === ['alt' => '', 'title' => ''] && !$this->keywordAltEnabled()))) {
+        if (
+            !$decorative &&
+            $override === '' &&
+            (!$this->enabled() || ($values === ['alt' => '', 'title' => ''] && !$this->keywordAltEnabled()))
+        ) {
             return $image;
         }
 
@@ -208,7 +212,7 @@ final class ImageSeoRenderer
 
         $post = get_post();
 
-        if (!$post instanceof WP_Post || (int) get_post_thumbnail_id($post) !== $attachmentId) {
+        if (!($post instanceof WP_Post) || (int) get_post_thumbnail_id($post) !== $attachmentId) {
             return '';
         }
 
@@ -260,7 +264,8 @@ final class ImageSeoRenderer
 
     private function isDecorativeTag(WP_HTML_Tag_Processor $processor): bool
     {
-        return $processor->get_attribute('role') === 'presentation' || $processor->get_attribute('aria-hidden') === 'true';
+        return $processor->get_attribute('role') === 'presentation' ||
+            $processor->get_attribute('aria-hidden') === 'true';
     }
 
     /**
@@ -270,24 +275,24 @@ final class ImageSeoRenderer
      */
     private function resolveValues(WP_Post $attachment): array
     {
-        if (isset($this->resolved[ $attachment->ID ])) {
-            return $this->resolved[ $attachment->ID ];
+        if (isset($this->resolved[$attachment->ID])) {
+            return $this->resolved[$attachment->ID];
         }
 
         $settings = $this->getSettings();
 
         $this->resolver ??= new ImageAltResolver();
-        $this->cache    ??= new ImageAltCache();
+        $this->cache ??= new ImageAltCache();
 
-        $altFormat   = (string) ($settings['image_alt_format'] ?? '');
+        $altFormat = (string) ($settings['image_alt_format'] ?? '');
         $titleFormat = (string) ($settings['image_title_format'] ?? '');
-        $signature   = $this->cache->signature($attachment, $altFormat, $titleFormat);
-        $built       = $this->cache->get($attachment->ID, $signature);
+        $signature = $this->cache->signature($attachment, $altFormat, $titleFormat);
+        $built = $this->cache->get($attachment->ID, $signature);
 
         if ($built === null) {
             $context = new ContextBag('singular', null, null, null, null, 1, 1, ['attachment' => $attachment]);
-            $built   = [
-                'alt'   => $this->resolveFormat($altFormat, $context),
+            $built = [
+                'alt' => $this->resolveFormat($altFormat, $context),
                 'title' => $this->resolveFormat($titleFormat, $context),
             ];
 
@@ -297,8 +302,8 @@ final class ImageSeoRenderer
         // The alt saved in the library is read each time: it can change without the attachment being saved
         $libraryAlt = $this->resolver->library_alt($attachment->ID);
 
-        return $this->resolved[ $attachment->ID ] = [
-            'alt'   => $libraryAlt !== '' ? $libraryAlt : $built['alt'],
+        return $this->resolved[$attachment->ID] = [
+            'alt' => $libraryAlt !== '' ? $libraryAlt : $built['alt'],
             'title' => $built['title'],
         ];
     }

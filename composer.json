@@ -50,8 +50,8 @@
 			"@test",
 			"@test:legacy"
 		],
-		"cs-check": "phpcs --standard=PSR12 Core/ Modules/ Admin/ Api/ Services/",
-		"cs-fix": "phpcbf --standard=PSR12 Core/ Modules/ Admin/ Api/ Services/",
+		"cs-check": "phpcs --standard=phpcs.xml.dist",
+		"cs-fix": "phpcbf --standard=phpcs.xml.dist",
 		"fixer": "php-cs-fixer fix --verbose",
 		"fixer-dry": "php-cs-fixer fix --dry-run --diff --verbose"
 	},

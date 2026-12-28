@@ -16,7 +16,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -45,7 +45,7 @@ final class ProductFacts
             return null;
         }
 
-        $mainId    = (int) $product->get_image_id();
+        $mainId = (int) $product->get_image_id();
         $galleryId = array_values(array_filter(array_map('intval', (array) $product->get_gallery_image_ids())));
 
         $missingAlt = 0;
@@ -56,29 +56,31 @@ final class ProductFacts
         }
 
         $defaultCategory = (int) get_option('default_product_cat', 0);
-        $categories      = array_filter(
+        $categories = array_filter(
             array_map('intval', (array) $product->get_category_ids()),
-            static fn (int $id): bool => $id !== $defaultCategory
+            static fn(int $id): bool => $id !== $defaultCategory,
         );
 
         $gtinSupported = method_exists($product, 'get_global_unique_id');
 
         $facts = [
-            'type'                    => (string) $product->get_type(),
-            'price'                   => (string) $product->get_price(),
-            'sku'                     => trim((string) $product->get_sku()),
-            'gtin'                    => $gtinSupported ? trim((string) $product->get_global_unique_id()) : '',
-            'gtin_supported'          => $gtinSupported,
-            'short_description_words' => \SEOPulse\Core\Text\Words::count(wp_strip_all_tags((string) $product->get_short_description())),
-            'category_count'          => count($categories),
-            'main_image'              => $mainId > 0,
-            'main_image_alt'          => $mainId > 0 && self::hasAlt($mainId),
-            'gallery_count'           => count($galleryId),
-            'gallery_missing_alt'     => $missingAlt,
-            'reviews_allowed'         => (bool) $product->get_reviews_allowed(),
-            'attributes_count'        => count((array) $product->get_attributes()),
-            'upsell_count'            => count((array) $product->get_upsell_ids()),
-            'stock_status'            => (string) $product->get_stock_status(),
+            'type' => (string) $product->get_type(),
+            'price' => (string) $product->get_price(),
+            'sku' => trim((string) $product->get_sku()),
+            'gtin' => $gtinSupported ? trim((string) $product->get_global_unique_id()) : '',
+            'gtin_supported' => $gtinSupported,
+            'short_description_words' => \SEOPulse\Core\Text\Words::count(
+                wp_strip_all_tags((string) $product->get_short_description()),
+            ),
+            'category_count' => count($categories),
+            'main_image' => $mainId > 0,
+            'main_image_alt' => $mainId > 0 && self::hasAlt($mainId),
+            'gallery_count' => count($galleryId),
+            'gallery_missing_alt' => $missingAlt,
+            'reviews_allowed' => (bool) $product->get_reviews_allowed(),
+            'attributes_count' => count((array) $product->get_attributes()),
+            'upsell_count' => count((array) $product->get_upsell_ids()),
+            'stock_status' => (string) $product->get_stock_status(),
         ];
 
         /**

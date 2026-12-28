@@ -38,6 +38,31 @@ final class ProductProvider implements SchemaProvider
     }
 
     /**
+     * Filter `woocommerce_structured_data_product`: drops WooCommerce's own Product node when
+     * SEOPulse prints a valid Product schema for the page (otherwise the page would carry two).
+     * WooCommerce's node is kept when SEOPulse does not print one (disabled, other SEO plugin
+     * active, `seopulse_schema_product_external_present`, invalid product).
+     *
+     * @param mixed $markup Product markup built by WooCommerce.
+     *
+     * @return mixed
+     */
+    public static function replace_native_markup($markup)
+    {
+        if (SchemaInjector::has_existing_schema()) {
+            return $markup;
+        }
+
+        $provider = SchemaFactory::get('product');
+
+        if ($provider instanceof self && $provider->should_inject() && $provider->validate()) {
+            return [];
+        }
+
+        return $markup;
+    }
+
+    /**
      * Check if this provider should inject on the current request
      *
      * @return bool
@@ -157,7 +182,16 @@ final class ProductProvider implements SchemaProvider
             $schema['aggregateRating'] = $rating;
         }
 
-        return $schema;
+        /**
+         * Filters the Product schema of a product page, before validation and printing.
+         *
+         * @since 2.2.0
+         * @param array<string, mixed> $schema  Product schema.
+         * @param \WC_Product         $product The product.
+         */
+        $filtered = apply_filters('seopulse_product_schema', $schema, $product);
+
+        return is_array($filtered) && $filtered !== [] ? $filtered : $schema;
     }
 
     /**
@@ -295,6 +329,12 @@ final class ProductProvider implements SchemaProvider
     private function get_brand(\WC_Product $product): string
     {
         $product_id = $product->get_id();
+
+        // The brand typed in the product form wins over the taxonomies.
+        $own = get_post_meta($product_id, '_seopulse_product_brand', true);
+        if (is_scalar($own) && trim((string) $own) !== '') {
+            return sanitize_text_field((string) $own);
+        }
 
         // Try common brand taxonomies
         foreach (['product_brand', 'pa_brand', 'pwb-brand'] as $taxonomy) {
@@ -670,7 +710,11 @@ final class ProductProvider implements SchemaProvider
      */
     private function get_gtin(\WC_Product $product, int $post_id): string
     {
-        $candidates = [get_post_meta($post_id, '_seopulse_product_schema_gtin', true)];
+        // The override, then the key SEOPulse Pro (up to 1.5.5) used for the same field.
+        $candidates = [
+            get_post_meta($post_id, '_seopulse_product_schema_gtin', true),
+            get_post_meta($post_id, '_seopulse_product_gtin', true),
+        ];
 
         if (method_exists($product, 'get_global_unique_id')) {
             $candidates[] = $product->get_global_unique_id();
@@ -710,7 +754,7 @@ final class ProductProvider implements SchemaProvider
      */
     private function get_mpn(int $post_id): string
     {
-        foreach (['_seopulse_product_schema_mpn', '_wpm_mpn', '_mpn'] as $key) {
+        foreach (['_seopulse_product_schema_mpn', '_seopulse_product_mpn', '_wpm_mpn', '_mpn'] as $key) {
             $value = get_post_meta($post_id, $key, true);
 
             if (is_scalar($value) && trim((string) $value) !== '') {

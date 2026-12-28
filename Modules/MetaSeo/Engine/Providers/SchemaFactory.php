@@ -129,33 +129,35 @@ class SchemaFactory
                 continue;
             }
 
-            // Build the schema
-            $schema = $provider->build();
+            // A provider that holds several schemas (the editor panel) returns them all through build_nodes()
+            $nodes = method_exists($provider, 'build_nodes') ? $provider->build_nodes() : [$provider->build()];
 
-            // Nothing to print (e.g. missing data): not an error, no log noise
-            if (empty($schema)) {
-                continue;
-            }
-
-            // Validate
-            if (!self::$validator->validate($schema)) {
-                // Log validation error but don't inject
-                if (defined('WP_DEBUG') && WP_DEBUG) {
-                    $logger = \SEOPulse\seopulse_get_service('Logger');
-                    if ($logger instanceof \SEOPulse\Core\Logger) {
-                        $logger->warning(
-                            'Schema validation error',
-                            [
-                                'provider' => $provider->get_type(),
-                                'error'    => self::$validator->get_error(),
-                            ],
-                        );
-                    }
+            foreach ($nodes as $schema) {
+                // Nothing to print (e.g. missing data): not an error, no log noise
+                if (empty($schema)) {
+                    continue;
                 }
-                continue;
-            }
 
-            $schemas[] = $schema;
+                // Validate
+                if (!self::$validator->validate($schema)) {
+                    // Log validation error but don't inject
+                    if (defined('WP_DEBUG') && WP_DEBUG) {
+                        $logger = \SEOPulse\seopulse_get_service('Logger');
+                        if ($logger instanceof \SEOPulse\Core\Logger) {
+                            $logger->warning(
+                                'Schema validation error',
+                                [
+                                    'provider' => $provider->get_type(),
+                                    'error'    => self::$validator->get_error(),
+                                ],
+                            );
+                        }
+                    }
+                    continue;
+                }
+
+                $schemas[] = $schema;
+            }
         }
 
         return $schemas;

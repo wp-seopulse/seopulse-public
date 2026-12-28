@@ -3,9 +3,9 @@ Authors: citrusdevlab
 Contributors: citrusdevlab
 Donate link: https://www.seopulse.citrus-design.fr
 Tags: seo, xml sitemap, schema, local seo, redirections
-Requires at least: 6.2
+Requires at least: 6.6
 Tested up to: 7.2
-Stable tag: 2.1.2
+Stable tag: 2.2.0
 Requires PHP: 8.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -25,7 +25,7 @@ SEOPulse is a complete WordPress SEO solution that helps you optimize your conte
 ✔ <strong>XML sitemaps: posts, pages, taxonomies, images, videos, and Google News, plus an HTML sitemap</strong>
 ✔ <strong>301/302 URL redirections with 404 monitoring</strong>
 ✔ <strong>Local Business JSON-LD schema with interactive map</strong>
-✔ <strong>Schema.org catalog: Article, FAQPage, HowTo, Recipe, Event, Course, VideoObject, SoftwareApplication</strong>
+✔ <strong>Schema.org catalog: Article, FAQPage, Recipe, Event, Course, VideoObject, SoftwareApplication, Product</strong>
 ✔ <strong>Google Analytics 4, Google Tag Manager & cookie consent banner with Consent Mode v2</strong>
 ✔ <strong>Migrate from Yoast SEO, Rank Math & SEOPress in one click</strong>
 ✔ <strong>No ads, fully modular — disable what you don't need</strong>
@@ -58,7 +58,7 @@ SEOPulse is a complete WordPress SEO solution that helps you optimize your conte
 	<li><strong>301/302 URL redirections</strong> with exact matching, hit counter, and chain detection</li>
 	<li><strong>404 monitoring</strong>: automatic logging with referrer, user agent, deduplication, and bot filtering (keeps the 5,000 most recent entries by default, adjustable with the `seopulse_404_max_entries` filter)</li>
 	<li><strong>Local Business SEO</strong>: multi-location support JSON-LD schema with 150+ @types, address, opening hours, phone, email, social profiles, business identity, logo, ratings</li>
-	<li><strong>JSON-LD schema</strong>: Organization, WebSite, Article, NewsArticle, BlogPosting, FAQPage, HowTo, Recipe, Event, Course, VideoObject, SoftwareApplication, Product (WooCommerce), with an editor in the Gutenberg Document sidebar</li>
+	<li><strong>JSON-LD schema</strong>: Organization, WebSite, Article, NewsArticle, BlogPosting, FAQPage, Recipe, Event, Course, VideoObject, SoftwareApplication, Product (WooCommerce), with an editor in the Gutenberg Document sidebar</li>
 	<li><strong>Matomo & Microsoft Clarity</strong> tracking, loaded only after statistics consent</li>
 	<li><strong>Google Analytics 4</strong> (GA4) with Consent Mode v2 and scripts loaded only after consent</li>
 	<li><strong>Google Tag Manager</strong> (GTM) with consent-aware script injection</li>
@@ -82,7 +82,7 @@ SEOPulse ships with every feature unlocked — no upsells, no limits:
 	<li><strong>Unlimited redirections</strong> with regex pattern support and capture groups</li>
 	<li><strong>CSV redirect import/export</strong> for bulk redirect management</li>
 	<li><strong>Extended Local SEO fields</strong>: fax, GPS coordinates, price range, aggregate rating, area served, founding date, number of employees, payment methods, slogan, currencies accepted…</li>
-	<li><strong>6 Gutenberg blocks</strong> with auto-injected structured data: FAQ (FAQPage schema), HowTo (HowTo schema), Table of Contents (auto-generated), Schema (custom JSON-LD), Review (ratings), Product Grid (WooCommerce)</li>
+	<li><strong>6 Gutenberg blocks</strong>: FAQ (FAQPage schema), HowTo (step-by-step instructions, no structured data: Google no longer shows HowTo rich results), Table of Contents (auto-generated), Schema (custom JSON-LD), Review (ratings), Product Grid (WooCommerce)</li>
 </ul>
 
 <h3>Developers will love SEOPulse!</h3>
@@ -103,7 +103,7 @@ SEOPulse ships with every feature unlocked — no upsells, no limits:
 2. Activate the plugin through the 'Plugins' menu in WordPress
 3. Click on SEOPulse in the admin menu and follow the setup wizard
 
-<strong>Requirements:</strong> WordPress 6.2+ and PHP 8.1+
+<strong>Requirements:</strong> WordPress 6.6+ and PHP 8.1+
 
 = Source Code Repository =
 
@@ -285,7 +285,7 @@ Composer is used for PHP autoloading. Vendor dependencies are included in the `v
 
 = What are the requirements? =
 
-SEOPulse requires WordPress 6.2 or higher and PHP 8.1 or higher.
+SEOPulse requires WordPress 6.6 or higher and PHP 8.1 or higher.
 
 = Does SEOPulse support custom post types? =
 
@@ -322,6 +322,10 @@ Yes. SEOPulse supports IndexNow protocol and Google Indexing API, with automatic
 
 Yes. SEOPulse includes WooCommerce Product schema auto-injection, a Product Grid Gutenberg block, WooCommerce meta template variables, and Freeze Modified Date support.
 
+= Why are my schemas not printed when Yoast SEO, Rank Math or another SEO plugin is active? =
+
+To avoid two sets of structured data on the same page, SEOPulse prints nothing while Yoast SEO, Rank Math, All in One SEO, SEOPress or The SEO Framework is active. The schema panel shows a notice with the plugin's name. What you enter is saved and is printed again as soon as that plugin is deactivated. If you turn off the other plugin's own schema output but leave the plugin active, your pages may carry no structured data at all. In Meta SEO > Structured Data you can choose "Take over" instead: SEOPulse then prints its schemas and turns off those of Yoast SEO, Rank Math, All in One SEO or The SEO Framework (not SEOPress).
+
 = Can I migrate from another SEO plugin? =
 
 Yes. SEOPulse includes one-click migration from Yoast SEO, Rank Math, SEOPress and All In One SEO to import focus keywords, meta tags, and Open Graph data.
@@ -347,6 +351,34 @@ Yes. All features are accessible via REST endpoints under `/wp-json/seopulse/v1/
 No feature of this plugin needs a licence, an account or a paid quota, and none is locked or limited: what is in SEOPulse works on its own. Add-ons (for example the separate SEOPulse PRO add-on) and themes can extend it through filters: extra tabs in the product SEO box, panels in the editor sidebar, dashboard blocks, command palette entries and setup wizard steps. Deactivating an add-on never removes a feature of this plugin. On uninstall, while another SEOPulse add-on is still installed, the shared data is kept so that the add-on keeps working; remove the add-on first, then the plugin, to clean up (the "delete data on uninstall" option still decides whether the data is removed).
 
 == Changelog ==
+
+= 2.2.0 =
+
+* NEW: Toolset Types post fields as variables (%%toolset:field-slug%%), listed only when Types is active.
+* NEW: WooCommerce variables currency_code and availability_url, for structured data.
+* NEW: Setting "When another SEO plugin prints structured data" (Meta SEO > Structured Data): "Step aside" (default, unchanged) or "Take over", where SEOPulse prints its schemas and turns off the JSON-LD of Yoast SEO, Rank Math, All in One SEO or The SEO Framework. SEOPress cannot be turned off in one step, so SEOPulse always steps aside for it. Filter `seopulse_schema_cohabitation_mode`.
+* NEW: The schema editor panel now tells you when structured data is not printed because another SEO plugin (Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework) is active: a persistent notice with the plugin's name and a help link. What you enter stays saved and prints again once that plugin is deactivated. Add-ons read the plugin in `AddonApi::schemaState()['seo_plugin']`.
+* NEW: One structured data graph per page, in the head: WebSite, Organization, WebPage, the page's schemas and breadcrumbs are grouped and linked together. WebSite is now on every page.
+* NEW: Up to 10 schemas per content item in the editor panel (e.g. Article + FAQ + Recipe), with no duplicates from a Schema block or a WooCommerce Product.
+* NEW: Editor panel text fields accept dynamic variables, as plain text, without the author's e-mail or protected custom fields.
+* NEW: WooCommerce product form: Brand, GTIN/EAN/UPC and MPN fields for the Product schema.
+* NEW: Product type for non-WooCommerce content, printed only with an offer or a rating.
+* NEW: Add-ons can register their own schema types and tools, add a schema with one click, read and edit a post's schemas, resolve variables, show notifications, check editor access rights, know what structured data is already printed, set Local SEO settings and use the instant analysis engine.
+* FIX: Setup wizard: an image address can be typed by hand in the image fields.
+* FIX: Roles table: the label of each checkbox is read by screen readers without being repeated on screen.
+* FIX: Tools: the Roles tab is now shown to administrators only. Other roles with access to Tools saw it with a "Failed to load roles" error.
+* FIX: ACF variables no longer print protected keys, password fields or a user's e-mail and login in public output.
+* FIX: %%woo.currency%% printed an HTML entity; %%woo.rating%% and %%woo.review_count%% now give nothing without a review; nested custom field arrays no longer print "Array".
+* FIX: The FAQ block's "QAPage" choice is now respected: QAPage for a single question, FAQPage otherwise, with no duplicates.
+* FIX: WooCommerce product pages no longer carry duplicate Product or breadcrumb nodes.
+* FIX: Meta SEO settings: the labels of the Structured Data and Technical tabs can now be translated.
+* IMPROVE: Featured image printed in Google's three recommended ratios (16x9, 4x3, 1x1) when the sizes exist.
+* IMPROVE: Native WordPress loading indicators, lighter CSS and JS.
+* IMPROVE: The Custom Schema block warns when its JSON-LD is a HowTo (Google no longer shows it since 2023); the markup is still printed as written, on the classic and the headless front ends.
+* REMOVE: HowTo structured data (no longer shown by Google since 2023). The HowTo block stays but prints nothing.
+* CHANGE: The REST route for a post's schema now returns and accepts a list of schemas, with older clients still supported.
+* CHANGE: SEOPulse now requires WordPress 6.6 or higher (its screens use the React runtime shipped since 6.6); the readme and the plugin header say so
+
 
 = 2.1.2 =
 

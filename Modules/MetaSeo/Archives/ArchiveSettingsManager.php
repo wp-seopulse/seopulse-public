@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Archives;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class ArchiveSettingsManager
@@ -35,46 +35,46 @@ final class ArchiveSettingsManager
     public static function getDefaults(): array
     {
         return [
-            'author'    => [
-                'enabled'               => true,
-                'title'                 => '{{author.name}} {{sep}} {{site.name}}',
-                'description'           => '{{truncate:160:author.bio | site.tagline}}',
-                'robots'                => 'index,follow',
+            'author' => [
+                'enabled' => true,
+                'title' => '{{author.name}} {{sep}} {{site.name}}',
+                'description' => '{{truncate:160:author.bio | site.tagline}}',
+                'robots' => 'index,follow',
                 'noindex_single_author' => true,
                 'noindex_empty_authors' => true,
-                'disable_archives'      => false,
-                'redirect_target'       => 'homepage', // homepage | blog | custom
-                'redirect_custom_url'   => '',
-                'redirect_type'         => 301,
-            ],
-            'date'      => [
-                'enabled'             => true,
-                'title_year'          => '{{archive.year}} {{sep}} {{site.name}}',
-                'title_month'         => '{{archive.month}} {{archive.year}} {{sep}} {{site.name}}',
-                'title_day'           => '{{archive.day}} {{archive.month}} {{archive.year}} {{sep}} {{site.name}}',
-                'description'         => '{{truncate:160:archive.description | site.tagline}}',
-                'robots'              => 'noindex,follow',
-                'disable_archives'    => false,
-                'redirect_target'     => 'homepage',
+                'disable_archives' => false,
+                'redirect_target' => 'homepage', // homepage | blog | custom
                 'redirect_custom_url' => '',
-                'redirect_type'       => 301,
+                'redirect_type' => 301,
             ],
-            'search'    => [
-                'title'            => '{{search.label}} {{sep}} {{site.name}}',
-                'description'      => '',
-                'robots'           => 'noindex,follow',
+            'date' => [
+                'enabled' => true,
+                'title_year' => '{{archive.year}} {{sep}} {{site.name}}',
+                'title_month' => '{{archive.month}} {{archive.year}} {{sep}} {{site.name}}',
+                'title_day' => '{{archive.day}} {{archive.month}} {{archive.year}} {{sep}} {{site.name}}',
+                'description' => '{{truncate:160:archive.description | site.tagline}}',
+                'robots' => 'noindex,follow',
+                'disable_archives' => false,
+                'redirect_target' => 'homepage',
+                'redirect_custom_url' => '',
+                'redirect_type' => 301,
+            ],
+            'search' => [
+                'title' => '{{search.label}} {{sep}} {{site.name}}',
+                'description' => '',
+                'robots' => 'noindex,follow',
                 'block_robots_txt' => false,
-                'add_nofollow'     => false,
+                'add_nofollow' => false,
             ],
             'error_404' => [
-                'title'           => '{{error.label}} {{sep}} {{site.name}}',
-                'description'     => '',
-                'show_popular'    => true,
-                'show_search'     => true,
-                'show_strategic'  => true,
-                'popular_count'   => 5,
+                'title' => '{{error.label}} {{sep}} {{site.name}}',
+                'description' => '',
+                'show_popular' => true,
+                'show_search' => true,
+                'show_strategic' => true,
+                'popular_count' => 5,
                 'strategic_pages' => [],
-                'track_404'       => true,
+                'track_404' => true,
             ],
         ];
     }
@@ -109,7 +109,7 @@ final class ArchiveSettingsManager
     {
         $all = $this->getAll();
 
-        return $all[ $type ] ?? [];
+        return $all[$type] ?? [];
     }
 
     /**
@@ -132,14 +132,14 @@ final class ArchiveSettingsManager
      */
     public function update(string $type, array $settings): bool
     {
-        $all      = $this->getAll();
+        $all = $this->getAll();
         $defaults = self::getDefaults();
 
-        if (!isset($defaults[ $type ])) {
+        if (!isset($defaults[$type])) {
             return false;
         }
 
-        $all[ $type ] = array_merge($all[ $type ], $settings);
+        $all[$type] = array_merge($all[$type], $settings);
 
         return $this->updateAll($all);
     }
@@ -151,12 +151,12 @@ final class ArchiveSettingsManager
     {
         $defaults = self::getDefaults();
 
-        if (!isset($defaults[ $type ])) {
+        if (!isset($defaults[$type])) {
             return false;
         }
 
-        $all          = $this->getAll();
-        $all[ $type ] = $defaults[ $type ];
+        $all = $this->getAll();
+        $all[$type] = $defaults[$type];
 
         return update_option(self::OPTION_KEY, $all, false);
     }
@@ -193,31 +193,31 @@ final class ArchiveSettingsManager
                 }
 
                 return [
-                    'type'      => 'author',
+                    'type' => 'author',
                     'templates' => [
-                        'title'       => $settings['author']['title'] ?? '',
+                        'title' => $settings['author']['title'] ?? '',
                         'description' => $settings['author']['description'] ?? '',
-                        'robots'      => $settings['author']['robots'] ?? 'index,follow',
+                        'robots' => $settings['author']['robots'] ?? 'index,follow',
                     ],
                 ];
 
             case 'search':
                 return [
-                    'type'      => 'search',
+                    'type' => 'search',
                     'templates' => [
-                        'title'       => $settings['search']['title'] ?? '',
+                        'title' => $settings['search']['title'] ?? '',
                         'description' => $settings['search']['description'] ?? '',
-                        'robots'      => $settings['search']['robots'] ?? 'noindex,follow',
+                        'robots' => $settings['search']['robots'] ?? 'noindex,follow',
                     ],
                 ];
 
             case '404':
                 return [
-                    'type'      => 'error_404',
+                    'type' => 'error_404',
                     'templates' => [
-                        'title'       => $settings['error_404']['title'] ?? '',
+                        'title' => $settings['error_404']['title'] ?? '',
                         'description' => $settings['error_404']['description'] ?? '',
-                        'robots'      => 'noindex,nofollow',
+                        'robots' => 'noindex,nofollow',
                     ],
                 ];
 
@@ -229,7 +229,7 @@ final class ArchiveSettingsManager
                         return null;
                     }
 
-                    $day   = $extra['day'] ?? '';
+                    $day = $extra['day'] ?? '';
                     $month = $extra['month'] ?? '';
 
                     // Determine granularity for title template
@@ -242,11 +242,11 @@ final class ArchiveSettingsManager
                     }
 
                     return [
-                        'type'      => 'date',
+                        'type' => 'date',
                         'templates' => [
-                            'title'       => $settings['date'][ $titleKey ] ?? '',
+                            'title' => $settings['date'][$titleKey] ?? '',
                             'description' => $settings['date']['description'] ?? '',
-                            'robots'      => $settings['date']['robots'] ?? 'noindex,follow',
+                            'robots' => $settings['date']['robots'] ?? 'noindex,follow',
                         ],
                     ];
                 }
@@ -270,13 +270,10 @@ final class ArchiveSettingsManager
     private function mergeDefaults(array $saved): array
     {
         $defaults = self::getDefaults();
-        $merged   = [];
+        $merged = [];
 
         foreach ($defaults as $type => $typeDefaults) {
-            $merged[ $type ] = array_merge(
-                $typeDefaults,
-                is_array($saved[ $type ] ?? null) ? $saved[ $type ] : [],
-            );
+            $merged[$type] = array_merge($typeDefaults, is_array($saved[$type] ?? null) ? $saved[$type] : []);
         }
 
         return $merged;
@@ -290,26 +287,28 @@ final class ArchiveSettingsManager
      */
     private function sanitize(array $settings): array
     {
-        $defaults  = self::getDefaults();
+        $defaults = self::getDefaults();
         $sanitized = [];
 
         foreach ($defaults as $type => $typeDefaults) {
-            if (!isset($settings[ $type ]) || !is_array($settings[ $type ])) {
-                $sanitized[ $type ] = $typeDefaults;
+            if (!isset($settings[$type]) || !is_array($settings[$type])) {
+                $sanitized[$type] = $typeDefaults;
                 continue;
             }
 
-            $sanitized[ $type ] = [];
+            $sanitized[$type] = [];
 
             foreach ($typeDefaults as $key => $defaultValue) {
-                $value = $settings[ $type ][ $key ] ?? $defaultValue;
+                $value = $settings[$type][$key] ?? $defaultValue;
 
-                $sanitized[ $type ][ $key ] = match (true) {
-                    is_bool($defaultValue)   => (bool) $value,
-                    is_int($defaultValue)    => (int) $value,
-                    is_array($defaultValue)  => is_array($value) ? array_map('sanitize_text_field', $value) : $defaultValue,
+                $sanitized[$type][$key] = match (true) {
+                    is_bool($defaultValue) => (bool) $value,
+                    is_int($defaultValue) => (int) $value,
+                    is_array($defaultValue) => is_array($value)
+                        ? array_map('sanitize_text_field', $value)
+                        : $defaultValue,
                     is_string($defaultValue) => wp_kses((string) $value, []),
-                    default                  => $value,
+                    default => $value,
                 };
             }
         }

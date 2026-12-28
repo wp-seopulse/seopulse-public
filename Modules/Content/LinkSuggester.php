@@ -28,7 +28,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Constants\PostMeta;
@@ -65,11 +65,15 @@ final class LinkSuggester
      * @param callable(int): bool         $isIndexable Whether search engines may index it (false for noindex).
      * @param callable(int): string       $urlOf       Its public URL ('' when it has none).
      */
-    public function __construct(private LinkCandidateStore $store, callable $focusOf, callable $isIndexable, callable $urlOf)
-    {
-        $this->focusOf     = $focusOf;
+    public function __construct(
+        private LinkCandidateStore $store,
+        callable $focusOf,
+        callable $isIndexable,
+        callable $urlOf,
+    ) {
+        $this->focusOf = $focusOf;
         $this->isIndexable = $isIndexable;
-        $this->urlOf       = $urlOf;
+        $this->urlOf = $urlOf;
     }
 
     /**
@@ -85,7 +89,9 @@ final class LinkSuggester
          * @since 1.9.5
          * @param string[] $post_types Default: post and page.
          */
-        $types = array_values(array_map('strval', (array) apply_filters('seopulse_internal_links_post_types', ['post', 'page'])));
+        $types = array_values(
+            array_map('strval', (array) apply_filters('seopulse_internal_links_post_types', ['post', 'page'])),
+        );
         if ($only !== []) {
             $types = array_values(array_intersect($types, array_map('strval', $only)));
         }
@@ -98,11 +104,16 @@ final class LinkSuggester
                     $keywords = [(string) get_post_meta($id, PostMeta::FOCUS_KEYWORD, true)];
                 }
 
-                return array_values(array_filter(array_map(static fn ($k): string => is_scalar($k) ? trim((string) $k) : '', $keywords), static fn (string $k): bool => $k !== ''));
+                return array_values(
+                    array_filter(
+                        array_map(static fn($k): string => is_scalar($k) ? trim((string) $k) : '', $keywords),
+                        static fn(string $k): bool => $k !== '',
+                    ),
+                );
             },
             static function (int $id): bool {
-                $meta    = get_post_meta($id, PostMeta::META_SEO, true);
-                $robots  = is_array($meta) ? (string) ($meta['robots'] ?? '') : '';
+                $meta = get_post_meta($id, PostMeta::META_SEO, true);
+                $robots = is_array($meta) ? (string) ($meta['robots'] ?? '') : '';
                 $indexed = !str_contains($robots, 'noindex');
 
                 /**
@@ -114,19 +125,22 @@ final class LinkSuggester
                  */
                 return (bool) apply_filters('seopulse_internal_links_indexable', $indexed, $id);
             },
-            static fn (int $id): string => (string) get_permalink($id),
+            static fn(int $id): string => (string) get_permalink($id),
         );
     }
 
     /**
      * @param list<string> $keywords   Focus keywords of the content, the first one is the primary keyword.
-     * @param string       $content    Text being written (HTML or plain), to find what it already links to and where a link fits.
+     * @param string       $content    Text being written (HTML or plain), to find what it already links to and
+     *     where a link fits.
      * @param list<string> $linkedUrls Addresses the text links to, when the editor knows more than the saved text.
      * @param list<int>    $excludeIds Contents to leave out besides the content itself (its translations).
      * @param string       $lang       Stem language of the content ('fr', 'en' or '').
      * @param string       $home       Address of the site, to resolve the relative links of the text ("/page/").
-     * @param int          $perType    Most suggestions of one post type (0 = no limit), so pages cannot crowd out posts or the reverse.
-     * @return list<array{id:int,title:string,slug:string,type:string,score:int,reasons:list<string>,matched:list<string>,anchors:list<string>}>
+     * @param int          $perType    Most suggestions of one post type (0 = no limit), so pages cannot crowd out
+     *     posts or the reverse.
+     * @return
+     *     list<array{id:int,title:string,slug:string,type:string,score:int,reasons:list<string>,matched:list<string>,anchors:list<string>}>
      */
     public function suggest(
         int $postId,
@@ -137,7 +151,7 @@ final class LinkSuggester
         array $excludeIds = [],
         string $lang = '',
         string $home = '',
-        int $perType = 0
+        int $perType = 0,
     ): array {
         $normalized = [];
         foreach ($keywords as $keyword) {
@@ -150,12 +164,12 @@ final class LinkSuggester
             return [];
         }
 
-        $exclude    = array_values(array_unique(array_merge([$postId], array_map('intval', $excludeIds))));
+        $exclude = array_values(array_unique(array_merge([$postId], array_map('intval', $excludeIds))));
         $candidates = $this->store->search($this->terms($normalized, $lang), $exclude, self::CANDIDATES);
 
-        $linked      = $this->linkedSet($content, $linkedUrls, $home);
+        $linked = $this->linkedSet($content, $linkedUrls, $home);
         $currentNorm = KeywordMatcher::normalize(self::plain($content));
-        $minScore    = max(0, (int) apply_filters('seopulse_internal_links_min_score', self::MIN_SCORE));
+        $minScore = max(0, (int) apply_filters('seopulse_internal_links_min_score', self::MIN_SCORE));
 
         $scored = [];
         foreach ($candidates as $position => $candidate) {
@@ -170,17 +184,20 @@ final class LinkSuggester
 
             $row = KeywordMatcher::withStemLanguage(
                 $lang,
-                fn (): array => $this->judge($candidate, $normalized, $currentNorm),
+                fn(): array => $this->judge($candidate, $normalized, $currentNorm),
             );
             if ($row['score'] < $minScore) {
                 continue;
             }
 
             $row['position'] = $position;
-            $scored[]        = $row;
+            $scored[] = $row;
         }
 
-        usort($scored, static fn (array $a, array $b): int => [$b['score'], $a['position']] <=> [$a['score'], $b['position']]);
+        usort(
+            $scored,
+            static fn(array $a, array $b): int => [$b['score'], $a['position']] <=> [$a['score'], $b['position']],
+        );
 
         /**
          * Most internal link suggestions of one post type (0 = no limit).
@@ -190,9 +207,9 @@ final class LinkSuggester
          * @param int $post_id  The content being written.
          */
         $perType = max(0, (int) apply_filters('seopulse_internal_links_per_type', $perType, $postId));
-        $limit   = max(1, $limit);
+        $limit = max(1, $limit);
 
-        $out    = [];
+        $out = [];
         $counts = [];
         foreach ($scored as $row) {
             if ($perType > 0) {
@@ -216,13 +233,14 @@ final class LinkSuggester
      *
      * @param array{id:int,title:string,slug:string,type:string,content:string} $candidate
      * @param list<array{raw:string,norm:string}>                                $keywords
-     * @return array{id:int,title:string,slug:string,type:string,score:int,reasons:list<string>,matched:list<string>,anchors:list<string>}
+     * @return
+     *     array{id:int,title:string,slug:string,type:string,score:int,reasons:list<string>,matched:list<string>,anchors:list<string>}
      */
     private function judge(array $candidate, array $keywords, string $currentNorm): array
     {
         $title = KeywordMatcher::normalize($candidate['title']);
-        $slug  = KeywordMatcher::normalize(str_replace(['-', '_'], ' ', $candidate['slug']));
-        $body  = KeywordMatcher::normalize(self::plain($candidate['content']));
+        $slug = KeywordMatcher::normalize(str_replace(['-', '_'], ' ', $candidate['slug']));
+        $body = KeywordMatcher::normalize(self::plain($candidate['content']));
 
         $theirs = [];
         foreach (($this->focusOf)((int) $candidate['id']) as $focus) {
@@ -232,48 +250,55 @@ final class LinkSuggester
             }
         }
 
-        $best     = 0.0;
-        $matched  = [];
-        $reasons  = [];
+        $best = 0.0;
+        $matched = [];
+        $reasons = [];
         $matchedN = 0;
 
         foreach ($keywords as $index => $keyword) {
-            $score  = 0;
+            $score = 0;
             $kwFlag = [];
-            $norm   = $keyword['norm'];
+            $norm = $keyword['norm'];
 
             if (KeywordMatcher::containsPhrase($title, $norm, true)) {
-                $score   += 45;
+                $score += 45;
                 $kwFlag[] = 'title';
             } else {
                 $share = self::wordShare($title, $norm);
                 if ($share >= 0.5 && str_contains($norm, ' ')) {
-                    $score   += (int) floor(25 * $share);
+                    $score += (int) floor(25 * $share);
                     $kwFlag[] = 'title';
                 }
             }
 
             foreach ($theirs as $focus) {
-                if ($focus['norm'] === $norm || Stemmer::stemPhrase($focus['norm'], KeywordMatcher::stemLanguage()) === Stemmer::stemPhrase($norm, KeywordMatcher::stemLanguage())) {
-                    $score   += 40;
+                if (
+                    $focus['norm'] === $norm ||
+                    Stemmer::stemPhrase($focus['norm'], KeywordMatcher::stemLanguage()) ===
+                        Stemmer::stemPhrase($norm, KeywordMatcher::stemLanguage())
+                ) {
+                    $score += 40;
                     $kwFlag[] = 'focus_keyword';
                     break;
                 }
-                if (KeywordMatcher::containsPhrase($focus['norm'], $norm, true) || KeywordMatcher::containsPhrase($norm, $focus['norm'], true)) {
-                    $score   += 25;
+                if (
+                    KeywordMatcher::containsPhrase($focus['norm'], $norm, true) ||
+                    KeywordMatcher::containsPhrase($norm, $focus['norm'], true)
+                ) {
+                    $score += 25;
                     $kwFlag[] = 'focus_keyword';
                     break;
                 }
             }
 
             if (KeywordMatcher::containsPhrase($slug, $norm, true)) {
-                $score   += 10;
+                $score += 10;
                 $kwFlag[] = 'slug';
             }
 
             $uses = KeywordMatcher::countPhrase($body, $norm, true);
             if ($uses > 0) {
-                $score   += min(25, $uses * 5);
+                $score += min(25, $uses * 5);
                 $kwFlag[] = 'content';
             }
 
@@ -281,7 +306,7 @@ final class LinkSuggester
             if ($score > 0) {
                 ++$matchedN;
                 $matched[] = $keyword['raw'];
-                $reasons   = array_merge($reasons, $kwFlag);
+                $reasons = array_merge($reasons, $kwFlag);
             }
 
             $best = max($best, $score * ($index === 0 ? 1.0 : self::SECONDARY_FACTOR));
@@ -291,11 +316,9 @@ final class LinkSuggester
 
         // Phrases of the candidate that the text being written already contains: where a link can go.
         $anchors = [];
-        $phrases = array_merge(
-            array_column($theirs, 'raw'),
-            array_map(static fn (string $m): string => $m, $matched),
-            [trim(html_entity_decode($candidate['title'], ENT_QUOTES | ENT_HTML5, 'UTF-8'))],
-        );
+        $phrases = array_merge(array_column($theirs, 'raw'), array_map(static fn(string $m): string => $m, $matched), [
+            trim(html_entity_decode($candidate['title'], ENT_QUOTES | ENT_HTML5, 'UTF-8')),
+        ]);
         foreach ($phrases as $phrase) {
             $norm = KeywordMatcher::normalize($phrase);
             if ($norm === '' || $currentNorm === '' || !KeywordMatcher::containsPhrase($currentNorm, $norm, true)) {
@@ -314,11 +337,11 @@ final class LinkSuggester
         }
 
         return [
-            'id'      => (int) $candidate['id'],
-            'title'   => $candidate['title'],
-            'slug'    => $candidate['slug'],
-            'type'    => $candidate['type'],
-            'score'   => (int) min(100, round($total)),
+            'id' => (int) $candidate['id'],
+            'title' => $candidate['title'],
+            'slug' => $candidate['slug'],
+            'type' => $candidate['type'],
+            'score' => (int) min(100, round($total)),
             'reasons' => array_values(array_unique($reasons)),
             'matched' => array_values(array_unique($matched)),
             'anchors' => $anchors,
@@ -349,7 +372,7 @@ final class LinkSuggester
     /** Share of the words of a keyword found (by stem) among the words of a text. */
     private static function wordShare(string $normText, string $normKeyword): float
     {
-        $words = array_filter(explode(' ', $normKeyword), static fn (string $w): bool => $w !== '');
+        $words = array_filter(explode(' ', $normKeyword), static fn(string $w): bool => $w !== '');
         if ($words === []) {
             return 0.0;
         }

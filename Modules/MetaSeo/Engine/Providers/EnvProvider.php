@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Engine\Providers;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\MetaSeo\Engine\ContextBag;
@@ -24,15 +24,7 @@ use SEOPulse\Modules\MetaSeo\Engine\VariableProviderInterface;
  */
 final class EnvProvider implements VariableProviderInterface
 {
-    private const VARIABLES = [
-        'url',
-        'domain',
-        'protocol',
-        'path',
-        'query_string',
-        'language',
-        'is_mobile',
-    ];
+    private const VARIABLES = ['url', 'domain', 'protocol', 'path', 'query_string', 'language', 'is_mobile'];
 
     public function supports(string $variable): bool
     {
@@ -42,27 +34,42 @@ final class EnvProvider implements VariableProviderInterface
     public function resolve(string $variable, ContextBag $context): ?string
     {
         return match ($variable) {
-            'url'          => $this->getCurrentUrl($context),
-            'domain'       => (string) wp_parse_url(home_url(), PHP_URL_HOST),
-            'protocol'     => is_ssl() ? 'https' : 'http',
-            'path'         => sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'] ?? '/')),
+            'url' => $this->getCurrentUrl($context),
+            'domain' => (string) wp_parse_url(home_url(), PHP_URL_HOST),
+            'protocol' => is_ssl() ? 'https' : 'http',
+            'path' => sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'] ?? '/')),
             'query_string' => sanitize_text_field(wp_unslash($_SERVER['QUERY_STRING'] ?? '')),
-            'language'     => $this->getCurrentLanguage(),
-            'is_mobile'    => wp_is_mobile() ? 'true' : '',
-            default        => null,
+            'language' => $this->getCurrentLanguage(),
+            'is_mobile' => wp_is_mobile() ? 'true' : '',
+            default => null,
         };
     }
 
     public function getDefinitions(): array
     {
         return [
-            new VariableDefinition('url', __('Current full URL', 'seopulse'), 'https://example.com/blog/my-post/', 'environment'),
+            new VariableDefinition(
+                'url',
+                __('Current full URL', 'seopulse'),
+                'https://example.com/blog/my-post/',
+                'environment',
+            ),
             new VariableDefinition('domain', __('Site domain', 'seopulse'), 'example.com', 'environment'),
             new VariableDefinition('protocol', __('HTTP protocol', 'seopulse'), 'https', 'environment'),
             new VariableDefinition('path', __('URI path', 'seopulse'), '/blog/my-post/', 'environment'),
             new VariableDefinition('query_string', __('Query string', 'seopulse'), 'utm_source=google', 'environment'),
-            new VariableDefinition('language', __('Current language (WPML/Polylang aware)', 'seopulse'), 'fr', 'environment'),
-            new VariableDefinition('is_mobile', __('Whether the visitor is on mobile (truthy/empty)', 'seopulse'), 'true', 'environment'),
+            new VariableDefinition(
+                'language',
+                __('Current language (WPML/Polylang aware)', 'seopulse'),
+                'fr',
+                'environment',
+            ),
+            new VariableDefinition(
+                'is_mobile',
+                __('Whether the visitor is on mobile (truthy/empty)', 'seopulse'),
+                'true',
+                'environment',
+            ),
         ];
     }
 
@@ -82,7 +89,7 @@ final class EnvProvider implements VariableProviderInterface
         }
 
         $protocol = is_ssl() ? 'https' : 'http';
-        $host     = sanitize_text_field(wp_unslash($_SERVER['HTTP_HOST'] ?? ''));
+        $host = sanitize_text_field(wp_unslash($_SERVER['HTTP_HOST'] ?? ''));
         if ($host === '') {
             $host = (string) wp_parse_url(home_url(), PHP_URL_HOST);
         }

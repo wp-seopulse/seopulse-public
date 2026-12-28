@@ -17,7 +17,7 @@ namespace SEOPulse\Services;
 use SEOPulse\Core\Cache\ObjectCache;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 class GoogleSuggestClient
@@ -49,7 +49,7 @@ class GoogleSuggestClient
 
         // 1. Check cache first (never counts against rate limit).
         $cache_key = $this->buildCacheKey($keyword, $language);
-        $cached    = ObjectCache::get($cache_key, 'google');
+        $cached = ObjectCache::get($cache_key, 'google');
 
         if (is_array($cached)) {
             return $cached;
@@ -63,23 +63,20 @@ class GoogleSuggestClient
         // 3. Fetch from Google.
         $url = add_query_arg(
             [
-                'q'      => $keyword,
+                'q' => $keyword,
                 'client' => 'firefox',
-                'hl'     => $language,
+                'hl' => $language,
             ],
             self::ENDPOINT,
         );
 
-        $response = wp_remote_get(
-            $url,
-            [
-                'timeout'    => 5,
-                'user-agent' => 'Mozilla/5.0 (compatible; SEOPulse/' . SEOPULSE_VERSION . ')',
-                'headers'    => [
-                    'Accept' => 'application/json',
-                ],
+        $response = wp_remote_get($url, [
+            'timeout' => 5,
+            'user-agent' => 'Mozilla/5.0 (compatible; SEOPulse/' . SEOPULSE_VERSION . ')',
+            'headers' => [
+                'Accept' => 'application/json',
             ],
-        );
+        ]);
 
         if (is_wp_error($response)) {
             return [];
@@ -180,8 +177,8 @@ class GoogleSuggestClient
     private function isRateLimited(): bool
     {
         $fingerprint = $this->getClientFingerprint();
-        $key         = 'seopulse_gsrl_' . $fingerprint;
-        $count       = (int) get_transient($key);
+        $key = 'seopulse_gsrl_' . $fingerprint;
+        $count = (int) get_transient($key);
 
         if ($count >= self::RATE_LIMIT) {
             return true;
@@ -205,7 +202,7 @@ class GoogleSuggestClient
             $ip = sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR']));
         }
 
-        $ua     = isset($_SERVER['HTTP_USER_AGENT']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT'])) : '';
+        $ua = isset($_SERVER['HTTP_USER_AGENT']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT'])) : '';
         $minute = (string) intdiv(time(), 60);
 
         return substr(md5($ip . '|' . $ua . '|' . $minute), 0, 12);

@@ -21,7 +21,7 @@ namespace SEOPulse\Modules\MetaSeo;
 use WP_Post;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class ProductMetaboxConfig
@@ -139,6 +139,8 @@ final class ProductMetaboxConfig
     {
         $json = wp_json_encode(self::data($post), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
-        return 'window.seopulseProductMetabox = ' . (is_string($json) ? $json : '{"tabs":["seo","social","advanced","score"]}') . ';';
+        return 'window.seopulseProductMetabox = ' .
+            (is_string($json) ? $json : '{"tabs":["seo","social","advanced","score"]}') .
+            ';';
     }
 }

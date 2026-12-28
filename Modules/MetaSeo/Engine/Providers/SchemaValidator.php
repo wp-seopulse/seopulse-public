@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Engine\Providers;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -101,15 +101,14 @@ class SchemaValidator
         return match ($type) {
             'BlogPosting', 'Article', 'NewsArticle' => $this->validate_article($schema),
             'Recipe', 'Course', 'SoftwareApplication' => $this->validate_named($schema),
-            'VideoObject'            => $this->validate_video($schema),
-            'WebPage'                => $this->validate_webpage($schema),
-            'WebSite'                => $this->validate_website($schema),
-            'Organization'           => $this->validate_organization($schema),
-            'FAQPage'                => $this->validate_faq_page($schema),
-            'Product'                => $this->validate_product($schema),
-            'Event'                  => $this->validate_event($schema),
-            'HowTo'                  => $this->validate_howto($schema),
-            default                  => true, // Allow unknown types
+            'VideoObject' => $this->validate_video($schema),
+            'WebPage' => $this->validate_webpage($schema),
+            'WebSite' => $this->validate_website($schema),
+            'Organization' => $this->validate_organization($schema),
+            'FAQPage' => $this->validate_faq_page($schema),
+            'Product' => $this->validate_product($schema),
+            'Event' => $this->validate_event($schema),
+            default => true, // Allow unknown types
         };
     }
 
@@ -165,7 +164,7 @@ class SchemaValidator
     private function validate_video(array $schema): bool
     {
         foreach (['name', 'thumbnailUrl', 'uploadDate'] as $field) {
-            if (empty($schema[ $field ])) {
+            if (empty($schema[$field])) {
                 $this->error = 'VideoObject requires ' . $field;
 
                 return false;
@@ -321,45 +320,6 @@ class SchemaValidator
     }
 
     /**
-     * Validate HowTo schema
-     *
-     * @param array<string, mixed> $schema Schema array
-     *
-     * @return bool
-     */
-    private function validate_howto(array $schema): bool
-    {
-        if (empty($schema['name'])) {
-            $this->error = 'HowTo requires name';
-
-            return false;
-        }
-
-        if (empty($schema['step']) || !is_array($schema['step'])) {
-            $this->error = 'HowTo requires step array';
-
-            return false;
-        }
-
-        if (count($schema['step']) < 3) {
-            $this->error = 'HowTo requires at least 3 steps';
-
-            return false;
-        }
-
-        // Verify steps have name or text
-        foreach ($schema['step'] as $step) {
-            if (empty($step['name']) && empty($step['text'])) {
-                $this->error = 'Each HowTo step must have name or text';
-
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
      * Validate Product schema
      *
      * @param array<string, mixed> $schema Schema array
@@ -395,7 +355,12 @@ class SchemaValidator
         // An AggregateOffer (variable or grouped product) gives a price range: lowPrice stands for price.
         $price_key = is_array($offers) && ($offers['@type'] ?? '') === 'AggregateOffer' ? 'lowPrice' : 'price';
 
-        if (!is_array($offers) || !isset($offers[ $price_key ]) || $offers[ $price_key ] === '' || empty($offers['priceCurrency'])) {
+        if (
+            !is_array($offers) ||
+            !isset($offers[$price_key]) ||
+            $offers[$price_key] === '' ||
+            empty($offers['priceCurrency'])
+        ) {
             $this->error = 'Product offers must include price and priceCurrency';
 
             return false;

@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace SEOPulse\Services;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -55,25 +55,19 @@ class ImageAltFiller
         '/^DCIM[_-]/i',
         '/^Screenshot[_-]/i',
         '/^Screen\s?Shot/i',
-        '/^photo[_\s-]?\d/i',   // "photo_123", not "photo-chat"
+        '/^photo[_\s-]?\d/i', // "photo_123", not "photo-chat"
         '/^image[_-]?\d/i',
-        '/^P\d{7,}/i',          // Panasonic-style P1000123
-        '/^[A-F0-9]{8,}$/i',    // hex hash
-        '/^\d{6,}$/',            // numbers-only (timestamps etc.)
-        '/^[A-Z]{2,4}\d{4,}/',  // camera codes like DSCN1234, PANO0001
+        '/^P\d{7,}/i', // Panasonic-style P1000123
+        '/^[A-F0-9]{8,}$/i', // hex hash
+        '/^\d{6,}$/', // numbers-only (timestamps etc.)
+        '/^[A-Z]{2,4}\d{4,}/', // camera codes like DSCN1234, PANO0001
     ];
 
     /** @var ImageAltResolver|null Shared text resolver */
     private ?ImageAltResolver $resolver = null;
 
     /** @var array<string> Image MIME types handled by Image SEO (single source of truth) */
-    public const IMAGE_MIME_TYPES = [
-        'image/jpeg',
-        'image/png',
-        'image/webp',
-        'image/gif',
-        'image/avif',
-    ];
+    public const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
 
     /** @var array<string> File extensions matching IMAGE_MIME_TYPES */
     public const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'];
@@ -125,10 +119,10 @@ class ImageAltFiller
      */
     private function has_upload_automation(array $settings): bool
     {
-        return !empty($settings['enabled'])
-            || !empty($settings['auto_title'])
-            || !empty($settings['auto_caption'])
-            || !empty($settings['auto_description']);
+        return !empty($settings['enabled']) ||
+            !empty($settings['auto_title']) ||
+            !empty($settings['auto_caption']) ||
+            !empty($settings['auto_description']);
     }
 
     // ──────────────────────────────────────────────
@@ -202,7 +196,11 @@ class ImageAltFiller
      */
     protected function fill_texts_on_upload(\WP_Post $post, array $settings): void
     {
-        if (empty($settings['auto_title']) && empty($settings['auto_caption']) && empty($settings['auto_description'])) {
+        if (
+            empty($settings['auto_title']) &&
+            empty($settings['auto_caption']) &&
+            empty($settings['auto_description'])
+        ) {
             return;
         }
 
@@ -213,13 +211,18 @@ class ImageAltFiller
         }
 
         $overwrite = !empty($settings['overwrite']);
-        $raw_name  = $this->raw_file_name($post);
-        $changes   = [];
+        $raw_name = $this->raw_file_name($post);
+        $changes = [];
 
         if (!empty($settings['auto_title'])) {
             $title = trim((string) $post->post_title);
 
-            if ($overwrite || $title === '' || $title === $raw_name || sanitize_title($title) === sanitize_title($raw_name)) {
+            if (
+                $overwrite ||
+                $title === '' ||
+                $title === $raw_name ||
+                sanitize_title($title) === sanitize_title($raw_name)
+            ) {
                 $changes['post_title'] = $text;
             }
         }
@@ -245,7 +248,7 @@ class ImageAltFiller
         }
 
         $allowed = array_intersect_key($changes, array_flip(['post_title', 'post_excerpt', 'post_content']));
-        $allowed = array_map(static fn ($value): string => sanitize_text_field((string) $value), $allowed);
+        $allowed = array_map(static fn($value): string => sanitize_text_field((string) $value), $allowed);
 
         if ($allowed !== []) {
             $this->save_post_texts($post->ID, $allowed);
@@ -291,25 +294,29 @@ class ImageAltFiller
      *
      * @return array{processed: int, updated: int, skipped: int, total: int, has_more: bool, last_id: int}
      */
-    public function batch_fill(int $page = 1, ?string $strategy = null, ?bool $overwrite = null, int $after_id = 0): array
-    {
-        $settings  = $this->get_settings();
-        $strategy  = $strategy ?? ($settings['strategy'] ?? self::STRATEGY_FILENAME);
+    public function batch_fill(
+        int $page = 1,
+        ?string $strategy = null,
+        ?bool $overwrite = null,
+        int $after_id = 0,
+    ): array {
+        $settings = $this->get_settings();
+        $strategy = $strategy ?? ($settings['strategy'] ?? self::STRATEGY_FILENAME);
         $overwrite = $overwrite ?? ($settings['overwrite'] ?? false);
-        $after_id  = max(0, $after_id);
+        $after_id = max(0, $after_id);
 
         // One more than the batch size tells whether another batch follows.
         $batch_size = $this->batch_size();
-        $image_ids  = $this->fetch_batch_ids($after_id, $overwrite, $batch_size + 1);
-        $has_more   = count($image_ids) > $batch_size;
-        $image_ids  = array_slice($image_ids, 0, $batch_size);
+        $image_ids = $this->fetch_batch_ids($after_id, $overwrite, $batch_size + 1);
+        $has_more = count($image_ids) > $batch_size;
+        $image_ids = array_slice($image_ids, 0, $batch_size);
 
         $updated = 0;
         $skipped = 0;
         $last_id = $after_id;
 
         foreach ($image_ids as $attachment_id) {
-            $last_id  = max($last_id, $attachment_id);
+            $last_id = max($last_id, $attachment_id);
             $alt_text = $this->alt_for_attachment_id($attachment_id, $strategy);
 
             if ($alt_text !== '') {
@@ -322,11 +329,11 @@ class ImageAltFiller
 
         return [
             'processed' => count($image_ids),
-            'updated'   => $updated,
-            'skipped'   => $skipped,
-            'total'     => $this->count_remaining($after_id, $overwrite),
-            'has_more'  => $has_more,
-            'last_id'   => $last_id,
+            'updated' => $updated,
+            'skipped' => $skipped,
+            'total' => $this->count_remaining($after_id, $overwrite),
+            'has_more' => $has_more,
+            'last_id' => $last_id,
         ];
     }
 
@@ -348,15 +355,16 @@ class ImageAltFiller
         global $wpdb;
 
         $placeholders = self::mime_placeholders();
-        $sql          = "SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+        $sql =
+            "SELECT DISTINCT p.ID FROM {$wpdb->posts} p
              LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_wp_attachment_image_alt'
              WHERE p.post_type = 'attachment'
              AND p.post_status = 'inherit'
              AND p.post_mime_type IN ({$placeholders})
              AND p.ID > %d
-             AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} d WHERE d.post_id = p.ID AND d.meta_key = '_seopulse_image_decorative' AND d.meta_value <> '')"
-            . ($overwrite ? '' : " AND (pm.meta_id IS NULL OR pm.meta_value = '')")
-            . ' ORDER BY p.ID ASC LIMIT %d';
+             AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} d WHERE d.post_id = p.ID AND d.meta_key = '_seopulse_image_decorative' AND d.meta_value <> '')" .
+            ($overwrite ? '' : " AND (pm.meta_id IS NULL OR pm.meta_value = '')") .
+            ' ORDER BY p.ID ASC LIMIT %d';
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
         $ids = $wpdb->get_col($wpdb->prepare($sql, ...self::mime_types(), ...[$after_id, $limit]));
@@ -372,14 +380,15 @@ class ImageAltFiller
         global $wpdb;
 
         $placeholders = self::mime_placeholders();
-        $sql          = "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
+        $sql =
+            "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
              LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_wp_attachment_image_alt'
              WHERE p.post_type = 'attachment'
              AND p.post_status = 'inherit'
              AND p.post_mime_type IN ({$placeholders})
              AND p.ID > %d
-             AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} d WHERE d.post_id = p.ID AND d.meta_key = '_seopulse_image_decorative' AND d.meta_value <> '')"
-            . ($overwrite ? '' : " AND (pm.meta_id IS NULL OR pm.meta_value = '')");
+             AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} d WHERE d.post_id = p.ID AND d.meta_key = '_seopulse_image_decorative' AND d.meta_value <> '')" .
+            ($overwrite ? '' : " AND (pm.meta_id IS NULL OR pm.meta_value = '')");
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
         return (int) $wpdb->get_var($wpdb->prepare($sql, ...self::mime_types(), ...[$after_id]));
@@ -392,7 +401,7 @@ class ImageAltFiller
     {
         $post = get_post($attachment_id);
 
-        if (!$post instanceof \WP_Post) {
+        if (!($post instanceof \WP_Post)) {
             return '';
         }
 
@@ -425,10 +434,14 @@ class ImageAltFiller
             return self::IMAGE_MIME_TYPES;
         }
 
-        $types = array_values(array_unique(array_filter(
-            array_map('strval', $types),
-            static fn (string $type): bool => (bool) preg_match('#^image/[a-z0-9.+-]+$#', $type),
-        )));
+        $types = array_values(
+            array_unique(
+                array_filter(
+                    array_map('strval', $types),
+                    static fn(string $type): bool => (bool) preg_match('#^image/[a-z0-9.+-]+$#', $type),
+                ),
+            ),
+        );
 
         return $types === [] ? self::IMAGE_MIME_TYPES : $types;
     }
@@ -451,10 +464,14 @@ class ImageAltFiller
             return self::IMAGE_EXTENSIONS;
         }
 
-        $extensions = array_values(array_unique(array_filter(
-            array_map(static fn ($ext): string => strtolower(ltrim((string) $ext, '.')), $extensions),
-            static fn (string $ext): bool => (bool) preg_match('/^[a-z0-9]{2,5}$/', $ext),
-        )));
+        $extensions = array_values(
+            array_unique(
+                array_filter(
+                    array_map(static fn($ext): string => strtolower(ltrim((string) $ext, '.')), $extensions),
+                    static fn(string $ext): bool => (bool) preg_match('/^[a-z0-9]{2,5}$/', $ext),
+                ),
+            ),
+        );
 
         return $extensions === [] ? self::IMAGE_EXTENSIONS : $extensions;
     }
@@ -483,6 +500,7 @@ class ImageAltFiller
         $placeholders = self::mime_placeholders();
 
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- table names and fixed SQL fragments only; values go through prepare().
         $total = (int) $wpdb->get_var(
             $wpdb->prepare(
                 "SELECT COUNT(*) FROM {$wpdb->posts}
@@ -492,7 +510,9 @@ class ImageAltFiller
                 ...self::mime_types(),
             ),
         );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- table names and fixed SQL fragments only; values go through prepare().
         $has_alt = (int) $wpdb->get_var(
             $wpdb->prepare(
                 "SELECT COUNT(DISTINCT p.ID)
@@ -508,12 +528,13 @@ class ImageAltFiller
                 ...self::mime_types(),
             ),
         );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
         // phpcs:enable
 
         return [
             'total_images' => $total,
-            'missing_alt'  => $total - $has_alt,
-            'has_alt'      => $has_alt,
+            'missing_alt' => $total - $has_alt,
+            'has_alt' => $has_alt,
         ];
     }
 
@@ -532,7 +553,10 @@ class ImageAltFiller
     public function generate_alt_text(\WP_Post $post, string $strategy): string
     {
         // An image marked decorative keeps its empty alt text on purpose
-        if (function_exists('get_post_meta') && (string) get_post_meta($post->ID, '_seopulse_image_decorative', true) !== '') {
+        if (
+            function_exists('get_post_meta') &&
+            (string) get_post_meta($post->ID, '_seopulse_image_decorative', true) !== ''
+        ) {
             return '';
         }
 
@@ -570,9 +594,9 @@ class ImageAltFiller
             return $file;
         }
 
-        $original  = $file['name'];
+        $original = $file['name'];
         $extension = strtolower(pathinfo($original, PATHINFO_EXTENSION));
-        $basename  = pathinfo($original, PATHINFO_FILENAME);
+        $basename = pathinfo($original, PATHINFO_FILENAME);
 
         // Skip if filename is already SEO-friendly
         if ($this->is_seo_friendly($basename)) {
@@ -641,7 +665,7 @@ class ImageAltFiller
     public function clean_filename(string $filename): string
     {
         $extension = strtolower((string) pathinfo($filename, PATHINFO_EXTENSION));
-        $basename  = (string) pathinfo($filename, PATHINFO_FILENAME);
+        $basename = (string) pathinfo($filename, PATHINFO_FILENAME);
 
         $clean = strtolower(remove_accents($basename));
         $clean = preg_replace('/[\s._]+/', '-', $clean) ?? '';
@@ -701,14 +725,14 @@ class ImageAltFiller
         // Only read $_REQUEST['post_id'] after verifying the WordPress upload nonce.
         $post_id = 0;
         if (
-            isset($_REQUEST['post_id'], $_REQUEST['_wpnonce'])
-            && wp_verify_nonce(sanitize_text_field(wp_unslash($_REQUEST['_wpnonce'])), 'media-form')
+            isset($_REQUEST['post_id'], $_REQUEST['_wpnonce']) &&
+            wp_verify_nonce(sanitize_text_field(wp_unslash($_REQUEST['_wpnonce'])), 'media-form')
         ) {
             $post_id = absint($_REQUEST['post_id']);
         }
 
         $parent = $post_id > 0 ? get_post($post_id) : null;
-        $slug   = $this->build_base_slug($basename, $parent instanceof \WP_Post ? $parent : null);
+        $slug = $this->build_base_slug($basename, $parent instanceof \WP_Post ? $parent : null);
 
         // Append a counter to avoid collisions
         $slug = $this->make_unique_filename($slug, $extension);
@@ -767,7 +791,11 @@ class ImageAltFiller
     public function slugify_filename(string $basename): string
     {
         // Strip known camera prefixes
-        $clean = preg_replace('/^(IMG|DSC|DCIM|DSCN|PANO|Screenshot|Screen\s?Shot|photo|image)[_\-\s]*/i', '', $basename);
+        $clean = preg_replace(
+            '/^(IMG|DSC|DCIM|DSCN|PANO|Screenshot|Screen\s?Shot|photo|image)[_\-\s]*/i',
+            '',
+            $basename,
+        );
         $clean = $clean ?? $basename;
 
         // sanitize_title() keeps underscores and turns accents into ASCII
@@ -804,13 +832,13 @@ class ImageAltFiller
     {
         if ($dir === null) {
             $upload_dir = wp_upload_dir();
-            $dir        = (string) $upload_dir['path'];
+            $dir = (string) $upload_dir['path'];
         }
 
         $dir = trailingslashit($dir);
 
         // Start with -01 suffix
-        $counter   = 1;
+        $counter = 1;
         $candidate = $slug . '-' . str_pad((string) $counter, 2, '0', STR_PAD_LEFT);
 
         while (file_exists($dir . $candidate . '.' . $extension)) {
@@ -842,7 +870,8 @@ class ImageAltFiller
     /**
      * Get image alt settings
      *
-     * @return array{enabled: bool, strategy: string, overwrite: bool, rename_enabled: bool, bulk_rename_enabled: bool, auto_title: bool, auto_caption: bool, auto_description: bool, clean_filename: bool}
+     * @return array{enabled: bool, strategy: string, overwrite: bool, rename_enabled: bool, bulk_rename_enabled:
+     *     bool, auto_title: bool, auto_caption: bool, auto_description: bool, clean_filename: bool}
      */
     public function get_settings(): array
     {

@@ -237,6 +237,7 @@ $seopulse_delete_transients = static function (): void {
 
     $conditions = implode(' OR ', array_fill(0, count($patterns), 'option_name LIKE %s'));
     $sql = "SELECT option_name FROM {$wpdb->options} WHERE {$conditions}";
+    // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table names and fixed SQL fragments only; values go through prepare().
     $option_names = $wpdb->get_col($wpdb->prepare($sql, ...$patterns));
 
     $transient_names = [];
@@ -262,6 +263,7 @@ $seopulse_delete_transients = static function (): void {
     }
 
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- table names and fixed SQL fragments only; values go through prepare().
     $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE {$conditions}", ...$patterns));
 };
 

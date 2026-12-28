@@ -119,15 +119,15 @@ class SitemapSettings
             </option>
             <?php
                     $priorities = ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7', '0.8', '0.9', '1.0'];
-        foreach ($priorities as $p) {
-            printf(
-                '<option value="%s" %s>%s</option>',
-                esc_attr($p),
-                selected($priority, $p, false),
-                esc_html($p),
-            );
-        }
-        ?>
+            foreach ($priorities as $p) {
+                printf(
+                    '<option value="%s" %s>%s</option>',
+                    esc_attr($p),
+                    selected($priority, $p, false),
+                    esc_html($p),
+                );
+            }
+            ?>
         </select>
         <p class="description">
             <?php esc_html_e('The priority of this URL relative to other URLs on your site (0.1 to 1.0).', 'seopulse'); ?>
@@ -143,7 +143,7 @@ class SitemapSettings
                 <?php esc_html_e('Default', 'seopulse'); ?>
             </option>
             <?php
-        $frequencies = [
+            $frequencies = [
             'always'  => __('Always', 'seopulse'),
             'hourly'  => __('Hourly', 'seopulse'),
             'daily'   => __('Daily', 'seopulse'),
@@ -151,16 +151,16 @@ class SitemapSettings
             'monthly' => __('Monthly', 'seopulse'),
             'yearly'  => __('Yearly', 'seopulse'),
             'never'   => __('Never', 'seopulse'),
-        ];
-        foreach ($frequencies as $value => $label) {
-            printf(
-                '<option value="%s" %s>%s</option>',
-                esc_attr($value),
-                selected($changefreq, $value, false),
-                esc_html($label),
-            );
-        }
-        ?>
+            ];
+            foreach ($frequencies as $value => $label) {
+                printf(
+                    '<option value="%s" %s>%s</option>',
+                    esc_attr($value),
+                    selected($changefreq, $value, false),
+                    esc_html($label),
+                );
+            }
+            ?>
         </select>
         <p class="description">
             <?php esc_html_e('How frequently the page is likely to change.', 'seopulse'); ?>
@@ -169,7 +169,7 @@ class SitemapSettings
 
 
 </div>
-<?php
+        <?php
         // Add Google News fields
         require_once __DIR__ . '/view/view-sitemap-news-metabox.php';
         if (function_exists('seopulse_sitemap_render_news_fields')) {

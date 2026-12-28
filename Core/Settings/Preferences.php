@@ -23,7 +23,7 @@ use SEOPulse\Core\Http\ClientIp;
 use SEOPulse\Modules\Content\ReadabilityLanguage;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class Preferences
@@ -61,26 +61,28 @@ final class Preferences
 
         return [
             // What uninstall.php will actually do.
-            'delete_data_on_uninstall' => $locked ? (bool) SEOPULSE_REMOVE_DATA : (bool) get_option(self::DELETE_DATA_OPTION, false),
-            'delete_data_locked'       => $locked,
+            'delete_data_on_uninstall' => $locked
+                ? (bool) SEOPULSE_REMOVE_DATA
+                : (bool) get_option(self::DELETE_DATA_OPTION, false),
+            'delete_data_locked' => $locked,
             'auto_redirect_slug_change' => (bool) get_option(self::AUTO_REDIRECT_SLUG_OPTION, true),
             'redirect_attachment_pages' => (bool) get_option(self::ATTACHMENT_REDIRECT_OPTION, false),
             'redirect_attachment_to_file' => (bool) get_option(self::ATTACHMENT_FILE_REDIRECT_OPTION, false),
-            'conflict_mode'            => $stored,
+            'conflict_mode' => $stored,
             // A filter changed the behaviour the stored value asks for.
             'conflict_mode_overridden' => ConflictGuard::mode() !== $stored,
-            'detected_plugins'         => array_values(ConflictGuard::detected()),
+            'detected_plugins' => array_values(ConflictGuard::detected()),
             // '' = automatic: the language Polylang/WPML gives to the content, else the site locale.
-            'readability_language'     => ReadabilityLanguage::manual(),
-            'readability_languages'    => array_map(
-                static fn (string $code, string $label): array => ['value' => $code, 'label' => $label],
+            'readability_language' => ReadabilityLanguage::manual(),
+            'readability_languages' => array_map(
+                static fn(string $code, string $label): array => ['value' => $code, 'label' => $label],
                 array_keys(ReadabilityLanguage::choices()),
                 array_values(ReadabilityLanguage::choices()),
             ),
             // One entry per line: exact IP addresses or CIDR ranges of the reverse proxies / CDN in front of the site.
-            'trusted_proxies'          => implode("\n", (array) get_option(ClientIp::OPTION, [])),
+            'trusted_proxies' => implode("\n", (array) get_option(ClientIp::OPTION, [])),
             // A forwarded address header arrives although no proxy is declared.
-            'trusted_proxies_warning'  => ClientIp::proxyHeaderWithoutDeclaration(),
+            'trusted_proxies_warning' => ClientIp::proxyHeaderWithoutDeclaration(),
         ];
     }
 
@@ -93,7 +95,11 @@ final class Preferences
     public static function update(array $changes): array
     {
         if (array_key_exists('delete_data_on_uninstall', $changes) && !defined('SEOPULSE_REMOVE_DATA')) {
-            $enabled = filter_var($changes['delete_data_on_uninstall'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+            $enabled = filter_var(
+                $changes['delete_data_on_uninstall'],
+                FILTER_VALIDATE_BOOLEAN,
+                FILTER_NULL_ON_FAILURE,
+            );
 
             if (null !== $enabled) {
                 // Not autoloaded: only read when the plugin is deleted.
@@ -102,7 +108,11 @@ final class Preferences
         }
 
         if (array_key_exists('auto_redirect_slug_change', $changes)) {
-            $enabled = filter_var($changes['auto_redirect_slug_change'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+            $enabled = filter_var(
+                $changes['auto_redirect_slug_change'],
+                FILTER_VALIDATE_BOOLEAN,
+                FILTER_NULL_ON_FAILURE,
+            );
 
             if (null !== $enabled) {
                 // Autoloaded: read whenever published content is saved.
@@ -111,7 +121,11 @@ final class Preferences
         }
 
         if (array_key_exists('redirect_attachment_pages', $changes)) {
-            $enabled = filter_var($changes['redirect_attachment_pages'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+            $enabled = filter_var(
+                $changes['redirect_attachment_pages'],
+                FILTER_VALIDATE_BOOLEAN,
+                FILTER_NULL_ON_FAILURE,
+            );
 
             if (null !== $enabled) {
                 // Autoloaded: read on every front request that lands on an attachment page.
@@ -120,7 +134,11 @@ final class Preferences
         }
 
         if (array_key_exists('redirect_attachment_to_file', $changes)) {
-            $enabled = filter_var($changes['redirect_attachment_to_file'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+            $enabled = filter_var(
+                $changes['redirect_attachment_to_file'],
+                FILTER_VALIDATE_BOOLEAN,
+                FILTER_NULL_ON_FAILURE,
+            );
 
             if (null !== $enabled) {
                 // Autoloaded: read with the attachment page redirect.
@@ -129,8 +147,8 @@ final class Preferences
         }
 
         if (
-            array_key_exists('conflict_mode', $changes)
-            && in_array($changes['conflict_mode'], [ConflictGuard::MODE_DEFER, ConflictGuard::MODE_FORCE], true)
+            array_key_exists('conflict_mode', $changes) &&
+            in_array($changes['conflict_mode'], [ConflictGuard::MODE_DEFER, ConflictGuard::MODE_FORCE], true)
         ) {
             // Autoloaded: read on every front request while another SEO plugin is active.
             update_option(ConflictGuard::MODE_OPTION, $changes['conflict_mode'], true);
@@ -139,9 +157,14 @@ final class Preferences
         if (array_key_exists('readability_language', $changes) && is_string($changes['readability_language'])) {
             $before = ReadabilityLanguage::manual();
 
-            if (ReadabilityLanguage::saveManual($changes['readability_language']) && ReadabilityLanguage::manual() !== $before) {
+            if (
+                ReadabilityLanguage::saveManual($changes['readability_language']) &&
+                ReadabilityLanguage::manual() !== $before
+            ) {
                 // The analyses already made used the other language: they are made again when a content is next opened.
-                $cache = function_exists('SEOPulse\\seopulse_get_service') ? \SEOPulse\seopulse_get_service('CacheManager') : null;
+                $cache = function_exists('SEOPulse\\seopulse_get_service')
+                    ? \SEOPulse\seopulse_get_service('CacheManager')
+                    : null;
 
                 if ($cache instanceof \SEOPulse\Services\CacheManager) {
                     $cache->clear_all();

@@ -40,14 +40,14 @@ class ReadabilityAnalyzer extends Module
      * secondary — visible in expanded "Detailed Checks" view
      */
     public const CHECK_TIERS = [
-        'flesch_score'          => 'core',
-        'sentence_length'       => 'core',
-        'paragraph_length'      => 'core',
+        'flesch_score' => 'core',
+        'sentence_length' => 'core',
+        'paragraph_length' => 'core',
 
-        'word_complexity'       => 'secondary',
-        'transition_words'      => 'secondary',
+        'word_complexity' => 'secondary',
+        'transition_words' => 'secondary',
 
-        'passive_voice'         => 'secondary',
+        'passive_voice' => 'secondary',
         'consecutive_sentences' => 'secondary',
 
         // Shown when the language has no readability profile.
@@ -60,22 +60,22 @@ class ReadabilityAnalyzer extends Module
      */
     private const DEFAULTS = [
         // Flesch Reading Ease
-        'flesch_target_min'         => 60,     // Minimum recommended score
-        'flesch_optimal_min'        => 70,    // Minimum optimal score
+        'flesch_target_min' => 60, // Minimum recommended score
+        'flesch_optimal_min' => 70, // Minimum optimal score
 
         // Sentences
-        'max_sentence_length'       => 25,    // Max words per sentence
-        'optimal_sentence_length'   => 20, // Optimal words per sentence
-        'long_sentence_threshold'   => 25, // Long sentence threshold
+        'max_sentence_length' => 25, // Max words per sentence
+        'optimal_sentence_length' => 20, // Optimal words per sentence
+        'long_sentence_threshold' => 25, // Long sentence threshold
         'long_sentence_max_percent' => 25, // Max % of long sentences
 
         // Complex words
-        'complex_word_syllables'    => 3,  // 3+ syllables = complex
-        'max_complex_percentage'    => 15, // Max % of complex words
+        'complex_word_syllables' => 3, // 3+ syllables = complex
+        'max_complex_percentage' => 15, // Max % of complex words
 
         // Paragraphs
-        'max_paragraph_length'      => 150,  // Max words per paragraph
-        'optimal_paragraph_length'  => 100, // Optimal
+        'max_paragraph_length' => 150, // Max words per paragraph
+        'optimal_paragraph_length' => 100, // Optimal
 
         // Transitions
         'min_transition_percentage' => 20, // Min % of sentences with transitions
@@ -106,8 +106,8 @@ class ReadabilityAnalyzer extends Module
      */
     public function __construct()
     {
-        $this->name   = 'readability';
-        $this->weight = 0.20; // 20% of total score
+        $this->name = 'readability';
+        $this->weight = 0.2; // 20% of total score
 
         /**
          * Filters the ReadabilityAnalyzer configuration
@@ -128,7 +128,7 @@ class ReadabilityAnalyzer extends Module
     {
         // Polylang / WPML, else the language chosen in Tools > Preferences, else the site locale; then the filter.
         $this->language = ReadabilityLanguage::forPost($post);
-        $profile        = $this->profile();
+        $profile = $this->profile();
 
         if (null === $profile) {
             return $this->unavailable();
@@ -138,32 +138,37 @@ class ReadabilityAnalyzer extends Module
          * Filters the transition words of the language being analysed.
          *
          * @since 1.0.0
-         * @since 1.9.5 The list is the one of the language (it was one list for French and English); the second argument is the language.
+         * @since 1.9.5 The list is the one of the language (it was one list for French and English); the second
+         *     argument is the language.
          * @param array  $words    Transition words
          * @param string $language Two-letter language code
          */
-        $this->transition_words = (array) apply_filters('seopulse_transition_words', $profile->transitions, $this->language);
+        $this->transition_words = (array) apply_filters(
+            'seopulse_transition_words',
+            $profile->transitions,
+            $this->language,
+        );
 
-        $score           = 100;
-        $issues          = [];
+        $score = 100;
+        $issues = [];
         $recommendations = [];
-        $data            = [];
-        $checks          = [];
+        $data = [];
+        $checks = [];
 
         $html_content = AnalysisContext::resolveContent($post);
-        $content      = wp_strip_all_tags($html_content);
+        $content = wp_strip_all_tags($html_content);
 
         // Check if the content is sufficient for analysis
         if (Words::count($content) < 100) {
             return [
-                'score'           => 100, // No penalty for short content
-                'issues'          => [],
+                'score' => 100, // No penalty for short content
+                'issues' => [],
                 'recommendations' => [],
-                'data'            => ['insufficient_content' => true],
-                'checks'          => [
+                'data' => ['insufficient_content' => true],
+                'checks' => [
                     [
-                        'name'    => 'content_length',
-                        'status'  => 'info',
+                        'name' => 'content_length',
+                        'status' => 'info',
                         'message' => __('Content too short for readability analysis', 'seopulse'),
                     ],
                 ],
@@ -171,66 +176,66 @@ class ReadabilityAnalyzer extends Module
         }
 
         // 1. Flesch Reading Ease calculation
-        $flesch_score    = $this->calculate_flesch_reading_ease($content);
+        $flesch_score = $this->calculate_flesch_reading_ease($content);
         $flesch_analysis = $this->analyze_flesch_score($flesch_score);
 
-        $score          -= $flesch_analysis['penalty'];
-        $issues          = array_merge($issues, $flesch_analysis['issues']);
+        $score -= $flesch_analysis['penalty'];
+        $issues = array_merge($issues, $flesch_analysis['issues']);
         $recommendations = array_merge($recommendations, $flesch_analysis['recommendations']);
-        $data['flesch']  = $flesch_analysis['data'];
-        $checks          = array_merge($checks, $flesch_analysis['checks']);
+        $data['flesch'] = $flesch_analysis['data'];
+        $checks = array_merge($checks, $flesch_analysis['checks']);
 
         // 2. Sentence length analysis
         $sentence_analysis = $this->analyze_sentence_length($content);
-        $score            -= $sentence_analysis['penalty'];
-        $issues            = array_merge($issues, $sentence_analysis['issues']);
-        $recommendations   = array_merge($recommendations, $sentence_analysis['recommendations']);
+        $score -= $sentence_analysis['penalty'];
+        $issues = array_merge($issues, $sentence_analysis['issues']);
+        $recommendations = array_merge($recommendations, $sentence_analysis['recommendations']);
         $data['sentences'] = $sentence_analysis['data'];
-        $checks            = array_merge($checks, $sentence_analysis['checks']);
+        $checks = array_merge($checks, $sentence_analysis['checks']);
 
         // 3. Word complexity analysis
-        $word_analysis   = $this->analyze_word_complexity($content);
-        $score          -= $word_analysis['penalty'];
+        $word_analysis = $this->analyze_word_complexity($content);
+        $score -= $word_analysis['penalty'];
         $recommendations = array_merge($recommendations, $word_analysis['recommendations']);
-        $data['words']   = $word_analysis['data'];
-        $checks          = array_merge($checks, $word_analysis['checks']);
+        $data['words'] = $word_analysis['data'];
+        $checks = array_merge($checks, $word_analysis['checks']);
 
         // 4. Paragraph analysis
         $paragraph_analysis = $this->analyze_paragraphs($html_content);
-        $score             -= $paragraph_analysis['penalty'];
-        $recommendations    = array_merge($recommendations, $paragraph_analysis['recommendations']);
+        $score -= $paragraph_analysis['penalty'];
+        $recommendations = array_merge($recommendations, $paragraph_analysis['recommendations']);
         $data['paragraphs'] = $paragraph_analysis['data'];
-        $checks             = array_merge($checks, $paragraph_analysis['checks']);
+        $checks = array_merge($checks, $paragraph_analysis['checks']);
 
         // 5. **Transition words analysis (NEW)**
         $transition_analysis = $this->analyze_transition_words($content);
-        $score              -= $transition_analysis['penalty'];
-        $recommendations     = array_merge($recommendations, $transition_analysis['recommendations']);
+        $score -= $transition_analysis['penalty'];
+        $recommendations = array_merge($recommendations, $transition_analysis['recommendations']);
         $data['transitions'] = $transition_analysis['data'];
-        $checks              = array_merge($checks, $transition_analysis['checks']);
+        $checks = array_merge($checks, $transition_analysis['checks']);
 
         // 6. **Passive voice analysis (NEW)**
-        $passive_analysis      = $this->analyze_passive_voice($content);
-        $score                -= $passive_analysis['penalty'];
-        $recommendations       = array_merge($recommendations, $passive_analysis['recommendations']);
+        $passive_analysis = $this->analyze_passive_voice($content);
+        $score -= $passive_analysis['penalty'];
+        $recommendations = array_merge($recommendations, $passive_analysis['recommendations']);
         $data['passive_voice'] = $passive_analysis['data'];
-        $checks                = array_merge($checks, $passive_analysis['checks']);
+        $checks = array_merge($checks, $passive_analysis['checks']);
 
         // 7. **Consecutive sentences analysis (NEW)**
-        $consecutive_analysis          = $this->analyze_consecutive_sentences($content);
-        $score                        -= $consecutive_analysis['penalty'];
-        $recommendations               = array_merge($recommendations, $consecutive_analysis['recommendations']);
+        $consecutive_analysis = $this->analyze_consecutive_sentences($content);
+        $score -= $consecutive_analysis['penalty'];
+        $recommendations = array_merge($recommendations, $consecutive_analysis['recommendations']);
         $data['consecutive_sentences'] = $consecutive_analysis['data'];
-        $checks                        = array_merge($checks, $consecutive_analysis['checks']);
+        $checks = array_merge($checks, $consecutive_analysis['checks']);
 
         $data['language'] = $this->language;
 
         return [
-            'score'           => max(0, min(100, $score)),
-            'issues'          => $issues,
+            'score' => max(0, min(100, $score)),
+            'issues' => $issues,
             'recommendations' => $recommendations,
-            'data'            => $data,
-            'checks'          => self::tag_checks($checks),
+            'data' => $data,
+            'checks' => self::tag_checks($checks),
         ];
     }
 
@@ -243,18 +248,21 @@ class ReadabilityAnalyzer extends Module
     private function unavailable(): array
     {
         return [
-            'score'           => 0,
-            'applicable'      => false,
-            'issues'          => [],
+            'score' => 0,
+            'applicable' => false,
+            'issues' => [],
             'recommendations' => [],
-            'data'            => ['unavailable' => true, 'language' => $this->language],
-            'checks'          => self::tag_checks([
+            'data' => ['unavailable' => true, 'language' => $this->language],
+            'checks' => self::tag_checks([
                 [
-                    'name'    => 'readability_unavailable',
-                    'status'  => 'info',
+                    'name' => 'readability_unavailable',
+                    'status' => 'info',
                     'message' => sprintf(
                         /* translators: %s: language code, for example PT */
-                        __('Readability is not available for this language (%s). It is left out of the score.', 'seopulse'),
+                        __(
+                            'Readability is not available for this language (%s). It is left out of the score.',
+                            'seopulse',
+                        ),
                         '' !== $this->language ? strtoupper($this->language) : '?',
                     ),
                 ],
@@ -279,7 +287,7 @@ class ReadabilityAnalyzer extends Module
      */
     private function threshold(string $key, mixed $profile): mixed
     {
-        return ($this->config[ $key ] ?? null) !== (self::DEFAULTS[ $key ] ?? null) ? $this->config[ $key ] : $profile;
+        return ($this->config[$key] ?? null) !== (self::DEFAULTS[$key] ?? null) ? $this->config[$key] : $profile;
     }
 
     /**
@@ -291,7 +299,7 @@ class ReadabilityAnalyzer extends Module
     private static function tag_checks(array $checks): array
     {
         foreach ($checks as &$check) {
-            $check['tier'] = self::CHECK_TIERS[ $check['name'] ?? '' ] ?? 'secondary';
+            $check['tier'] = self::CHECK_TIERS[$check['name'] ?? ''] ?? 'secondary';
         }
         unset($check);
 
@@ -354,13 +362,13 @@ class ReadabilityAnalyzer extends Module
             return ['penalty' => 0, 'issues' => [], 'recommendations' => [], 'data' => [], 'checks' => []];
         }
 
-        $penalty         = 0;
-        $issues          = [];
+        $penalty = 0;
+        $issues = [];
         $recommendations = [];
-        $checks          = [];
-        $name            = $profile->formulaName();
-        $level           = Metrics::level($score, $profile);
-        $band            = Metrics::band(
+        $checks = [];
+        $name = $profile->formulaName();
+        $level = Metrics::level($score, $profile);
+        $band = Metrics::band(
             $score,
             $profile,
             (int) $this->threshold('flesch_target_min', $profile->bands['target']),
@@ -368,38 +376,43 @@ class ReadabilityAnalyzer extends Module
         );
 
         $data = [
-            'score'         => round($score, 1),
-            'level'         => $level,
+            'score' => round($score, 1),
+            'level' => $level,
             // School grades are the American reading of the English scale: the other languages have none.
             'reading_grade' => $profile->grades ? $this->get_reading_grade($score) : null,
-            'formula'       => $name,
-            'language'      => $profile->code,
+            'formula' => $name,
+            'language' => $profile->code,
         ];
 
         // Check: reading-ease score
         if ('very_difficult' === $band) {
-            $penalty          += 20;
-            $issues[]          = [
-                'type'     => 'readability_very_difficult',
+            $penalty += 20;
+            $issues[] = [
+                'type' => 'readability_very_difficult',
                 'severity' => 'high',
-                'message'  => __('Content is very difficult to read', 'seopulse'),
+                'message' => __('Content is very difficult to read', 'seopulse'),
             ];
             $recommendations[] = [
-                'type'             => 'readability',
-                'priority'         => 'high',
-                'message'          => sprintf(
-                    /* translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score, 3: reading level */
-                    __('Your content has a %1$s readability score of %2$.1f (%3$s). This is very difficult for most readers.', 'seopulse'),
+                'type' => 'readability',
+                'priority' => 'high',
+                'message' => sprintf(
+                    /*
+                     * translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score, 3: reading level
+                     */
+                    __(
+                        'Your content has a %1$s readability score of %2$.1f (%3$s). This is very difficult for most readers.',
+                        'seopulse',
+                    ),
                     $name,
                     $score,
                     $level,
                 ),
-                'action'           => __('Simplify your sentences, use shorter words, and break down complex ideas', 'seopulse'),
+                'action' => __('Simplify your sentences, use shorter words, and break down complex ideas', 'seopulse'),
                 'estimated_impact' => 20,
             ];
-            $checks[]          = [
-                'name'    => 'flesch_score',
-                'status'  => 'error',
+            $checks[] = [
+                'name' => 'flesch_score',
+                'status' => 'error',
                 'message' => sprintf(
                     /* translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score */
                     __('%1$s score: %2$.1f (very difficult)', 'seopulse'),
@@ -408,23 +421,28 @@ class ReadabilityAnalyzer extends Module
                 ),
             ];
         } elseif ('difficult' === $band) {
-            $penalty          += 10;
+            $penalty += 10;
             $recommendations[] = [
-                'type'             => 'readability',
-                'priority'         => 'medium',
-                'message'          => sprintf(
-                    /* translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score, 3: reading level */
-                    __('Your content has a %1$s readability score of %2$.1f (%3$s). Consider simplifying for better engagement.', 'seopulse'),
+                'type' => 'readability',
+                'priority' => 'medium',
+                'message' => sprintf(
+                    /*
+                     * translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score, 3: reading level
+                     */
+                    __(
+                        'Your content has a %1$s readability score of %2$.1f (%3$s). Consider simplifying for better engagement.',
+                        'seopulse',
+                    ),
                     $name,
                     $score,
                     $level,
                 ),
-                'action'           => __('Use shorter sentences and simpler vocabulary where possible', 'seopulse'),
+                'action' => __('Use shorter sentences and simpler vocabulary where possible', 'seopulse'),
                 'estimated_impact' => 10,
             ];
-            $checks[]          = [
-                'name'    => 'flesch_score',
-                'status'  => 'warning',
+            $checks[] = [
+                'name' => 'flesch_score',
+                'status' => 'warning',
                 'message' => sprintf(
                     /* translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score */
                     __('%1$s score: %2$.1f (difficult)', 'seopulse'),
@@ -433,47 +451,50 @@ class ReadabilityAnalyzer extends Module
                 ),
             ];
         } elseif ('acceptable' === $band) {
-            $penalty          += 5;
+            $penalty += 5;
             $recommendations[] = [
-                'type'             => 'readability',
-                'priority'         => 'low',
-                'message'          => sprintf(
+                'type' => 'readability',
+                'priority' => 'low',
+                'message' => sprintf(
                     /* translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score */
-                    __('Your content has a %1$s readability score of %2$.1f. Try to make it slightly easier to read.', 'seopulse'),
+                    __(
+                        'Your content has a %1$s readability score of %2$.1f. Try to make it slightly easier to read.',
+                        'seopulse',
+                    ),
                     $name,
                     $score,
                 ),
-                'action'           => __('Shorten some sentences and use simpler words where appropriate', 'seopulse'),
+                'action' => __('Shorten some sentences and use simpler words where appropriate', 'seopulse'),
                 'estimated_impact' => 5,
             ];
-            $checks[]          = [
-                'name'    => 'flesch_score',
-                'status'  => 'warning',
+            $checks[] = [
+                'name' => 'flesch_score',
+                'status' => 'warning',
                 /* translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score */
                 'message' => sprintf(__('%1$s score: %2$.1f (acceptable)', 'seopulse'), $name, $score),
             ];
         } elseif ('optimal' === $band) {
             $checks[] = [
-                'name'    => 'flesch_score',
-                'status'  => 'success',
+                'name' => 'flesch_score',
+                'status' => 'success',
                 /* translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score */
                 'message' => sprintf(__('%1$s score: %2$.1f (optimal)', 'seopulse'), $name, $score),
             ];
         } else {
             $checks[] = [
-                'name'    => 'flesch_score',
-                'status'  => 'success',
+                'name' => 'flesch_score',
+                'status' => 'success',
                 /* translators: 1: name of the readability formula (Flesch, Gulpease...), 2: score */
                 'message' => sprintf(__('%1$s score: %2$.1f (good)', 'seopulse'), $name, $score),
             ];
         }
 
         return [
-            'penalty'         => $penalty,
-            'issues'          => $issues,
+            'penalty' => $penalty,
+            'issues' => $issues,
             'recommendations' => $recommendations,
-            'data'            => $data,
-            'checks'          => $checks,
+            'data' => $data,
+            'checks' => $checks,
         ];
     }
 
@@ -523,19 +544,19 @@ class ReadabilityAnalyzer extends Module
      */
     private function analyze_sentence_length(string $text): array
     {
-        $penalty         = 0;
-        $issues          = [];
+        $penalty = 0;
+        $issues = [];
         $recommendations = [];
-        $checks          = [];
+        $checks = [];
 
-        $sentences           = preg_split('/[.!?]+/', $text, -1, PREG_SPLIT_NO_EMPTY);
-        $sentence_lengths    = [];
-        $long_sentences      = 0;
+        $sentences = preg_split('/[.!?]+/', $text, -1, PREG_SPLIT_NO_EMPTY);
+        $sentence_lengths = [];
+        $long_sentences = 0;
         $very_long_sentences = 0;
-        $short_sentences     = 0;
+        $short_sentences = 0;
 
         foreach ($sentences as $sentence) {
-            $word_count         = Words::count(trim($sentence));
+            $word_count = Words::count(trim($sentence));
             $sentence_lengths[] = $word_count;
 
             if ($word_count > $this->config['long_sentence_threshold']) {
@@ -552,35 +573,31 @@ class ReadabilityAnalyzer extends Module
         }
 
         $total_sentences = count($sentence_lengths);
-        $avg_length      = $total_sentences > 0
-            ? array_sum($sentence_lengths) / $total_sentences
-            : 0;
+        $avg_length = $total_sentences > 0 ? array_sum($sentence_lengths) / $total_sentences : 0;
 
-        $long_sentence_percentage = $total_sentences > 0
-            ? ($long_sentences / $total_sentences) * 100
-            : 0;
+        $long_sentence_percentage = $total_sentences > 0 ? ($long_sentences / $total_sentences) * 100 : 0;
 
         $data = [
-            'average_length'            => round($avg_length, 1),
-            'long_sentences_count'      => $long_sentences,
+            'average_length' => round($avg_length, 1),
+            'long_sentences_count' => $long_sentences,
             'very_long_sentences_count' => $very_long_sentences,
-            'short_sentences_count'     => $short_sentences,
-            'total_sentences'           => $total_sentences,
-            'long_sentence_percentage'  => round($long_sentence_percentage, 1),
+            'short_sentences_count' => $short_sentences,
+            'total_sentences' => $total_sentences,
+            'long_sentence_percentage' => round($long_sentence_percentage, 1),
         ];
 
         // Check: Sentences too long
         if ($very_long_sentences > 0) {
-            $penalty          += 8;
-            $issues[]          = [
-                'type'     => 'very_long_sentences',
+            $penalty += 8;
+            $issues[] = [
+                'type' => 'very_long_sentences',
                 'severity' => 'medium',
-                'message'  => __('Some sentences are very long', 'seopulse'),
+                'message' => __('Some sentences are very long', 'seopulse'),
             ];
             $recommendations[] = [
-                'type'             => 'sentence_length',
-                'priority'         => 'medium',
-                'message'          => sprintf(
+                'type' => 'sentence_length',
+                'priority' => 'medium',
+                'message' => sprintf(
                     /* translators: %d: number of very long sentences */
                     _n(
                         '%d sentence is longer than 35 words. This can be very hard to read.',
@@ -590,12 +607,12 @@ class ReadabilityAnalyzer extends Module
                     ),
                     $very_long_sentences,
                 ),
-                'action'           => __('Split very long sentences into multiple shorter ones', 'seopulse'),
+                'action' => __('Split very long sentences into multiple shorter ones', 'seopulse'),
                 'estimated_impact' => 8,
             ];
-            $checks[]          = [
-                'name'    => 'sentence_length',
-                'status'  => 'warning',
+            $checks[] = [
+                'name' => 'sentence_length',
+                'status' => 'warning',
                 'message' => sprintf(
                     /* translators: %d: number of very long sentences */
                     __('%d very long sentence(s) (>35 words)', 'seopulse'),
@@ -603,22 +620,25 @@ class ReadabilityAnalyzer extends Module
                 ),
             ];
         } elseif ($long_sentence_percentage > $this->config['long_sentence_max_percent']) {
-            $penalty          += 10;
+            $penalty += 10;
             $recommendations[] = [
-                'type'             => 'sentence_length',
-                'priority'         => 'medium',
-                'message'          => sprintf(
+                'type' => 'sentence_length',
+                'priority' => 'medium',
+                'message' => sprintf(
                     /* translators: 1: percentage of long sentences, 2: word threshold */
-                    __('%1$d%% of your sentences are longer than %2$d words. Long sentences are harder to read.', 'seopulse'),
+                    __(
+                        '%1$d%% of your sentences are longer than %2$d words. Long sentences are harder to read.',
+                        'seopulse',
+                    ),
                     round($long_sentence_percentage),
                     $this->config['long_sentence_threshold'],
                 ),
-                'action'           => __('Break long sentences into shorter ones for better readability', 'seopulse'),
+                'action' => __('Break long sentences into shorter ones for better readability', 'seopulse'),
                 'estimated_impact' => 10,
             ];
-            $checks[]          = [
-                'name'    => 'sentence_length',
-                'status'  => 'warning',
+            $checks[] = [
+                'name' => 'sentence_length',
+                'status' => 'warning',
                 'message' => sprintf(
                     /* translators: %f: percentage of long sentences */
                     __('%.1f%% long sentences', 'seopulse'),
@@ -627,26 +647,26 @@ class ReadabilityAnalyzer extends Module
             ];
         } elseif ($avg_length <= $this->config['optimal_sentence_length']) {
             $checks[] = [
-                'name'    => 'sentence_length',
-                'status'  => 'success',
+                'name' => 'sentence_length',
+                'status' => 'success',
                 /* translators: %.1f: average number of words per sentence */
                 'message' => sprintf(__('Avg sentence length: %.1f words (optimal)', 'seopulse'), $avg_length),
             ];
         } else {
             $checks[] = [
-                'name'    => 'sentence_length',
-                'status'  => 'success',
+                'name' => 'sentence_length',
+                'status' => 'success',
                 /* translators: %.1f: average number of words per sentence */
                 'message' => sprintf(__('Avg sentence length: %.1f words (good)', 'seopulse'), $avg_length),
             ];
         }
 
         return [
-            'penalty'         => $penalty,
-            'issues'          => $issues,
+            'penalty' => $penalty,
+            'issues' => $issues,
             'recommendations' => $recommendations,
-            'data'            => $data,
-            'checks'          => $checks,
+            'data' => $data,
+            'checks' => $checks,
         ];
     }
 
@@ -658,14 +678,14 @@ class ReadabilityAnalyzer extends Module
      */
     private function analyze_word_complexity(string $text): array
     {
-        $penalty         = 0;
+        $penalty = 0;
         $recommendations = [];
-        $checks          = [];
+        $checks = [];
 
-        $profile       = $this->profile();
+        $profile = $this->profile();
         $min_syllables = (int) $this->threshold('complex_word_syllables', $profile->complex['syllables'] ?? 3);
-        $max_percent   = (float) $this->threshold('max_complex_percentage', $profile->complex['max_percent'] ?? 15);
-        $words         = Words::list(mb_strtolower($text));
+        $max_percent = (float) $this->threshold('max_complex_percentage', $profile->complex['max_percent'] ?? 15);
+        $words = Words::list(mb_strtolower($text));
         $complex_words = 0;
 
         foreach ($words as $word) {
@@ -674,51 +694,52 @@ class ReadabilityAnalyzer extends Module
             }
         }
 
-        $total_words           = count($words);
-        $complexity_percentage = $total_words > 0
-            ? ($complex_words / $total_words) * 100
-            : 0;
+        $total_words = count($words);
+        $complexity_percentage = $total_words > 0 ? ($complex_words / $total_words) * 100 : 0;
 
         $data = [
-            'complex_words_count'   => $complex_words,
-            'total_words'           => $total_words,
+            'complex_words_count' => $complex_words,
+            'total_words' => $total_words,
             'complexity_percentage' => round($complexity_percentage, 1),
         ];
 
         // Check: Complex words
         if ($complexity_percentage > $max_percent) {
-            $penalty          += 5;
+            $penalty += 5;
             $recommendations[] = [
-                'type'             => 'word_complexity',
-                'priority'         => 'low',
-                'message'          => sprintf(
+                'type' => 'word_complexity',
+                'priority' => 'low',
+                'message' => sprintf(
                     /* translators: %d: percentage of complex words */
-                    __('%.1f%% of your words have 4+ syllables. Consider using simpler alternatives where appropriate.', 'seopulse'),
+                    __(
+                        '%.1f%% of your words have 4+ syllables. Consider using simpler alternatives where appropriate.',
+                        'seopulse',
+                    ),
                     $complexity_percentage,
                 ),
-                'action'           => __('Replace complex words with simpler synonyms when possible', 'seopulse'),
+                'action' => __('Replace complex words with simpler synonyms when possible', 'seopulse'),
                 'estimated_impact' => 5,
             ];
-            $checks[]          = [
-                'name'    => 'word_complexity',
-                'status'  => 'warning',
+            $checks[] = [
+                'name' => 'word_complexity',
+                'status' => 'warning',
                 /* translators: %.1f: percentage of complex words */
                 'message' => sprintf(__('%.1f%% complex words', 'seopulse'), $complexity_percentage),
             ];
         } else {
             $checks[] = [
-                'name'    => 'word_complexity',
-                'status'  => 'success',
+                'name' => 'word_complexity',
+                'status' => 'success',
                 /* translators: %.1f: percentage of complex words */
                 'message' => sprintf(__('Word complexity: %.1f%% (good)', 'seopulse'), $complexity_percentage),
             ];
         }
 
         return [
-            'penalty'         => $penalty,
+            'penalty' => $penalty,
             'recommendations' => $recommendations,
-            'data'            => $data,
-            'checks'          => $checks,
+            'data' => $data,
+            'checks' => $checks,
         ];
     }
 
@@ -730,20 +751,20 @@ class ReadabilityAnalyzer extends Module
      */
     private function analyze_paragraphs(string $html_content): array
     {
-        $penalty         = 0;
+        $penalty = 0;
         $recommendations = [];
-        $checks          = [];
+        $checks = [];
 
         // Extract paragraphs
         preg_match_all('/<p[^>]*>(.*?)<\/p>/is', $html_content, $matches);
         $paragraphs = $matches[1];
 
-        $long_paragraphs      = 0;
+        $long_paragraphs = 0;
         $very_long_paragraphs = 0;
-        $paragraph_lengths    = [];
+        $paragraph_lengths = [];
 
         foreach ($paragraphs as $paragraph) {
-            $text       = wp_strip_all_tags($paragraph);
+            $text = wp_strip_all_tags($paragraph);
             $word_count = Words::count($text);
 
             // Ignore empty or very short paragraphs
@@ -763,24 +784,22 @@ class ReadabilityAnalyzer extends Module
         }
 
         $total_paragraphs = count($paragraph_lengths);
-        $avg_length       = $total_paragraphs > 0
-            ? array_sum($paragraph_lengths) / $total_paragraphs
-            : 0;
+        $avg_length = $total_paragraphs > 0 ? array_sum($paragraph_lengths) / $total_paragraphs : 0;
 
         $data = [
-            'total_paragraphs'           => $total_paragraphs,
-            'average_length'             => round($avg_length, 1),
-            'long_paragraphs_count'      => $long_paragraphs,
+            'total_paragraphs' => $total_paragraphs,
+            'average_length' => round($avg_length, 1),
+            'long_paragraphs_count' => $long_paragraphs,
             'very_long_paragraphs_count' => $very_long_paragraphs,
         ];
 
         // Check: Paragraphs too long
         if ($very_long_paragraphs > 0) {
-            $penalty          += 8;
+            $penalty += 8;
             $recommendations[] = [
-                'type'             => 'paragraph_length',
-                'priority'         => 'medium',
-                'message'          => sprintf(
+                'type' => 'paragraph_length',
+                'priority' => 'medium',
+                'message' => sprintf(
                     /* translators: %d: number of very long paragraphs */
                     _n(
                         'You have %d paragraph with more than 200 words. This can be overwhelming for readers.',
@@ -790,12 +809,12 @@ class ReadabilityAnalyzer extends Module
                     ),
                     $very_long_paragraphs,
                 ),
-                'action'           => __('Break very long paragraphs into smaller, more manageable chunks', 'seopulse'),
+                'action' => __('Break very long paragraphs into smaller, more manageable chunks', 'seopulse'),
                 'estimated_impact' => 8,
             ];
-            $checks[]          = [
-                'name'    => 'paragraph_length',
-                'status'  => 'warning',
+            $checks[] = [
+                'name' => 'paragraph_length',
+                'status' => 'warning',
                 'message' => sprintf(
                     /* translators: %d: number of very long paragraphs */
                     __('%d very long paragraph(s)', 'seopulse'),
@@ -803,11 +822,11 @@ class ReadabilityAnalyzer extends Module
                 ),
             ];
         } elseif ($long_paragraphs > 0) {
-            $penalty          += 5;
+            $penalty += 5;
             $recommendations[] = [
-                'type'             => 'paragraph_length',
-                'priority'         => 'low',
-                'message'          => sprintf(
+                'type' => 'paragraph_length',
+                'priority' => 'low',
+                'message' => sprintf(
                     /* translators: %d: number of long paragraphs */
                     _n(
                         'You have %d paragraph with more than 150 words.',
@@ -817,12 +836,12 @@ class ReadabilityAnalyzer extends Module
                     ),
                     $long_paragraphs,
                 ),
-                'action'           => __('Break long paragraphs into smaller chunks for better scannability', 'seopulse'),
+                'action' => __('Break long paragraphs into smaller chunks for better scannability', 'seopulse'),
                 'estimated_impact' => 5,
             ];
-            $checks[]          = [
-                'name'    => 'paragraph_length',
-                'status'  => 'warning',
+            $checks[] = [
+                'name' => 'paragraph_length',
+                'status' => 'warning',
                 'message' => sprintf(
                     /* translators: %d: number of long paragraphs */
                     __('%d long paragraph(s) (>150 words)', 'seopulse'),
@@ -831,25 +850,25 @@ class ReadabilityAnalyzer extends Module
             ];
         } elseif ($avg_length <= $this->config['optimal_paragraph_length']) {
             $checks[] = [
-                'name'    => 'paragraph_length',
-                'status'  => 'success',
+                'name' => 'paragraph_length',
+                'status' => 'success',
                 /* translators: %.1f: average number of words per paragraph */
                 'message' => sprintf(__('Avg paragraph length: %.1f words (optimal)', 'seopulse'), $avg_length),
             ];
         } else {
             $checks[] = [
-                'name'    => 'paragraph_length',
-                'status'  => 'success',
+                'name' => 'paragraph_length',
+                'status' => 'success',
                 /* translators: %.1f: average number of words per paragraph */
                 'message' => sprintf(__('Avg paragraph length: %.1f words (good)', 'seopulse'), $avg_length),
             ];
         }
 
         return [
-            'penalty'         => $penalty,
+            'penalty' => $penalty,
             'recommendations' => $recommendations,
-            'data'            => $data,
-            'checks'          => $checks,
+            'data' => $data,
+            'checks' => $checks,
         ];
     }
 
@@ -861,65 +880,76 @@ class ReadabilityAnalyzer extends Module
      */
     private function analyze_transition_words(string $text): array
     {
-        $penalty         = 0;
+        $penalty = 0;
         $recommendations = [];
-        $checks          = [];
+        $checks = [];
 
-        $profile                    = $this->profile();
-        $sentences                  = Metrics::sentences($text);
-        $total_sentences            = count($sentences);
+        $profile = $this->profile();
+        $sentences = Metrics::sentences($text);
+        $total_sentences = count($sentences);
         $sentences_with_transitions = 0;
 
         foreach ($sentences as $sentence) {
-            if (null !== $profile && Metrics::hasTransition($sentence, $profile, [] !== $this->transition_words ? $this->transition_words : null)) {
+            if (
+                null !== $profile &&
+                Metrics::hasTransition(
+                    $sentence,
+                    $profile,
+                    [] !== $this->transition_words ? $this->transition_words : null,
+                )
+            ) {
                 ++$sentences_with_transitions;
             }
         }
 
-        $transition_percentage = $total_sentences > 0
-            ? ($sentences_with_transitions / $total_sentences) * 100
-            : 0;
+        $transition_percentage = $total_sentences > 0 ? ($sentences_with_transitions / $total_sentences) * 100 : 0;
 
         $data = [
             'sentences_with_transitions' => $sentences_with_transitions,
-            'total_sentences'            => $total_sentences,
-            'transition_percentage'      => round($transition_percentage, 1),
+            'total_sentences' => $total_sentences,
+            'transition_percentage' => round($transition_percentage, 1),
         ];
 
         // Check: Transition words
         if ($transition_percentage < $this->config['min_transition_percentage']) {
-            $penalty          += 5;
+            $penalty += 5;
             $recommendations[] = [
-                'type'             => 'transition_words',
-                'priority'         => 'low',
-                'message'          => sprintf(
+                'type' => 'transition_words',
+                'priority' => 'low',
+                'message' => sprintf(
                     /* translators: %d: percentage */
                     __('Only %.1f%% of your sentences contain transition words. Aim for at least 20%%.', 'seopulse'),
                     $transition_percentage,
                 ),
-                'action'           => __('Use transition words (however, therefore, furthermore, etc.) to improve text flow', 'seopulse'),
+                'action' => __(
+                    'Use transition words (however, therefore, furthermore, etc.) to improve text flow',
+                    'seopulse',
+                ),
                 'estimated_impact' => 5,
             ];
-            $checks[]          = [
-                'name'    => 'transition_words',
-                'status'  => 'warning',
+            $checks[] = [
+                'name' => 'transition_words',
+                'status' => 'warning',
                 /* translators: %.1f: percentage of sentences with transition words */
                 'message' => sprintf(__('%.1f%% sentences with transitions (low)', 'seopulse'), $transition_percentage),
             ];
         } else {
             $checks[] = [
-                'name'    => 'transition_words',
-                'status'  => 'success',
+                'name' => 'transition_words',
+                'status' => 'success',
                 /* translators: %.1f: percentage of sentences with transition words */
-                'message' => sprintf(__('%.1f%% sentences with transitions (good)', 'seopulse'), $transition_percentage),
+                'message' => sprintf(
+                    __('%.1f%% sentences with transitions (good)', 'seopulse'),
+                    $transition_percentage,
+                ),
             ];
         }
 
         return [
-            'penalty'         => $penalty,
+            'penalty' => $penalty,
             'recommendations' => $recommendations,
-            'data'            => $data,
-            'checks'          => $checks,
+            'data' => $data,
+            'checks' => $checks,
         ];
     }
 
@@ -933,14 +963,14 @@ class ReadabilityAnalyzer extends Module
      */
     private function analyze_passive_voice(string $text): array
     {
-        $penalty         = 0;
+        $penalty = 0;
         $recommendations = [];
-        $checks          = [];
+        $checks = [];
 
         // Patterns of the language profile (approximation: an auxiliary followed by a participle-like word).
-        $profile           = $this->profile();
-        $sentences         = Metrics::sentences($text);
-        $total_sentences   = count($sentences);
+        $profile = $this->profile();
+        $sentences = Metrics::sentences($text);
+        $total_sentences = count($sentences);
         $passive_sentences = 0;
 
         foreach ($sentences as $sentence) {
@@ -949,50 +979,54 @@ class ReadabilityAnalyzer extends Module
             }
         }
 
-        $passive_percentage = $total_sentences > 0
-            ? ($passive_sentences / $total_sentences) * 100
-            : 0;
+        $passive_percentage = $total_sentences > 0 ? ($passive_sentences / $total_sentences) * 100 : 0;
 
         $data = [
-            'passive_sentences'  => $passive_sentences,
-            'total_sentences'    => $total_sentences,
+            'passive_sentences' => $passive_sentences,
+            'total_sentences' => $total_sentences,
             'passive_percentage' => round($passive_percentage, 1),
         ];
 
         // Check: Passive voice (recommendation if > 10%)
         if ($passive_percentage > 10) {
-            $penalty          += 3;
+            $penalty += 3;
             $recommendations[] = [
-                'type'             => 'passive_voice',
-                'priority'         => 'low',
-                'message'          => sprintf(
+                'type' => 'passive_voice',
+                'priority' => 'low',
+                'message' => sprintf(
                     /* translators: %d: percentage */
-                    __('%.1f%% of your sentences appear to use passive voice. Active voice is generally more engaging.', 'seopulse'),
+                    __(
+                        '%.1f%% of your sentences appear to use passive voice. Active voice is generally more engaging.',
+                        'seopulse',
+                    ),
                     $passive_percentage,
                 ),
-                'action'           => __('Convert some passive sentences to active voice for more direct communication', 'seopulse'),
+                'action' => __(
+                    'Convert some passive sentences to active voice for more direct communication',
+                    'seopulse',
+                ),
                 'estimated_impact' => 3,
             ];
-            $checks[]          = [
-                'name'    => 'passive_voice',
-                'status'  => 'warning',
+            $checks[] = [
+                'name' => 'passive_voice',
+                'status' => 'warning',
                 /* translators: %.1f: percentage of passive voice sentences */
                 'message' => sprintf(__('%.1f%% passive voice (high)', 'seopulse'), $passive_percentage),
             ];
         } else {
             $checks[] = [
-                'name'    => 'passive_voice',
-                'status'  => 'success',
+                'name' => 'passive_voice',
+                'status' => 'success',
                 /* translators: %.1f: percentage of passive voice sentences */
                 'message' => sprintf(__('%.1f%% passive voice (good)', 'seopulse'), $passive_percentage),
             ];
         }
 
         return [
-            'penalty'         => $penalty,
+            'penalty' => $penalty,
             'recommendations' => $recommendations,
-            'data'            => $data,
-            'checks'          => $checks,
+            'data' => $data,
+            'checks' => $checks,
         ];
     }
 
@@ -1004,17 +1038,17 @@ class ReadabilityAnalyzer extends Module
      */
     private function analyze_consecutive_sentences(string $text): array
     {
-        $penalty         = 0;
+        $penalty = 0;
         $recommendations = [];
-        $checks          = [];
+        $checks = [];
 
-        $sentences           = preg_split('/[.!?]+/', $text, -1, PREG_SPLIT_NO_EMPTY);
-        $consecutive_issues  = 0;
+        $sentences = preg_split('/[.!?]+/', $text, -1, PREG_SPLIT_NO_EMPTY);
+        $consecutive_issues = 0;
         $previous_first_word = '';
 
         foreach ($sentences as $sentence) {
             $sentence_trimmed = trim($sentence);
-            $words            = Words::list($sentence_trimmed);
+            $words = Words::list($sentence_trimmed);
 
             if (empty($words)) {
                 continue;
@@ -1042,21 +1076,21 @@ class ReadabilityAnalyzer extends Module
 
         // Check: Consecutive sentences
         if ($consecutive_issues > 3) {
-            $penalty          += 3;
+            $penalty += 3;
             $recommendations[] = [
-                'type'             => 'consecutive_sentences',
-                'priority'         => 'low',
-                'message'          => sprintf(
+                'type' => 'consecutive_sentences',
+                'priority' => 'low',
+                'message' => sprintf(
                     /* translators: %d: number of issues */
                     __('You have %d instances of consecutive sentences starting with the same word.', 'seopulse'),
                     $consecutive_issues,
                 ),
-                'action'           => __('Vary your sentence beginnings for better flow and engagement', 'seopulse'),
+                'action' => __('Vary your sentence beginnings for better flow and engagement', 'seopulse'),
                 'estimated_impact' => 3,
             ];
-            $checks[]          = [
-                'name'    => 'consecutive_sentences',
-                'status'  => 'warning',
+            $checks[] = [
+                'name' => 'consecutive_sentences',
+                'status' => 'warning',
                 'message' => sprintf(
                     /* translators: %d: number of consecutive sentence issues */
                     __('%d consecutive sentences issue(s)', 'seopulse'),
@@ -1065,17 +1099,17 @@ class ReadabilityAnalyzer extends Module
             ];
         } else {
             $checks[] = [
-                'name'    => 'consecutive_sentences',
-                'status'  => 'success',
+                'name' => 'consecutive_sentences',
+                'status' => 'success',
                 'message' => __('Good sentence variation', 'seopulse'),
             ];
         }
 
         return [
-            'penalty'         => $penalty,
+            'penalty' => $penalty,
             'recommendations' => $recommendations,
-            'data'            => $data,
-            'checks'          => $checks,
+            'data' => $data,
+            'checks' => $checks,
         ];
     }
 }

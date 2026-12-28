@@ -20,7 +20,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Constants\PostMeta;
@@ -44,7 +44,7 @@ final class KeywordUsageFinder
     public function __construct(private KeywordUsageStore $store, callable $describe, callable $canEdit)
     {
         $this->describe = $describe;
-        $this->canEdit  = $canEdit;
+        $this->canEdit = $canEdit;
     }
 
     /**
@@ -58,7 +58,13 @@ final class KeywordUsageFinder
          * @since 1.9.5
          * @param string[] $statuses Default: publish, future, draft, pending, private.
          */
-        $statuses = (array) apply_filters('seopulse_keyword_usage_statuses', ['publish', 'future', 'draft', 'pending', 'private']);
+        $statuses = (array) apply_filters('seopulse_keyword_usage_statuses', [
+            'publish',
+            'future',
+            'draft',
+            'pending',
+            'private',
+        ]);
 
         /**
          * Post types searched for keyword conflicts.
@@ -66,28 +72,39 @@ final class KeywordUsageFinder
          * @since 1.9.5
          * @param string[] $post_types Default: every public post type.
          */
-        $types = (array) apply_filters('seopulse_keyword_usage_post_types', array_values(get_post_types(['public' => true])));
+        $types = (array) apply_filters(
+            'seopulse_keyword_usage_post_types',
+            array_values(get_post_types(['public' => true])),
+        );
 
         return new self(
-            new WpdbKeywordUsageStore(array_values(array_map('strval', $statuses)), array_values(array_map('strval', $types))),
+            new WpdbKeywordUsageStore(
+                array_values(array_map('strval', $statuses)),
+                array_values(array_map('strval', $types)),
+            ),
             [self::class, 'describePost'],
-            static fn (int $id): bool => current_user_can('edit_post', $id),
+            static fn(int $id): bool => current_user_can('edit_post', $id),
         );
     }
 
     /**
      * @param list<string> $keywords     As typed, the first one is the main keyword.
-     * @param string       $focusMetaKey Keyword meta key of the content's language (PostMeta::FOCUS_KEYWORDS on a single-language site).
+     * @param string       $focusMetaKey Keyword meta key of the content's language (PostMeta::FOCUS_KEYWORDS on a
+     *     single-language site).
      * @param list<int>    $alsoExclude  More contents to leave out (translations).
      * @return array{results: list<array<string,mixed>>, blocking: bool, warnings: bool}
      */
-    public function find(int $postId, array $keywords, string $focusMetaKey = PostMeta::FOCUS_KEYWORDS, array $alsoExclude = []): array
-    {
+    public function find(
+        int $postId,
+        array $keywords,
+        string $focusMetaKey = PostMeta::FOCUS_KEYWORDS,
+        array $alsoExclude = [],
+    ): array {
         $exclude = array_values(array_unique(array_merge([$postId], array_map('intval', $alsoExclude))));
-        $keys    = KeywordIndex::indexKeysToRead($focusMetaKey);
+        $keys = KeywordIndex::indexKeysToRead($focusMetaKey);
 
-        $results  = [];
-        $seen     = [];
+        $results = [];
+        $seen = [];
         $blocking = false;
         $warnings = false;
 
@@ -99,16 +116,16 @@ final class KeywordUsageFinder
             $seen[] = $normalized;
 
             $isMain = $position === 0;
-            $rows   = $this->store->find($normalized, $keys, $exclude, self::PER_KEYWORD + 1);
+            $rows = $this->store->find($normalized, $keys, $exclude, self::PER_KEYWORD + 1);
 
             $conflicts = [];
-            $hidden    = 0;
-            $severity  = 'none';
+            $hidden = 0;
+            $severity = 'none';
 
             foreach (array_slice($rows, 0, self::PER_KEYWORD) as $row) {
-                $matchesAs  = $row['is_primary'] ? 'primary' : 'secondary';
+                $matchesAs = $row['is_primary'] ? 'primary' : 'secondary';
                 $isBlocking = $isMain && $row['is_primary'];
-                $severity   = $isBlocking || $severity === 'blocking' ? 'blocking' : 'warning';
+                $severity = $isBlocking || $severity === 'blocking' ? 'blocking' : 'warning';
 
                 if (!($this->canEdit)($row['post_id'])) {
                     ++$hidden;
@@ -128,13 +145,13 @@ final class KeywordUsageFinder
             $warnings = $warnings || $severity !== 'none';
 
             $results[] = [
-                'keyword'    => (string) $keyword,
+                'keyword' => (string) $keyword,
                 'normalized' => $normalized,
-                'role'       => $isMain ? 'primary' : 'secondary',
-                'severity'   => $severity,
-                'conflicts'  => $conflicts,
-                'hidden'     => $hidden,
-                'hasMore'    => count($rows) > self::PER_KEYWORD,
+                'role' => $isMain ? 'primary' : 'secondary',
+                'severity' => $severity,
+                'conflicts' => $conflicts,
+                'hidden' => $hidden,
+                'hasMore' => count($rows) > self::PER_KEYWORD,
             ];
         }
 
@@ -167,7 +184,9 @@ final class KeywordUsageFinder
          */
         $ids = apply_filters('seopulse_keyword_usage_excluded_ids', $ids, $postId);
 
-        return array_values(array_filter(array_map('intval', (array) $ids), static fn (int $id): bool => $id > 0 && $id !== $postId));
+        return array_values(
+            array_filter(array_map('intval', (array) $ids), static fn(int $id): bool => $id > 0 && $id !== $postId),
+        );
     }
 
     /**
@@ -176,25 +195,28 @@ final class KeywordUsageFinder
     public static function describePost(int $postId): ?array
     {
         $post = get_post($postId);
-        if (!$post instanceof \WP_Post) {
+        if (!($post instanceof \WP_Post)) {
             return null;
         }
 
         $status = get_post_status_object($post->post_status);
-        $type   = get_post_type_object($post->post_type);
-        $title  = get_the_title($post);
+        $type = get_post_type_object($post->post_type);
+        $title = get_the_title($post);
 
         return [
-            'title'       => $title !== '' ? $title : sprintf(
-                /* translators: %d: content ID */
-                __('(no title) #%d', 'seopulse'),
-                $postId,
-            ),
-            'status'      => $post->post_status,
+            'title' =>
+                $title !== ''
+                    ? $title
+                    : sprintf(
+                        /* translators: %d: content ID */
+                        __('(no title) #%d', 'seopulse'),
+                        $postId,
+                    ),
+            'status' => $post->post_status,
             'statusLabel' => $status !== null ? (string) $status->label : $post->post_status,
-            'type'        => $post->post_type,
-            'typeLabel'   => $type !== null ? (string) $type->labels->singular_name : $post->post_type,
-            'editUrl'     => (string) get_edit_post_link($postId, 'raw'),
+            'type' => $post->post_type,
+            'typeLabel' => $type !== null ? (string) $type->labels->singular_name : $post->post_type,
+            'editUrl' => (string) get_edit_post_link($postId, 'raw'),
         ];
     }
 }

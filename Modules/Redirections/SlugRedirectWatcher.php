@@ -18,7 +18,7 @@ use SEOPulse\Core\Settings\Preferences;
 use WP_Post;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class SlugRedirectWatcher
@@ -50,7 +50,13 @@ final class SlugRedirectWatcher
         $newUrl = (string) get_permalink($after);
 
         // Plain permalinks ("?p=12") have nothing to redirect: the address does not carry the slug.
-        if ('' === $oldUrl || '' === $newUrl || $oldUrl === $newUrl || str_contains($oldUrl, '?') || str_contains($newUrl, '?')) {
+        if (
+            '' === $oldUrl ||
+            '' === $newUrl ||
+            $oldUrl === $newUrl ||
+            str_contains($oldUrl, '?') ||
+            str_contains($newUrl, '?')
+        ) {
             return;
         }
 
@@ -79,13 +85,13 @@ final class SlugRedirectWatcher
                     break;
                 case 'create':
                     $repository->create([
-                        'source_url'    => $op['source'],
-                        'target_url'    => $op['target'],
+                        'source_url' => $op['source'],
+                        'target_url' => $op['target'],
                         'redirect_type' => 301,
-                        'match_type'    => 'exact',
-                        'group_name'    => 'SEOPulse',
-                        'category'      => 'slug-change',
-                        'description'   => sprintf(
+                        'match_type' => 'exact',
+                        'group_name' => 'SEOPulse',
+                        'category' => 'slug-change',
+                        'description' => sprintf(
                             /* translators: %s: post title */
                             __('Created automatically: the address of "%s" changed.', 'seopulse'),
                             $after->post_title,
@@ -140,7 +146,7 @@ final class SlugRedirectWatcher
         $byId = [];
 
         foreach ($rules as $rule) {
-            $byId[ (int) ($rule['id'] ?? 0) ] = $rule;
+            $byId[(int) ($rule['id'] ?? 0)] = $rule;
         }
 
         return array_values($byId);

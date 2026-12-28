@@ -20,7 +20,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Constants\PostMeta;
@@ -30,7 +30,7 @@ final class ScoreCap
     /** Option: 'on' (default) or 'off', to go back to the scores of version 1.9.4 and earlier. */
     public const OPTION = 'seopulse_score_cap_mode';
 
-    public const NO_KEYWORD    = 'no_keyword';
+    public const NO_KEYWORD = 'no_keyword';
     public const SHORT_CONTENT = 'short_content';
 
     /** Readability is not evaluated under this many words, whatever the filters say. */
@@ -49,10 +49,10 @@ final class ScoreCap
         $tiers = ContentLengthScale::fromConfig($contentConfig)['tiers'];
 
         $defaults = [
-            'enabled'           => get_option(self::OPTION, 'on') !== 'off',
-            'max_score'         => max(0, (int) ($thresholds['excellent'] ?? 80) - 1),
-            'min_words'         => (int) ($tiers[0] ?? 300),
-            'require_keyword'   => true,
+            'enabled' => get_option(self::OPTION, 'on') !== 'off',
+            'max_score' => max(0, (int) ($thresholds['excellent'] ?? 80) - 1),
+            'min_words' => (int) ($tiers[0] ?? 300),
+            'require_keyword' => true,
             // Attachments and the like: the length means little, so a short text is no reason to cap.
             'length_irrelevant' => $post !== null && Checks\ContentLengthCheck::isIrrelevantFor($post),
         ];
@@ -69,13 +69,13 @@ final class ScoreCap
          * @param \WP_Post|null       $post   The analysed post.
          */
         $filtered = apply_filters('seopulse_score_cap', $defaults, $post);
-        $config   = is_array($filtered) ? array_merge($defaults, $filtered) : $defaults;
+        $config = is_array($filtered) ? array_merge($defaults, $filtered) : $defaults;
 
         return [
-            'enabled'           => (bool) $config['enabled'],
-            'max_score'         => max(0, min(100, (int) $config['max_score'])),
-            'min_words'         => max(self::MIN_WORDS_FLOOR, (int) $config['min_words']),
-            'require_keyword'   => (bool) $config['require_keyword'],
+            'enabled' => (bool) $config['enabled'],
+            'max_score' => max(0, min(100, (int) $config['max_score'])),
+            'min_words' => max(self::MIN_WORDS_FLOOR, (int) $config['min_words']),
+            'require_keyword' => (bool) $config['require_keyword'],
             'length_irrelevant' => (bool) $config['length_irrelevant'],
         ];
     }
@@ -128,22 +128,23 @@ final class ScoreCap
      * @param int                 $score   Score before the cap.
      * @param list<string>        $reasons Result of reasons().
      * @param array<string,mixed> $config  Result of config().
-     * @return array{score: int, applied: bool, max_score: int, uncapped_score: int, reasons: list<string>, notes: list<string>, mode: string}
+     * @return array{score: int, applied: bool, max_score: int, uncapped_score: int, reasons: list<string>, notes:
+     *     list<string>, mode: string}
      */
     public static function apply(int $score, array $reasons, array $config): array
     {
-        $max     = (int) $config['max_score'];
+        $max = (int) $config['max_score'];
         $applied = $reasons !== [] && $score > $max;
 
         return [
-            'score'          => $applied ? $max : $score,
-            'applied'        => $applied,
-            'max_score'      => $max,
+            'score' => $applied ? $max : $score,
+            'applied' => $applied,
+            'max_score' => $max,
             'uncapped_score' => $score,
-            'reasons'        => $reasons,
-            'notes'          => array_map(static fn (string $r): string => self::message($r, $config), $reasons),
-            'mode'           => !empty($config['enabled']) ? 'on' : 'off',
-            'min_words'      => (int) ($config['min_words'] ?? 300),
+            'reasons' => $reasons,
+            'notes' => array_map(static fn(string $r): string => self::message($r, $config), $reasons),
+            'mode' => !empty($config['enabled']) ? 'on' : 'off',
+            'min_words' => (int) ($config['min_words'] ?? 300),
         ];
     }
 
@@ -163,17 +164,18 @@ final class ScoreCap
         }
 
         update_post_meta($postId, PostMeta::SCORE_CAP, [
-            'max_score'      => (int) ($cap['max_score'] ?? 0),
+            'max_score' => (int) ($cap['max_score'] ?? 0),
             'uncapped_score' => (int) ($cap['uncapped_score'] ?? 0),
-            'reasons'        => array_values(array_map('strval', (array) ($cap['reasons'] ?? []))),
-            'min_words'      => (int) ($cap['min_words'] ?? 300),
+            'reasons' => array_values(array_map('strval', (array) ($cap['reasons'] ?? []))),
+            'min_words' => (int) ($cap['min_words'] ?? 300),
         ]);
     }
 
     /**
      * The cap kept with a post, with its sentences, or null when its score is not capped.
      *
-     * @return array{applied: true, max_score: int, uncapped_score: int, reasons: list<string>, notes: list<string>}|null
+     * @return array{applied: true, max_score: int, uncapped_score: int, reasons: list<string>, notes:
+     *     list<string>}|null
      */
     public static function stored(int $postId): ?array
     {
@@ -182,10 +184,12 @@ final class ScoreCap
             return null;
         }
 
-        $reasons = array_values(array_filter(
-            array_map('strval', $raw['reasons']),
-            static fn (string $r): bool => in_array($r, [self::NO_KEYWORD, self::SHORT_CONTENT], true),
-        ));
+        $reasons = array_values(
+            array_filter(
+                array_map('strval', $raw['reasons']),
+                static fn(string $r): bool => in_array($r, [self::NO_KEYWORD, self::SHORT_CONTENT], true),
+            ),
+        );
         if ($reasons === []) {
             return null;
         }
@@ -193,11 +197,11 @@ final class ScoreCap
         $config = ['min_words' => (int) ($raw['min_words'] ?? 300)];
 
         return [
-            'applied'        => true,
-            'max_score'      => (int) ($raw['max_score'] ?? 0),
+            'applied' => true,
+            'max_score' => (int) ($raw['max_score'] ?? 0),
             'uncapped_score' => (int) ($raw['uncapped_score'] ?? 0),
-            'reasons'        => $reasons,
-            'notes'          => array_map(static fn (string $r): string => self::message($r, $config), $reasons),
+            'reasons' => $reasons,
+            'notes' => array_map(static fn(string $r): string => self::message($r, $config), $reasons),
         ];
     }
 
@@ -208,11 +212,15 @@ final class ScoreCap
      */
     public static function explanation(array $cap): string
     {
-        return trim(sprintf(
-            /* translators: %d: highest score while capped */
-            __('Score limited to %d.', 'seopulse'),
-            (int) ($cap['max_score'] ?? 0),
-        ) . ' ' . implode(' ', array_map('strval', (array) ($cap['notes'] ?? []))));
+        return trim(
+            sprintf(
+                /* translators: %d: highest score while capped */
+                __('Score limited to %d.', 'seopulse'),
+                (int) ($cap['max_score'] ?? 0),
+            ) .
+                ' ' .
+                implode(' ', array_map('strval', (array) ($cap['notes'] ?? []))),
+        );
     }
 
     /**
@@ -223,12 +231,18 @@ final class ScoreCap
     public static function message(string $reason, array $config): string
     {
         if ($reason === self::NO_KEYWORD) {
-            return __('No focus keyword: the keyword tests cannot be evaluated, so the score stays below "excellent". Add a focus keyword.', 'seopulse');
+            return __(
+                'No focus keyword: the keyword tests cannot be evaluated, so the score stays below "excellent". Add a focus keyword.',
+                'seopulse',
+            );
         }
 
         return sprintf(
             /* translators: %d: minimum number of words */
-            __('Content under %d words: too short for the tests to be meaningful, so the score stays below "excellent".', 'seopulse'),
+            __(
+                'Content under %d words: too short for the tests to be meaningful, so the score stays below "excellent".',
+                'seopulse',
+            ),
             (int) ($config['min_words'] ?? 300),
         );
     }
@@ -243,7 +257,7 @@ final class ScoreCap
     {
         return $config + [
             'messages' => [
-                self::NO_KEYWORD    => self::message(self::NO_KEYWORD, $config),
+                self::NO_KEYWORD => self::message(self::NO_KEYWORD, $config),
                 self::SHORT_CONTENT => self::message(self::SHORT_CONTENT, $config),
             ],
         ];

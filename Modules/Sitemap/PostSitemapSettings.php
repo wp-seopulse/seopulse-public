@@ -16,16 +16,16 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Sitemap;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class PostSitemapSettings
 {
-    public const META_EXCLUDE    = '_seopulse_exclude_sitemap';
-    public const META_PRIORITY   = '_seopulse_sitemap_priority';
+    public const META_EXCLUDE = '_seopulse_exclude_sitemap';
+    public const META_PRIORITY = '_seopulse_sitemap_priority';
     public const META_CHANGEFREQ = '_seopulse_sitemap_changefreq';
 
-    public const PRIORITIES  = ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7', '0.8', '0.9', '1.0'];
+    public const PRIORITIES = ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7', '0.8', '0.9', '1.0'];
     public const CHANGEFREQS = ['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never'];
 
     /**
@@ -36,9 +36,9 @@ final class PostSitemapSettings
         $options = get_option('seopulse_sitemap_settings', []);
 
         return [
-            'exclude'      => '' !== (string) get_post_meta($postId, self::META_EXCLUDE, true),
-            'priority'     => (string) get_post_meta($postId, self::META_PRIORITY, true),
-            'changefreq'   => (string) get_post_meta($postId, self::META_CHANGEFREQ, true),
+            'exclude' => '' !== (string) get_post_meta($postId, self::META_EXCLUDE, true),
+            'priority' => (string) get_post_meta($postId, self::META_PRIORITY, true),
+            'changefreq' => (string) get_post_meta($postId, self::META_CHANGEFREQ, true),
             'news_enabled' => is_array($options) && !empty($options['enable_news_sitemap']),
         ];
     }
@@ -51,7 +51,7 @@ final class PostSitemapSettings
      */
     public static function save(int $postId, array $values): bool
     {
-        $valid   = true;
+        $valid = true;
         $changed = false;
 
         if (array_key_exists('exclude', $values)) {
@@ -60,12 +60,16 @@ final class PostSitemapSettings
             $changed = true;
         }
 
-        foreach (['priority' => [self::META_PRIORITY, self::PRIORITIES], 'changefreq' => [self::META_CHANGEFREQ, self::CHANGEFREQS]] as $key => [$meta, $allowed]) {
+        $items = [
+            'priority' => [self::META_PRIORITY, self::PRIORITIES],
+            'changefreq' => [self::META_CHANGEFREQ, self::CHANGEFREQS],
+        ];
+        foreach ($items as $key => [$meta, $allowed]) {
             if (!array_key_exists($key, $values)) {
                 continue;
             }
 
-            $value = is_scalar($values[ $key ]) ? trim((string) $values[ $key ]) : '';
+            $value = is_scalar($values[$key]) ? trim((string) $values[$key]) : '';
 
             if ('' === $value) {
                 delete_post_meta($postId, $meta);

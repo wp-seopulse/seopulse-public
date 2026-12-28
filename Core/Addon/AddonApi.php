@@ -27,7 +27,7 @@ use SEOPulse\Core\Module\ModuleDiscovery;
 use SEOPulse\Core\Module\ModuleManager;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class AddonApi
@@ -71,22 +71,25 @@ final class AddonApi
     /**
      * Registers modules. Rows come from discoverModules() or from a cache of it.
      *
-     * @param list<array<string, mixed>> $rows Module rows (key, label, description, icon, className, pro, default, requires, namespace).
+     * @param list<array<string, mixed>> $rows Module rows (key, label, description, icon, className, pro, default,
+     *     requires, namespace).
      */
     public function registerModules(array $rows): void
     {
         foreach ($rows as $row) {
-            $this->modules->registerDefinition(new ModuleDefinition(
-                key: (string) $row['key'],
-                label: (string) $row['label'],
-                description: (string) ($row['description'] ?? ''),
-                icon: (string) ($row['icon'] ?? ''),
-                className: (string) $row['className'],
-                pro: (bool) ($row['pro'] ?? false),
-                default: (bool) ($row['default'] ?? true),
-                requires: (array) ($row['requires'] ?? []),
-                namespace: isset($row['namespace']) ? (string) $row['namespace'] : null,
-            ));
+            $this->modules->registerDefinition(
+                new ModuleDefinition(
+                    key: (string) $row['key'],
+                    label: (string) $row['label'],
+                    description: (string) ($row['description'] ?? ''),
+                    icon: (string) ($row['icon'] ?? ''),
+                    className: (string) $row['className'],
+                    pro: (bool) ($row['pro'] ?? false),
+                    default: (bool) ($row['default'] ?? true),
+                    requires: (array) ($row['requires'] ?? []),
+                    namespace: isset($row['namespace']) ? (string) $row['namespace'] : null,
+                ),
+            );
         }
     }
 
@@ -212,8 +215,12 @@ final class AddonApi
      * @return bool True when a redirect was created, false when it already existed or could not be created.
      * @since 1.9.5 Added to contract v1: an add-on that calls it declares minCore 1.9.5 or later.
      */
-    public function createRedirectIfMissing(string $source, string $target, int $type = 301, string $description = ''): bool
-    {
+    public function createRedirectIfMissing(
+        string $source,
+        string $target,
+        int $type = 301,
+        string $description = '',
+    ): bool {
         if (!class_exists(\SEOPulse\Modules\Redirections\RedirectRepository::class)) {
             return false;
         }
@@ -225,10 +232,10 @@ final class AddonApi
         }
 
         return $repo->create([
-            'source_url'    => $source,
-            'target_url'    => $target,
+            'source_url' => $source,
+            'target_url' => $target,
             'redirect_type' => $type,
-            'description'   => $description,
+            'description' => $description,
         ]) !== false;
     }
 
@@ -239,8 +246,20 @@ final class AddonApi
      * ('active', 'redirected', 'ignored'), `limit` (rows of `top`, 0 to 50, default 10).
      *
      * @param array{since?: string, until?: string, status?: string, limit?: int} $filters
-     * @return array{hits: int, unique_urls: int, fixed: int, top: array<int, array{url: string, hits: int, referrer: string, last_hit: string}>}
-     *                                                                                                                                            Zeroes and an empty list when the 404 monitor is not available.
+     * @return array{hits: int, unique_urls: int, fixed: int, top: array<int, array{url: string, hits: int,
+     *     referrer: string, last_hit: string}>}
+     *                                                                                                                                            Zeroes
+     * and
+     * an
+     * empty
+     * list
+     * when
+     * the
+     * 404
+     * monitor
+     * is
+     * not
+     * available.
      * @since 1.9.5 Added to contract v1: an add-on that calls it declares minCore 1.9.5 or later.
      */
     public function monitor404Report(array $filters = []): array
@@ -255,46 +274,51 @@ final class AddonApi
             return $empty;
         }
 
-        $where  = ['1=1'];
+        $where = ['1=1'];
         $params = [];
         if (!empty($filters['since'])) {
-            $where[]  = 'last_hit >= %s';
+            $where[] = 'last_hit >= %s';
             $params[] = (string) $filters['since'];
         }
         if (!empty($filters['until'])) {
-            $where[]  = 'last_hit <= %s';
+            $where[] = 'last_hit <= %s';
             $params[] = (string) $filters['until'];
         }
         if (!empty($filters['status'])) {
-            $where[]  = 'status = %s';
+            $where[] = 'status = %s';
             $params[] = (string) $filters['status'];
         }
         $whereSql = implode(' AND ', $where);
-        $limit    = max(0, min(50, (int) ($filters['limit'] ?? 10)));
+        $limit = max(0, min(50, (int) ($filters['limit'] ?? 10)));
 
         // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is prefixed, $whereSql is built from fixed fragments with placeholders.
         $sql = "SELECT COALESCE(SUM(hits), 0) AS hits, COUNT(*) AS unique_urls,
                        COALESCE(SUM(CASE WHEN status = 'redirected' OR redirect_id IS NOT NULL THEN 1 ELSE 0 END), 0) AS fixed
                 FROM {$table} WHERE {$whereSql}";
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table names and fixed SQL fragments only; values go through prepare().
         $row = $wpdb->get_row($params ? $wpdb->prepare($sql, ...$params) : $sql, ARRAY_A);
 
         $top = [];
         if ($limit > 0) {
             $sqlTop = "SELECT url, hits, referrer, last_hit FROM {$table} WHERE {$whereSql} ORDER BY hits DESC LIMIT %d";
-            $top    = $wpdb->get_results($wpdb->prepare($sqlTop, ...array_merge($params, [$limit])), ARRAY_A) ?: [];
+            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table names and fixed SQL fragments only; values go through prepare().
+            $top = $wpdb->get_results($wpdb->prepare($sqlTop, ...array_merge($params, [$limit])), ARRAY_A) ?: [];
         }
         // phpcs:enable
 
         return [
-            'hits'        => (int) ($row['hits'] ?? 0),
+            'hits' => (int) ($row['hits'] ?? 0),
             'unique_urls' => (int) ($row['unique_urls'] ?? 0),
-            'fixed'       => (int) ($row['fixed'] ?? 0),
-            'top'         => array_map(static fn (array $r): array => [
-                'url'      => (string) $r['url'],
-                'hits'     => (int) $r['hits'],
-                'referrer' => (string) ($r['referrer'] ?? ''),
-                'last_hit' => (string) ($r['last_hit'] ?? ''),
-            ], $top),
+            'fixed' => (int) ($row['fixed'] ?? 0),
+            'top' => array_map(
+                static fn(array $r): array => [
+                    'url' => (string) $r['url'],
+                    'hits' => (int) $r['hits'],
+                    'referrer' => (string) ($r['referrer'] ?? ''),
+                    'last_hit' => (string) ($r['last_hit'] ?? ''),
+                ],
+                $top,
+            ),
         ];
     }
 
@@ -302,8 +326,20 @@ final class AddonApi
      * Active redirects: count, total hits and the most used ones.
      *
      * @param int $limit Rows of `top` (0 to 50, default 10).
-     * @return array{active: int, hits: int, top: array<int, array{source_url: string, target_url: string, redirect_type: int, hits: int}>}
-     *                                                                                                                                      Zeroes and an empty list when the redirect manager is not available.
+     * @return array{active: int, hits: int, top: array<int, array{source_url: string, target_url: string,
+     *     redirect_type: int, hits: int}>}
+     *                                                                                                                                      Zeroes
+     * and
+     * an
+     * empty
+     * list
+     * when
+     * the
+     * redirect
+     * manager
+     * is
+     * not
+     * available.
      * @since 1.9.5 Added to contract v1: an add-on that calls it declares minCore 1.9.5 or later.
      */
     public function redirectReport(int $limit = 10): array
@@ -321,28 +357,38 @@ final class AddonApi
 
         // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is prefixed.
         $row = $wpdb->get_row(
-            $wpdb->prepare("SELECT COUNT(*) AS active, COALESCE(SUM(hits), 0) AS hits FROM {$table} WHERE status = %s", 'active'),
-            ARRAY_A,
-        );
-        $top = $limit > 0 ? ($wpdb->get_results(
             $wpdb->prepare(
-                "SELECT source_url, target_url, redirect_type, hits FROM {$table} WHERE status = %s ORDER BY hits DESC LIMIT %d",
+                "SELECT COUNT(*) AS active, COALESCE(SUM(hits), 0) AS hits FROM {$table} WHERE status = %s",
                 'active',
-                $limit,
             ),
             ARRAY_A,
-        ) ?: []) : [];
+        );
+        $top =
+            $limit > 0
+                ? ($wpdb->get_results(
+                    $wpdb->prepare(
+                        "SELECT source_url, target_url, redirect_type, hits FROM {$table} WHERE status = %s ORDER BY hits DESC LIMIT %d",
+                        'active',
+                        $limit,
+                    ),
+                    ARRAY_A,
+                ) ?:
+                [])
+                : [];
         // phpcs:enable
 
         return [
             'active' => (int) ($row['active'] ?? 0),
-            'hits'   => (int) ($row['hits'] ?? 0),
-            'top'    => array_map(static fn (array $r): array => [
-                'source_url'    => (string) $r['source_url'],
-                'target_url'    => (string) $r['target_url'],
-                'redirect_type' => (int) $r['redirect_type'],
-                'hits'          => (int) $r['hits'],
-            ], $top),
+            'hits' => (int) ($row['hits'] ?? 0),
+            'top' => array_map(
+                static fn(array $r): array => [
+                    'source_url' => (string) $r['source_url'],
+                    'target_url' => (string) $r['target_url'],
+                    'redirect_type' => (int) $r['redirect_type'],
+                    'hits' => (int) $r['hits'],
+                ],
+                $top,
+            ),
         ];
     }
 
@@ -386,20 +432,306 @@ final class AddonApi
     }
 
     /**
+     * Shows a snackbar to the current admin user on the next SEOPulse admin screen.
+     *
+     * Options (all optional, anything else is ignored): `duration` (ms), `priority`
+     * (low|normal|high|critical), `dedupeKey` (a notification with the same key is shown once) and
+     * `actions` (list of ['label' => string, 'url' => string]). The message is plain text.
+     *
+     * @param string                                                                                     $type
+     *     success, error, warning or info (anything else is shown as info).
+     * @param array{duration?: int, priority?: string, dedupeKey?: string, actions?: list<array{label: string, url:
+     *     string}>} $options
+     * @since 2.2.0 Added to contract v1: an add-on that calls it checks method_exists() first or declares minCore
+     *     2.2.0 or later.
+     */
+    public function notify(string $type, string $message, array $options = []): void
+    {
+        $allowed = array_intersect_key($options, array_flip(['duration', 'priority', 'dedupeKey', 'actions']));
+
+        \SEOPulse\Admin\Notifications\AdminNotification::add($type, $message, $allowed);
+    }
+
+    /**
+     * Whether the visitor of the current request accepted a category of the consent banner.
+     *
+     * An add-on that measures from the server calls it instead of reading the consent cookie. It answers
+     * false without a recorded choice, so call it only when the banner is enabled.
+     *
+     * @param string $category `essential`, `statistics`, `marketing` or `preferences`.
+     * @since 2.2.0 Added to contract v1: an add-on that calls it checks method_exists() first.
+     */
+    public function hasConsent(string $category): bool
+    {
+        return (new \SEOPulse\Modules\Analytics\ConsentManager())->hasConsent($category);
+    }
+
+    /**
+     * Whether the current user may use SEOPulse in the editor, as set in Tools > Preferences (role by role).
+     *
+     * An add-on that adds its own editor sidebar or box calls it to honour the same setting.
+     *
+     * @param string $feature `metabox` (the SEO box and sidebar) or `analysis` (the content analysis). Anything
+     *     else answers false.
+     * @since 2.2.0 Added to contract v1: an add-on that calls it checks method_exists() first or declares minCore
+     *     2.2.0 or later.
+     */
+    public function canUseEditor(string $feature = 'metabox'): bool
+    {
+        return \SEOPulse\Core\Security\EditorAccess::can($feature);
+    }
+
+    /**
+     * What the Core already prints as structured data for the current request, so an add-on
+     * does not print the same node twice.
+     *
+     * Keys: `other_seo_plugin` (bool, Yoast, Rank Math, AIOSEO, SEOPress or TSF prints the
+     * page schema), `seo_plugin` (array{slug, name}|null, which one while it makes SEOPulse step aside; null when
+     * SEOPulse takes over from it; a brand name, not translated), `breadcrumbs` (bool, the Core prints a
+     * BreadcrumbList), `page_type`
+     * (string|null, the first type configured in the editor panel of the current post), `page_types`
+     * (list of every type configured there) and `organization` (array{'@id': string}|null, reference to
+     * the Organization node of the page).
+     *
+     * @return array{other_seo_plugin: bool, seo_plugin: array{slug: string, name: string}|null, breadcrumbs: bool,
+     *     page_type: string|null, page_types: list<string>, organization: array{'@id': string}|null}
+     * @since 2.2.0 Added to contract v1: an add-on that calls it checks method_exists() first or declares minCore
+     *     2.2.0 or later.
+     */
+    public function schemaState(): array
+    {
+        $global = get_option('seopulse_meta_seo_global', []);
+
+        return [
+            'other_seo_plugin' => (bool) \SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaInjector::has_existing_schema(),
+            // Which one (slug and brand name), so that an add-on can tell the person why nothing is printed.
+            'seo_plugin' => \SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaInjector::has_existing_schema()
+                ? \SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaInjector::detected_plugin()
+                : null,
+            'breadcrumbs' => is_array($global) && !empty($global['breadcrumbs_enabled']),
+            'page_type' => \SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaCatalog::current_type(),
+            'page_types' => \SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaCatalog::current_types(),
+            'organization' => \SEOPulse\Modules\MetaSeo\Engine\Providers\OrgSchemaProvider::reference(),
+            // Every node of the page goes into one @graph: add-ons hand theirs over with the filter
+            // seopulse_schema_graph_nodes instead of printing a script of their own.
+            'graph' => true,
+        ];
+    }
+
+    /**
+     * Schema types the Core can store for a post (the types of its editor panel).
+     *
+     * @return list<string>
+     * @since 2.2.0 Added to contract v1: an add-on that calls it checks method_exists() first or declares minCore
+     *     2.2.0 or later.
+     */
+    public function schemaTypes(): array
+    {
+        return array_keys(\SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaCatalog::definitions());
+    }
+
+    /**
+     * Stores a schema of a post in the Core's editor panel, as if it was added there.
+     *
+     * The data is sanitised by the Core against the field definitions of the type (keys are the Core's own
+     * field keys, see `SchemaCatalog::definitions()`). A post holds a list of schemas: the schema is added to
+     * it, and when the post already has one of the same type it is kept unless `$overwrite` is true. Nothing
+     * is stored when the type is unknown, the post does not exist, the post already holds the most schemas it
+     * can, or the current user may not edit it.
+     *
+     * @param array<string, mixed> $data
+     * @return bool True when the schema was stored.
+     * @since 2.2.0 Added to contract v1: an add-on that calls it checks method_exists() first or declares minCore
+     *     2.2.0 or later.
+     */
+    public function saveSchema(int $post_id, string $type, array $data, bool $overwrite = false): bool
+    {
+        if ($post_id <= 0 || !get_post($post_id) || !current_user_can('edit_post', $post_id)) {
+            return false;
+        }
+
+        return \SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaCatalog::add($post_id, $type, $data, $overwrite);
+    }
+
+    /**
+     * The JSON-LD node the Core would print for a schema of a post, without storing anything.
+     *
+     * The data is cleaned against the field definitions of the type first, exactly like saveSchema() does, then
+     * built by the same code that prints the page (variables resolved, types added by add-ons included). It is the
+     * way for an add-on to judge a schema before it is stored, whoever builds the type.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed> The node, with its `@context`. Empty when the type is unknown, the post does not
+     *                              exist, the current user may not edit it, or mandatory data is missing.
+     * @since 2.2.0 Added to contract v1: an add-on that calls it checks method_exists() first or declares minCore
+     *     2.2.0 or later.
+     */
+    public function schemaNode(int $post_id, string $type, array $data): array
+    {
+        $post = $post_id > 0 ? get_post($post_id) : null;
+
+        if (!($post instanceof \WP_Post) || !current_user_can('edit_post', $post_id)) {
+            return [];
+        }
+
+        if (!\SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaCatalog::has_type($type)) {
+            return [];
+        }
+
+        $clean = \SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaCatalog::sanitize($type, $data);
+
+        return (new \SEOPulse\Modules\MetaSeo\Engine\Providers\AdvancedSchemaProvider())->build_for(
+            $post,
+            $type,
+            $clean,
+        );
+    }
+
+    /**
+     * The schemas of a post's editor panel, in print order.
+     *
+     * @return list<array{type: string, data: array<string, mixed>}> Empty when the post has none or does not exist.
+     * @since 2.2.0 Added to contract v1: an add-on that calls it checks method_exists() first or declares minCore
+     *     2.2.0 or later.
+     */
+    public function postSchemas(int $post_id): array
+    {
+        if ($post_id <= 0 || !get_post($post_id)) {
+            return [];
+        }
+
+        return \SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaCatalog::all($post_id);
+    }
+
+    /**
+     * Replaces all the schemas of a post's editor panel.
+     *
+     * Every entry is sanitised against the field definitions of its type; unknown types are dropped and the list
+     * is capped (SchemaCatalog::MAX_SCHEMAS). An empty list clears the panel. Needs the capability to edit the post.
+     *
+     * @param list<array{type: string, data: array<string, mixed>}> $schemas
+     * @return bool True when the list was stored.
+     * @since 2.2.0 Added to contract v1: an add-on that calls it checks method_exists() first or declares minCore
+     *     2.2.0 or later.
+     */
+    public function setPostSchemas(int $post_id, array $schemas): bool
+    {
+        if ($post_id <= 0 || !get_post($post_id) || !current_user_can('edit_post', $post_id)) {
+            return false;
+        }
+
+        \SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaCatalog::save_all($post_id, $schemas);
+
+        return true;
+    }
+
+    /**
+     * Stores the site's Local SEO details (the LocalBusiness node of the Local SEO screen).
+     *
+     * `$data` takes the keys of the Local SEO screen (`type`, `name`, `telephone`, `priceRange`, `url`, `email`,
+     * `logo`, `description`, `address`, `geo`, `sameAs`, `openingHours`, `hasMap`, …); the Core sanitises it with the
+     * same rules as the screen. Existing settings are kept unless `$overwrite` is true. Nothing is stored when the
+     * current user may not manage options or when nothing usable remains after sanitising.
+     *
+     * @param array<string, mixed> $data
+     * @return bool True when the settings were stored.
+     * @since 2.2.0 Added to contract v1: an add-on that calls it checks method_exists() first or declares minCore
+     *     2.2.0 or later.
+     */
+    public function saveLocalBusiness(array $data, bool $overwrite = false): bool
+    {
+        if (!current_user_can('manage_options')) {
+            return false;
+        }
+
+        $current = get_option(\SEOPulse\Core\Constants\Options::LOCAL_SEO, []);
+
+        if (!$overwrite && is_array($current) && $current !== []) {
+            return false;
+        }
+
+        $clean = \SEOPulse\Modules\LocalSeo\LocalSeoValidator::sanitize_settings($data);
+
+        // `@context` and `@type` are always present: something else is needed for the settings to mean anything.
+        if (count($clean) <= 2) {
+            return false;
+        }
+
+        update_option(\SEOPulse\Core\Constants\Options::LOCAL_SEO, $clean);
+
+        /** This action is documented in Api/LocalSeoController.php */
+        do_action('seopulse_local_seo_updated', $clean);
+
+        return true;
+    }
+
+    /**
+     * Resolves the variables of a template (`%%post.title%%`, `%%acf.field%%`, `%%custom_field.key%%`, …) for a post,
+     * with the same engine as the titles and descriptions.
+     *
+     * The result is plain text: tags are stripped, whitespace is collapsed and an unknown or empty variable gives an
+     * empty string. A post that visitors cannot see (draft, private, password-protected) resolves as no post unless the
+     * current user may read it. The author e-mail and protected meta (keys starting with an underscore) are never
+     * resolved, since the text ends up on the public page. Nothing is cached, so a changed custom field shows at once.
+     *
+     * @param string $template Text with `%%namespace.name%%` variables.
+     * @param int    $post_id  Post the variables read from (0 for site-wide variables only).
+     */
+    public function resolveVariables(string $template, int $post_id = 0): string
+    {
+        if ($template === '' || !str_contains($template, '%%')) {
+            return $template;
+        }
+
+        // An explicit post only: a post id of 0 would make WordPress hand back the post of the current request.
+        $context = \SEOPulse\Modules\MetaSeo\Engine\ContextBag::fromArray(
+            $post_id > 0 ? ['type' => 'singular', 'post_id' => $post_id] : ['type' => 'home'],
+        );
+
+        // The text is printed on the public page by an add-on: private data (author e-mail, protected meta) stays out.
+        $context = $context->withExtra('public_output', true);
+
+        return \SEOPulse\Modules\MetaSeo\Engine\MetaEngine::shared()->resolve($template, $context, 'raw', false);
+    }
+
+    /**
+     * The variables `resolveVariables()` understands, for an add-on's picker.
+     *
+     * @return list<array{syntax: string, description: string, example: string, group: string, dynamic: bool}>
+     */
+    public function variables(): array
+    {
+        $rows = [];
+
+        foreach (\SEOPulse\Modules\MetaSeo\Engine\MetaEngine::shared()->getAvailableVariables() as $definition) {
+            $row = $definition->toArray();
+            $rows[] = [
+                'syntax' => (string) $row['syntax'],
+                'description' => (string) $row['description'],
+                'example' => (string) $row['example'],
+                'group' => (string) $row['group'],
+                'dynamic' => (bool) $row['dynamic'],
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private static function toRow(ModuleDefinition $d): array
     {
         return [
-            'key'         => $d->key,
-            'label'       => $d->label,
+            'key' => $d->key,
+            'label' => $d->label,
             'description' => $d->description,
-            'icon'        => $d->icon,
-            'className'   => $d->className,
-            'pro'         => $d->pro,
-            'default'     => $d->default,
-            'requires'    => $d->requires,
-            'namespace'   => $d->namespace,
+            'icon' => $d->icon,
+            'className' => $d->className,
+            'pro' => $d->pro,
+            'default' => $d->default,
+            'requires' => $d->requires,
+            'namespace' => $d->namespace,
         ];
     }
 }

@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Engine\Providers;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\MetaSeo\Engine\ContextBag;
@@ -34,12 +34,12 @@ final class PageProvider implements VariableProviderInterface
     public function resolve(string $variable, ContextBag $context): ?string
     {
         return match ($variable) {
-            'number'   => (string) $context->getPage(),
-            'total'    => (string) $context->getTotalPages(),
-            'label'    => $this->getLabel($context),
+            'number' => (string) $context->getPage(),
+            'total' => (string) $context->getTotalPages(),
+            'label' => $this->getLabel($context),
             'next_url' => $this->getNextUrl($context),
             'prev_url' => $this->getPrevUrl($context),
-            default    => null,
+            default => null,
         };
     }
 
@@ -48,9 +48,24 @@ final class PageProvider implements VariableProviderInterface
         return [
             new VariableDefinition('number', __('Current page number', 'seopulse'), '2', 'pagination'),
             new VariableDefinition('total', __('Total number of pages', 'seopulse'), '5', 'pagination'),
-            new VariableDefinition('label', __('Formatted label: "Page X of Y"', 'seopulse'), 'Page 2 of 5', 'pagination'),
-            new VariableDefinition('next_url', __('URL of the next page', 'seopulse'), 'https://example.com/page/3/', 'pagination'),
-            new VariableDefinition('prev_url', __('URL of the previous page', 'seopulse'), 'https://example.com/page/1/', 'pagination'),
+            new VariableDefinition(
+                'label',
+                __('Formatted label: "Page X of Y"', 'seopulse'),
+                'Page 2 of 5',
+                'pagination',
+            ),
+            new VariableDefinition(
+                'next_url',
+                __('URL of the next page', 'seopulse'),
+                'https://example.com/page/3/',
+                'pagination',
+            ),
+            new VariableDefinition(
+                'prev_url',
+                __('URL of the previous page', 'seopulse'),
+                'https://example.com/page/1/',
+                'pagination',
+            ),
         ];
     }
 

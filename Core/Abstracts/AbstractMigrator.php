@@ -16,7 +16,7 @@ declare(strict_types=1);
 namespace SEOPulse\Core\Abstracts;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 // phpcs:disable WordPress.DB.DirectDatabaseQuery -- AbstractMigrator: direct DB access is intentional; caching is handled at the service/caller layer.
@@ -54,7 +54,8 @@ abstract class AbstractMigrator
     /**
      * Returns the plugin slug(s) to check via is_plugin_active()
      *
-     * @return array<string> Plugin file slugs (e.g. ['wordpress-seo/wp-seo.php', 'wordpress-seo-premium/wp-seo-premium.php'])
+     * @return array<string> Plugin file slugs (e.g. ['wordpress-seo/wp-seo.php',
+     *     'wordpress-seo-premium/wp-seo-premium.php'])
      */
     abstract protected function getPluginSlugs(): array;
 
@@ -146,15 +147,15 @@ abstract class AbstractMigrator
      */
     public function detect(): array
     {
-        $active   = $this->isPluginActive();
+        $active = $this->isPluginActive();
         $has_data = $this->hasData();
-        $version  = $this->getVersion();
+        $version = $this->getVersion();
 
         return [
             'installed' => $has_data || $active,
-            'active'    => $active,
-            'has_data'  => $has_data,
-            'version'   => $version,
+            'active' => $active,
+            'has_data' => $has_data,
+            'version' => $version,
         ];
     }
 
@@ -169,15 +170,12 @@ abstract class AbstractMigrator
 
         $modules = $this->scanGlobalOptions();
 
-        $meta_keys    = $this->getScannableMetaKeys();
+        $meta_keys = $this->getScannableMetaKeys();
         $placeholders = implode(',', array_fill(0, count($meta_keys), '%s'));
 
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $placeholders is a hardcoded set of %s tokens; values go through prepare().
         $meta_count = (int) $wpdb->get_var(
-            $wpdb->prepare(
-                "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key IN ({$placeholders})",
-                ...$meta_keys,
-            ),
+            $wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key IN ({$placeholders})", ...$meta_keys),
         );
 
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $placeholders is a hardcoded set of %s tokens; values go through prepare().
@@ -189,8 +187,8 @@ abstract class AbstractMigrator
         );
 
         return [
-            'modules'     => $modules,
-            'post_meta'   => $meta_count,
+            'modules' => $modules,
+            'post_meta' => $meta_count,
             'total_posts' => $total_posts,
         ];
     }
@@ -206,10 +204,9 @@ abstract class AbstractMigrator
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }
 
-        return array_values(array_filter(
-            $this->getPluginSlugs(),
-            static fn (string $file): bool => is_plugin_active($file),
-        ));
+        return array_values(
+            array_filter($this->getPluginSlugs(), static fn(string $file): bool => is_plugin_active($file)),
+        );
     }
 
     /**
@@ -224,14 +221,14 @@ abstract class AbstractMigrator
         global $wpdb;
 
         $source_keys = $this->getScannableMetaKeys();
-        $own_keys    = [PostMeta::META_SEO, PostMeta::FOCUS_KEYWORD, PostMeta::FOCUS_KEYWORDS];
+        $own_keys = [PostMeta::META_SEO, PostMeta::FOCUS_KEYWORD, PostMeta::FOCUS_KEYWORDS];
 
         if ($source_keys === []) {
             return 0;
         }
 
         $source_in = implode(',', array_fill(0, count($source_keys), '%s'));
-        $own_in    = implode(',', array_fill(0, count($own_keys), '%s'));
+        $own_in = implode(',', array_fill(0, count($own_keys), '%s'));
 
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Hardcoded sets of %s tokens; values go through prepare().
         return (int) $wpdb->get_var(
@@ -261,11 +258,11 @@ abstract class AbstractMigrator
     public function import(bool $overwrite = false): array
     {
         $result = [
-            'options_imported'   => [],
+            'options_imported' => [],
             'post_meta_imported' => 0,
-            'posts_processed'    => 0,
-            'warnings'           => [],
-            'errors'             => [],
+            'posts_processed' => 0,
+            'warnings' => [],
+            'errors' => [],
         ];
 
         $this->importGlobalOptions($result, $overwrite);
@@ -302,14 +299,14 @@ abstract class AbstractMigrator
     public function importBatch(bool $overwrite, int $offset = 0, int $limit = 200): array
     {
         $result = [
-            'options_imported'   => [],
+            'options_imported' => [],
             'post_meta_imported' => 0,
-            'posts_processed'    => 0,
-            'total_posts'        => 0,
-            'next_offset'        => $offset,
-            'done'               => false,
-            'warnings'           => [],
-            'errors'             => [],
+            'posts_processed' => 0,
+            'total_posts' => 0,
+            'next_offset' => $offset,
+            'done' => false,
+            'warnings' => [],
+            'errors' => [],
         ];
 
         if ($offset <= 0) {
@@ -317,9 +314,9 @@ abstract class AbstractMigrator
             $this->importSitemapSettings($result, $overwrite);
         }
 
-        $post_ids               = $this->getScannablePostIds();
-        $result['total_posts']  = count($post_ids);
-        $slice                  = array_slice($post_ids, max(0, $offset), max(1, $limit));
+        $post_ids = $this->getScannablePostIds();
+        $result['total_posts'] = count($post_ids);
+        $slice = array_slice($post_ids, max(0, $offset), max(1, $limit));
 
         foreach ($slice as $post_id) {
             $imported = $this->importSinglePostMeta($post_id, $overwrite);
@@ -339,7 +336,7 @@ abstract class AbstractMigrator
         }
 
         $result['next_offset'] = $offset + count($slice);
-        $posts_done            = $result['next_offset'] >= $result['total_posts'];
+        $posts_done = $result['next_offset'] >= $result['total_posts'];
 
         if ($posts_done) {
             $this->importTermsMeta($result, $overwrite);
@@ -360,7 +357,7 @@ abstract class AbstractMigrator
         if ($this->scannablePostIds === null) {
             global $wpdb;
 
-            $meta_keys    = $this->getScannableMetaKeys();
+            $meta_keys = $this->getScannableMetaKeys();
             $placeholders = implode(',', array_fill(0, count($meta_keys), '%s'));
 
             // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $placeholders is a hardcoded set of %s tokens; values go through prepare().
@@ -456,7 +453,7 @@ abstract class AbstractMigrator
     {
         global $wpdb;
 
-        $meta_keys    = $this->getScannableMetaKeys();
+        $meta_keys = $this->getScannableMetaKeys();
         $placeholders = implode(',', array_fill(0, count($meta_keys), '%s'));
 
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $placeholders is a hardcoded set of %s tokens; values go through prepare().
@@ -471,13 +468,13 @@ abstract class AbstractMigrator
             return;
         }
 
-        $total_meta  = 0;
+        $total_meta = 0;
         $total_posts = 0;
 
         foreach (array_chunk($post_ids, static::BATCH_SIZE) as $batch) {
             foreach ($batch as $post_id) {
-                $post_id     = (int) $post_id;
-                $imported    = $this->importSinglePostMeta($post_id, $overwrite);
+                $post_id = (int) $post_id;
+                $imported = $this->importSinglePostMeta($post_id, $overwrite);
                 $total_meta += $imported;
 
                 if ($imported > 0) {
@@ -492,7 +489,7 @@ abstract class AbstractMigrator
         }
 
         $result['post_meta_imported'] = $total_meta;
-        $result['posts_processed']    = $total_posts;
+        $result['posts_processed'] = $total_posts;
 
         if ($total_posts > 0) {
             $result['options_imported'][] = 'post_meta';
@@ -571,7 +568,7 @@ abstract class AbstractMigrator
 
         // Verify term exists
         $term = get_term($term_id);
-        if (!$term instanceof \WP_Term) {
+        if (!($term instanceof \WP_Term)) {
             return 0;
         }
 
@@ -625,7 +622,7 @@ abstract class AbstractMigrator
 
         $existing_score = get_post_meta($post_id, PostMeta::SCORE, true);
 
-        if (($existing_score === '' || $existing_score === false) || $overwrite) {
+        if ($existing_score === '' || $existing_score === false || $overwrite) {
             $score_val = max(0, min(100, (int) $source_score));
             update_post_meta($post_id, PostMeta::SCORE, $score_val);
 
@@ -668,22 +665,31 @@ abstract class AbstractMigrator
      * @param bool $overwrite Overwrite existing data
      * @return int Number of imported fields (0 or 2)
      */
-    protected function importRedirection(int $post_id, string $redirect_url, string $redirect_type, bool $overwrite): int
-    {
+    protected function importRedirection(
+        int $post_id,
+        string $redirect_url,
+        string $redirect_type,
+        bool $overwrite,
+    ): int {
         if (empty($redirect_url)) {
             return 0;
         }
 
         $post = get_post($post_id);
 
-        if (!$post instanceof \WP_Post) {
+        if (!($post instanceof \WP_Post)) {
             return 0;
         }
 
         // Since 2.0.0 the redirection is a rule of the Redirections module. When it cannot be created yet
         // (module off, post without address), the service keeps the value in the legacy meta and converts it
         // the first time the post is opened.
-        return (new \SEOPulse\Modules\Redirections\PostRedirect())->import($post, $redirect_url, $redirect_type, $overwrite);
+        return (new \SEOPulse\Modules\Redirections\PostRedirect())->import(
+            $post,
+            $redirect_url,
+            $redirect_type,
+            $overwrite,
+        );
     }
 
     /**
@@ -716,7 +722,7 @@ abstract class AbstractMigrator
         }
 
         // Filter empty values
-        $mapped = array_filter($mapped, fn ($v) => $v !== '' && $v !== null);
+        $mapped = array_filter($mapped, fn($v) => $v !== '' && $v !== null);
 
         if (empty($mapped)) {
             return false;
@@ -744,16 +750,16 @@ abstract class AbstractMigrator
         bool $overwrite,
         array &$result,
     ): void {
-        $current      = get_option(Options::META_SEO_GLOBAL, []);
+        $current = get_option(Options::META_SEO_GLOBAL, []);
         $imported_any = false;
 
         foreach ($codes_map as $source_key => $seopulse_key) {
-            $value = $source_data[ $source_key ] ?? '';
+            $value = $source_data[$source_key] ?? '';
             if (empty($value)) {
                 continue;
             }
 
-            if (!empty($current[ $seopulse_key ]) && !$overwrite) {
+            if (!empty($current[$seopulse_key]) && !$overwrite) {
                 $result['warnings'][] = sprintf(
                     /* translators: %s: verification service name */
                     __('%s verification already configured — skipped.', 'seopulse'),
@@ -762,8 +768,8 @@ abstract class AbstractMigrator
                 continue;
             }
 
-            $current[ $seopulse_key ] = sanitize_text_field($value);
-            $imported_any             = true;
+            $current[$seopulse_key] = sanitize_text_field($value);
+            $imported_any = true;
         }
 
         if ($imported_any) {

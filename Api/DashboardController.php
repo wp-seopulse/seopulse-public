@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace SEOPulse\Api;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Abstracts\RestController;
@@ -42,12 +42,7 @@ class DashboardController extends RestController
         'instant-indexing',
     ];
 
-    private const LAYOUT_RIGHT_BLOCKS = [
-        'setup-wizard',
-        'seopulse-suite',
-        'recent-analyses',
-        'modules-panel',
-    ];
+    private const LAYOUT_RIGHT_BLOCKS = ['setup-wizard', 'seopulse-suite', 'recent-analyses', 'modules-panel'];
 
     /** Upper bound of dashboard blocks an add-on may contribute. */
     private const EXTENSION_MAX_WIDGETS = 24;
@@ -62,68 +57,52 @@ class DashboardController extends RestController
 
     public function register_routes(): void
     {
-        register_rest_route(
-            $this->namespace,
-            '/' . $this->rest_base . '/summary',
+        register_rest_route($this->namespace, '/' . $this->rest_base . '/summary', [
             [
-                [
-                    'methods'             => \WP_REST_Server::READABLE,
-                    'callback'            => [$this, 'get_summary'],
-                    'permission_callback' => [$this, 'check_admin_permissions'],
-                ],
+                'methods' => \WP_REST_Server::READABLE,
+                'callback' => [$this, 'get_summary'],
+                'permission_callback' => [$this, 'check_admin_permissions'],
             ],
-        );
+        ]);
 
-        register_rest_route(
-            $this->namespace,
-            '/' . $this->rest_base . '/refresh',
+        register_rest_route($this->namespace, '/' . $this->rest_base . '/refresh', [
             [
-                [
-                    'methods'             => \WP_REST_Server::CREATABLE,
-                    'callback'            => [$this, 'refresh_summary'],
-                    'permission_callback' => [$this, 'check_admin_permissions'],
-                ],
+                'methods' => \WP_REST_Server::CREATABLE,
+                'callback' => [$this, 'refresh_summary'],
+                'permission_callback' => [$this, 'check_admin_permissions'],
             ],
-        );
+        ]);
 
-        register_rest_route(
-            $this->namespace,
-            '/' . $this->rest_base . '/recent-analyses',
+        register_rest_route($this->namespace, '/' . $this->rest_base . '/recent-analyses', [
             [
-                [
-                    'methods'             => \WP_REST_Server::READABLE,
-                    'callback'            => [$this, 'get_recent_analyses'],
-                    'permission_callback' => [$this, 'check_admin_permissions'],
-                ],
+                'methods' => \WP_REST_Server::READABLE,
+                'callback' => [$this, 'get_recent_analyses'],
+                'permission_callback' => [$this, 'check_admin_permissions'],
             ],
-        );
+        ]);
 
-        register_rest_route(
-            $this->namespace,
-            '/' . $this->rest_base . '/layout',
+        register_rest_route($this->namespace, '/' . $this->rest_base . '/layout', [
             [
-                [
-                    'methods'             => \WP_REST_Server::READABLE,
-                    'callback'            => [$this, 'get_layout_response'],
-                    'permission_callback' => [$this, 'check_admin_permissions'],
-                ],
-                [
-                    'methods'             => \WP_REST_Server::CREATABLE,
-                    'callback'            => [$this, 'save_layout'],
-                    'permission_callback' => [$this, 'check_admin_permissions'],
-                    'args'                => [
-                        'blockOrder'        => [
-                            'required'          => false,
-                            'validate_callback' => [self::class, 'validate_block_order'],
-                        ],
-                        'sectionVisibility' => [
-                            'required'          => false,
-                            'validate_callback' => [self::class, 'validate_visibility'],
-                        ],
+                'methods' => \WP_REST_Server::READABLE,
+                'callback' => [$this, 'get_layout_response'],
+                'permission_callback' => [$this, 'check_admin_permissions'],
+            ],
+            [
+                'methods' => \WP_REST_Server::CREATABLE,
+                'callback' => [$this, 'save_layout'],
+                'permission_callback' => [$this, 'check_admin_permissions'],
+                'args' => [
+                    'blockOrder' => [
+                        'required' => false,
+                        'validate_callback' => [self::class, 'validate_block_order'],
+                    ],
+                    'sectionVisibility' => [
+                        'required' => false,
+                        'validate_callback' => [self::class, 'validate_visibility'],
                     ],
                 ],
             ],
-        );
+        ]);
     }
 
     /**
@@ -159,17 +138,15 @@ class DashboardController extends RestController
      */
     public function get_recent_analyses(WP_REST_Request $request): WP_REST_Response
     {
-        $query = new WP_Query(
-            [
-                'post_type'      => ['post', 'page'],
-                'post_status'    => 'publish',
-                'posts_per_page' => 10,
-                'meta_key'       => '_seopulse_last_analysis',
-                'orderby'        => 'meta_value_num',
-                'order'          => 'DESC',
-                'no_found_rows'  => true,
-            ],
-        );
+        $query = new WP_Query([
+            'post_type' => ['post', 'page'],
+            'post_status' => 'publish',
+            'posts_per_page' => 10,
+            'meta_key' => '_seopulse_last_analysis',
+            'orderby' => 'meta_value_num',
+            'order' => 'DESC',
+            'no_found_rows' => true,
+        ]);
 
         $posts = $query->posts;
         if (!empty($posts)) {
@@ -178,16 +155,16 @@ class DashboardController extends RestController
 
         $results = [];
         foreach ($posts as $post) {
-            $post_id     = (int) $post->ID;
-            $score       = (int) get_post_meta($post_id, '_seopulse_score', true);
+            $post_id = (int) $post->ID;
+            $score = (int) get_post_meta($post_id, '_seopulse_score', true);
             $analyzed_at = (int) get_post_meta($post_id, '_seopulse_last_analysis', true);
 
             $results[] = [
-                'id'          => $post_id,
-                'title'       => get_the_title($post),
-                'score'       => $score,
+                'id' => $post_id,
+                'title' => get_the_title($post),
+                'score' => $score,
                 'analyzed_at' => $analyzed_at,
-                'edit_url'    => get_edit_post_link($post_id, 'raw') ?: '',
+                'edit_url' => get_edit_post_link($post_id, 'raw') ?: '',
             ];
         }
 
@@ -215,7 +192,7 @@ class DashboardController extends RestController
      */
     public function save_layout(WP_REST_Request $request)
     {
-        $has_order      = is_array($request->get_param('blockOrder'));
+        $has_order = is_array($request->get_param('blockOrder'));
         $has_visibility = is_array($request->get_param('sectionVisibility'));
 
         if (!$has_order && !$has_visibility) {
@@ -227,7 +204,7 @@ class DashboardController extends RestController
         }
 
         $user_id = get_current_user_id();
-        $stored  = self::read_stored_layout($user_id);
+        $stored = self::read_stored_layout($user_id);
 
         if ($has_order) {
             $stored['blockOrder'] = self::sanitize_block_order($request->get_param('blockOrder'));
@@ -259,11 +236,9 @@ class DashboardController extends RestController
         $stored = self::read_stored_layout($user_id);
 
         return [
-            'blockOrder'        => $stored['blockOrder'],
+            'blockOrder' => $stored['blockOrder'],
             // (object) so an empty map is JSON-encoded as {} and not [].
-            'sectionVisibility' => null === $stored['sectionVisibility']
-                ? null
-                : (object) $stored['sectionVisibility'],
+            'sectionVisibility' => null === $stored['sectionVisibility'] ? null : (object) $stored['sectionVisibility'],
         ];
     }
 
@@ -279,12 +254,14 @@ class DashboardController extends RestController
         $meta = is_array($meta) ? $meta : [];
 
         return [
-            'blockOrder'        => isset($meta['blockOrder']) && is_array($meta['blockOrder'])
-                ? self::sanitize_block_order($meta['blockOrder'])
-                : null,
-            'sectionVisibility' => isset($meta['sectionVisibility']) && is_array($meta['sectionVisibility'])
-                ? self::sanitize_visibility($meta['sectionVisibility'])
-                : null,
+            'blockOrder' =>
+                isset($meta['blockOrder']) && is_array($meta['blockOrder'])
+                    ? self::sanitize_block_order($meta['blockOrder'])
+                    : null,
+            'sectionVisibility' =>
+                isset($meta['sectionVisibility']) && is_array($meta['sectionVisibility'])
+                    ? self::sanitize_visibility($meta['sectionVisibility'])
+                    : null,
         ];
     }
 
@@ -306,11 +283,9 @@ class DashboardController extends RestController
 
         foreach (['left', 'right'] as $column) {
             if (isset($value[$column]) && !is_array($value[$column])) {
-                return new WP_Error(
-                    'rest_invalid_param',
-                    __('Each column of blockOrder must be a list.', 'seopulse'),
-                    ['status' => 400],
-                );
+                return new WP_Error('rest_invalid_param', __('Each column of blockOrder must be a list.', 'seopulse'), [
+                    'status' => 400,
+                ]);
             }
         }
 
@@ -348,7 +323,7 @@ class DashboardController extends RestController
         $value = is_array($value) ? $value : [];
 
         $left_defaults = self::LAYOUT_LEFT_BLOCKS;
-        $known         = array_merge(self::LAYOUT_LEFT_BLOCKS, self::LAYOUT_RIGHT_BLOCKS);
+        $known = array_merge(self::LAYOUT_LEFT_BLOCKS, self::LAYOUT_RIGHT_BLOCKS);
 
         foreach (self::get_extension_widgets() as $widget) {
             $known[] = $widget['id'];
@@ -367,14 +342,14 @@ class DashboardController extends RestController
             foreach ($ids as $id) {
                 if (is_string($id) && in_array($id, $known, true) && !isset($seen[$id])) {
                     $seen[$id] = true;
-                    $out[]     = $id;
+                    $out[] = $id;
                 }
             }
 
             return $out;
         };
 
-        $left  = $clean($value['left'] ?? []);
+        $left = $clean($value['left'] ?? []);
         $right = $clean($value['right'] ?? []);
 
         foreach ($known as $id) {
@@ -409,7 +384,8 @@ class DashboardController extends RestController
      *
      * The Core plugin itself is always listed by the React card; add-ons append their own entry.
      *
-     * @return array<int, array{name: string, description: string, icon: string, badge: string, badgeClass: string, active: bool}>
+     * @return array<int, array{name: string, description: string, icon: string, badge: string, badgeClass: string,
+     *     active: bool}>
      */
     public static function get_suite_plugins(): array
     {
@@ -423,15 +399,15 @@ class DashboardController extends RestController
             if (!is_array($plugin) || empty($plugin['name'])) {
                 continue;
             }
-            $badge_class = sanitize_html_class((string) ($plugin['badgeClass'] ?? $plugin['badge_class'] ?? ''));
+            $badge_class = sanitize_html_class((string) ($plugin['badgeClass'] ?? ($plugin['badge_class'] ?? '')));
             $out[] = [
-                'name'        => sanitize_text_field((string) $plugin['name']),
+                'name' => sanitize_text_field((string) $plugin['name']),
                 'description' => sanitize_text_field((string) ($plugin['description'] ?? '')),
                 // Absolute URL, or a path relative to the Core assets folder.
-                'icon'        => self::sanitize_suite_icon((string) ($plugin['icon'] ?? '')),
-                'badge'       => sanitize_text_field((string) ($plugin['badge'] ?? '')),
-                'badgeClass'  => '' !== $badge_class ? $badge_class : 'seopulse-plugin-badge--addon',
-                'active'      => !isset($plugin['active']) || (bool) $plugin['active'],
+                'icon' => self::sanitize_suite_icon((string) ($plugin['icon'] ?? '')),
+                'badge' => sanitize_text_field((string) ($plugin['badge'] ?? '')),
+                'badgeClass' => '' !== $badge_class ? $badge_class : 'seopulse-plugin-badge--addon',
+                'active' => !isset($plugin['active']) || (bool) $plugin['active'],
             ];
         }
 
@@ -467,7 +443,7 @@ class DashboardController extends RestController
         }
 
         $core = array_merge(self::LAYOUT_LEFT_BLOCKS, self::LAYOUT_RIGHT_BLOCKS);
-        $out  = [];
+        $out = [];
         $seen = [];
 
         foreach ($raw as $def) {
@@ -479,20 +455,27 @@ class DashboardController extends RestController
             }
 
             $id = $def['id'];
-            if (1 !== preg_match('/^[a-z0-9][a-z0-9-]{0,47}$/', $id) || in_array($id, $core, true) || isset($seen[$id])) {
+            if (
+                1 !== preg_match('/^[a-z0-9][a-z0-9-]{0,47}$/', $id) ||
+                in_array($id, $core, true) ||
+                isset($seen[$id])
+            ) {
                 continue;
             }
             $seen[$id] = true;
 
-            $icon = isset($def['icon']) && is_string($def['icon']) && 1 === preg_match('/^dashicons-[a-z0-9-]+$/', $def['icon'])
-                ? $def['icon']
-                : 'dashicons-admin-plugins';
+            $icon =
+                isset($def['icon']) &&
+                is_string($def['icon']) &&
+                1 === preg_match('/^dashicons-[a-z0-9-]+$/', $def['icon'])
+                    ? $def['icon']
+                    : 'dashicons-admin-plugins';
 
             $out[] = [
-                'id'            => $id,
-                'label'         => sanitize_text_field(is_string($def['label'] ?? null) ? $def['label'] : $id),
-                'icon'          => $icon,
-                'column'        => ($def['column'] ?? 'right') === 'left' ? 'left' : 'right',
+                'id' => $id,
+                'label' => sanitize_text_field(is_string($def['label'] ?? null) ? $def['label'] : $id),
+                'icon' => $icon,
+                'column' => ($def['column'] ?? 'right') === 'left' ? 'left' : 'right',
                 'visibilityKey' => 'seopulse-widget-' . $id,
             ];
         }

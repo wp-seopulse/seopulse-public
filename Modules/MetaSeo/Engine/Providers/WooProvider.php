@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Engine\Providers;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\MetaSeo\Engine\ContextBag;
@@ -54,6 +54,9 @@ final class WooProvider implements VariableProviderInterface
         'gtin',
         'type',
         'variation_count',
+        // 2.2.0
+        'currency_code',
+        'availability_url',
     ];
 
     /** Prefix of the variables that give a product attribute: attribute_color, attribute_pa_size… */
@@ -85,37 +88,55 @@ final class WooProvider implements VariableProviderInterface
 
         $slug = self::attributeSlug($variable);
         if (null !== $slug) {
-            return $product && method_exists($product, 'get_attribute') ? (string) $product->get_attribute($slug) : null;
+            return $product && method_exists($product, 'get_attribute')
+                ? (string) $product->get_attribute($slug)
+                : null;
         }
 
         return match ($variable) {
-            'price'         => $product ? (string) $product->get_price() : null,
-            'sale_price'    => $product ? (string) $product->get_sale_price() : null,
+            'price' => $product ? (string) $product->get_price() : null,
+            'sale_price' => $product ? (string) $product->get_sale_price() : null,
             'regular_price' => $product ? (string) $product->get_regular_price() : null,
-            'currency'      => function_exists('get_woocommerce_currency_symbol') ? get_woocommerce_currency_symbol() : '$',
-            'sku'           => $product ? $product->get_sku() : null,
-            'stock_status'  => $product ? $product->get_stock_status() : null,
-            'stock_qty'     => $product ? (string) ($product->get_stock_quantity() ?? '') : null,
-            'rating'        => $product ? (string) $product->get_average_rating() : null,
-            'review_count'  => $product ? (string) $product->get_review_count() : null,
-            'brand'         => $this->getBrand($product),
-            'weight'        => $product ? (string) $product->get_weight() : null,
-            'dimensions'    => $product ? $this->getDimensions($product) : null,
-            'category'      => $product ? $this->getProductCategory($product) : null,
-            'short_desc'    => $product ? wp_strip_all_tags($product->get_short_description()) : null,
-            'shop_name'     => get_bloginfo('name'),
-            'shop_url'      => function_exists('wc_get_page_permalink') ? (string) wc_get_page_permalink('shop') : home_url('/shop/'),
-            'price_formatted'  => $product ? $this->formatPrice($this->displayPrice($product)) : null,
-            'price_range'      => $product ? $this->getPriceRange($product) : null,
+            // WooCommerce gives the symbol as an HTML entity ("&euro;"), which JSON-LD would print as is.
+            'currency' => function_exists('get_woocommerce_currency_symbol')
+                ? $this->decode((string) get_woocommerce_currency_symbol())
+                : '$',
+            'currency_code' => function_exists('get_woocommerce_currency') ? (string) get_woocommerce_currency() : null,
+            'availability_url' => $product ? $this->getAvailabilityUrl($product) : null,
+            'sku' => $product ? $product->get_sku() : null,
+            'stock_status' => $product ? $product->get_stock_status() : null,
+            'stock_qty' => $product ? (string) ($product->get_stock_quantity() ?? '') : null,
+            // Nothing without a review: a rating of 0 is not a rating, and structured data rejects it.
+            'rating' => $product
+                ? ((int) $product->get_review_count() > 0
+                    ? (string) $product->get_average_rating()
+                    : '')
+                : null,
+            'review_count' => $product
+                ? ((int) $product->get_review_count() > 0
+                    ? (string) $product->get_review_count()
+                    : '')
+                : null,
+            'brand' => $this->getBrand($product),
+            'weight' => $product ? (string) $product->get_weight() : null,
+            'dimensions' => $product ? $this->getDimensions($product) : null,
+            'category' => $product ? $this->getProductCategory($product) : null,
+            'short_desc' => $product ? wp_strip_all_tags($product->get_short_description()) : null,
+            'shop_name' => get_bloginfo('name'),
+            'shop_url' => function_exists('wc_get_page_permalink')
+                ? (string) wc_get_page_permalink('shop')
+                : home_url('/shop/'),
+            'price_formatted' => $product ? $this->formatPrice($this->displayPrice($product)) : null,
+            'price_range' => $product ? $this->getPriceRange($product) : null,
             'discount_percent' => $product ? $this->getDiscountPercent($product) : null,
-            'sale_end'         => $product ? $this->getSaleEnd($product) : null,
-            'availability'     => $product ? $this->getAvailability($product) : null,
-            'categories'       => $product ? $this->getTermNames($product, 'product_cat', true) : null,
-            'tags'             => $product ? $this->getTermNames($product, 'product_tag', false) : null,
-            'gtin'             => $product && method_exists($product, 'get_global_unique_id') ? trim((string) $product->get_global_unique_id()) : null,
-            'type'             => $product ? (string) $product->get_type() : null,
-            'variation_count'  => $product ? $this->getVariationCount($product) : null,
-            default         => null,
+            'sale_end' => $product ? $this->getSaleEnd($product) : null,
+            'availability' => $product ? $this->getAvailability($product) : null,
+            'categories' => $product ? $this->getTermNames($product, 'product_cat', true) : null,
+            'tags' => $product ? $this->getTermNames($product, 'product_tag', false) : null,
+            'gtin' => $product ? $this->getGtin($product) : null,
+            'type' => $product ? (string) $product->get_type() : null,
+            'variation_count' => $product ? $this->getVariationCount($product) : null,
+            default => null,
         };
     }
 
@@ -135,20 +156,87 @@ final class WooProvider implements VariableProviderInterface
             new VariableDefinition('weight', __('Product weight', 'seopulse'), '0.5', 'woocommerce'),
             new VariableDefinition('dimensions', __('Product dimensions', 'seopulse'), '10 × 5 × 3 cm', 'woocommerce'),
             new VariableDefinition('category', __('Primary product category', 'seopulse'), 'Clothing', 'woocommerce'),
-            new VariableDefinition('short_desc', __('Product short description', 'seopulse'), 'A great product…', 'woocommerce'),
+            new VariableDefinition(
+                'short_desc',
+                __('Product short description', 'seopulse'),
+                'A great product…',
+                'woocommerce',
+            ),
             new VariableDefinition('shop_name', __('Shop name', 'seopulse'), 'My Store', 'woocommerce'),
-            new VariableDefinition('shop_url', __('Shop page URL', 'seopulse'), 'https://example.com/shop/', 'woocommerce'),
-            new VariableDefinition('price_formatted', __('Product price with the currency, as the shop shows it', 'seopulse'), '€29.99', 'woocommerce'),
-            new VariableDefinition('price_range', __('Price of a variable product, from the lowest to the highest', 'seopulse'), '€19.99 – €39.99', 'woocommerce'),
-            new VariableDefinition('discount_percent', __('Discount of a product on sale, in percent', 'seopulse'), '25', 'woocommerce'),
+            new VariableDefinition(
+                'shop_url',
+                __('Shop page URL', 'seopulse'),
+                'https://example.com/shop/',
+                'woocommerce',
+            ),
+            new VariableDefinition(
+                'price_formatted',
+                __('Product price with the currency, as the shop shows it', 'seopulse'),
+                '€29.99',
+                'woocommerce',
+            ),
+            new VariableDefinition(
+                'price_range',
+                __('Price of a variable product, from the lowest to the highest', 'seopulse'),
+                '€19.99 – €39.99',
+                'woocommerce',
+            ),
+            new VariableDefinition(
+                'discount_percent',
+                __('Discount of a product on sale, in percent', 'seopulse'),
+                '25',
+                'woocommerce',
+            ),
             new VariableDefinition('sale_end', __('Date the sale ends', 'seopulse'), '31 December 2026', 'woocommerce'),
-            new VariableDefinition('availability', __('Availability in words (In stock, Out of stock…)', 'seopulse'), 'In stock', 'woocommerce'),
-            new VariableDefinition('categories', __('All product categories, the main one first', 'seopulse'), 'Clothing, Shirts', 'woocommerce'),
+            new VariableDefinition(
+                'availability',
+                __('Availability in words (In stock, Out of stock…)', 'seopulse'),
+                'In stock',
+                'woocommerce',
+            ),
+            new VariableDefinition(
+                'categories',
+                __('All product categories, the main one first', 'seopulse'),
+                'Clothing, Shirts',
+                'woocommerce',
+            ),
             new VariableDefinition('tags', __('Product tags', 'seopulse'), 'cotton, summer', 'woocommerce'),
-            new VariableDefinition('gtin', __('Product GTIN, UPC, EAN or ISBN', 'seopulse'), '3760000000017', 'woocommerce'),
-            new VariableDefinition('type', __('Product type (simple, variable…)', 'seopulse'), 'variable', 'woocommerce'),
-            new VariableDefinition('variation_count', __('Number of variations of a variable product', 'seopulse'), '6', 'woocommerce'),
-            new VariableDefinition('attribute_color', __('Value of a product attribute. Replace "color" by the slug of the attribute', 'seopulse'), 'Blue', 'woocommerce'),
+            new VariableDefinition(
+                'gtin',
+                __('Product GTIN, UPC, EAN or ISBN', 'seopulse'),
+                '3760000000017',
+                'woocommerce',
+            ),
+            new VariableDefinition(
+                'type',
+                __('Product type (simple, variable…)', 'seopulse'),
+                'variable',
+                'woocommerce',
+            ),
+            new VariableDefinition(
+                'variation_count',
+                __('Number of variations of a variable product', 'seopulse'),
+                '6',
+                'woocommerce',
+            ),
+            new VariableDefinition(
+                'currency_code',
+                __('Currency code (ISO 4217), for priceCurrency', 'seopulse'),
+                'EUR',
+                'woocommerce',
+            ),
+            new VariableDefinition(
+                'availability_url',
+                __('Availability as a schema.org URL, for availability', 'seopulse'),
+                'https://schema.org/InStock',
+                'woocommerce',
+            ),
+            new VariableDefinition(
+                'attribute_color',
+                __('Value of a product attribute. Replace "color" by the slug of the attribute', 'seopulse'),
+                'Blue',
+                'woocommerce',
+            ),
         ];
     }
 
@@ -171,7 +259,7 @@ final class WooProvider implements VariableProviderInterface
         $product = wc_get_product($post->ID);
 
         // A product is what has the WC_Product getters: variations and any product class of a plugin qualify.
-        return (is_object($product) && method_exists($product, 'get_id')) ? $product : null;
+        return is_object($product) && method_exists($product, 'get_id') ? $product : null;
     }
 
     private function getBrand(?object $product = null): ?string
@@ -185,7 +273,7 @@ final class WooProvider implements VariableProviderInterface
             $terms = get_the_terms($product->get_id(), $taxonomy);
 
             if (is_array($terms) && !empty($terms)) {
-                return $terms[0]->name;
+                return $this->decode((string) $terms[0]->name);
             }
         }
 
@@ -195,7 +283,7 @@ final class WooProvider implements VariableProviderInterface
     private function getDimensions(object $product): string
     {
         $length = $product->get_length();
-        $width  = $product->get_width();
+        $width = $product->get_width();
         $height = $product->get_height();
 
         if ($length || $width || $height) {
@@ -219,7 +307,7 @@ final class WooProvider implements VariableProviderInterface
 
         $primary = \SEOPulse\Modules\MetaSeo\PrimaryCategory::resolve($terms, (int) $product->get_id());
 
-        return null !== $primary ? $primary->name : $terms[0]->name;
+        return $this->decode((string) (null !== $primary ? $primary->name : $terms[0]->name));
     }
 
     /**
@@ -242,11 +330,15 @@ final class WooProvider implements VariableProviderInterface
         if ($primaryFirst && count($terms) > 1) {
             $primary = \SEOPulse\Modules\MetaSeo\PrimaryCategory::resolve($terms, (int) $product->get_id());
             if (null !== $primary) {
-                usort($terms, static fn ($a, $b): int => (int) ((int) $b->term_id === (int) $primary->term_id) <=> (int) ((int) $a->term_id === (int) $primary->term_id));
+                usort(
+                    $terms,
+                    static fn($a, $b): int => (int) ((int) $b->term_id === (int) $primary->term_id) <=>
+                        (int) ((int) $a->term_id === (int) $primary->term_id),
+                );
             }
         }
 
-        return implode(', ', array_map(static fn ($term): string => (string) $term->name, $terms));
+        return implode(', ', array_map(fn($term): string => $this->decode((string) $term->name), $terms));
     }
 
     /**
@@ -287,9 +379,13 @@ final class WooProvider implements VariableProviderInterface
      */
     private function getPriceRange(object $product): string
     {
-        if (method_exists($product, 'is_type') && $product->is_type('variable') && method_exists($product, 'get_variation_prices')) {
+        if (
+            method_exists($product, 'is_type') &&
+            $product->is_type('variable') &&
+            method_exists($product, 'get_variation_prices')
+        ) {
             $prices = (array) ($product->get_variation_prices(true)['price'] ?? []);
-            $prices = array_filter(array_map('floatval', $prices), static fn (float $p): bool => $p >= 0);
+            $prices = array_filter(array_map('floatval', $prices), static fn(float $p): bool => $p >= 0);
 
             if ([] !== $prices) {
                 $min = (string) min($prices);
@@ -314,7 +410,7 @@ final class WooProvider implements VariableProviderInterface
         }
 
         $regular = (float) $product->get_regular_price();
-        $sale    = (string) $product->get_sale_price();
+        $sale = (string) $product->get_sale_price();
 
         if ($regular <= 0 || '' === $sale || (float) $sale >= $regular) {
             return '';
@@ -344,6 +440,47 @@ final class WooProvider implements VariableProviderInterface
         return $date->format('Y-m-d');
     }
 
+    private function decode(string $text): string
+    {
+        // Tags are removed after decoding, so an escaped tag cannot come back.
+        return wp_strip_all_tags(html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    }
+
+    /**
+     * The GTIN of the product: WooCommerce's own field (9.2+), else the override of SEOPulse's product box.
+     */
+    private function getGtin(object $product): ?string
+    {
+        $native = method_exists($product, 'get_global_unique_id')
+            ? trim((string) $product->get_global_unique_id())
+            : '';
+        if ('' !== $native) {
+            return $native;
+        }
+
+        if (function_exists('get_post_meta')) {
+            foreach (['_seopulse_product_schema_gtin', '_seopulse_product_gtin'] as $key) {
+                $value = get_post_meta((int) $product->get_id(), $key, true);
+                if (is_scalar($value) && '' !== trim((string) $value)) {
+                    return trim((string) $value);
+                }
+            }
+        }
+
+        return method_exists($product, 'get_global_unique_id') ? '' : null;
+    }
+
+    /**
+     * Stock status as the schema.org URL that `availability` expects.
+     */
+    private function getAvailabilityUrl(object $product): string
+    {
+        $map = ['instock' => 'InStock', 'outofstock' => 'OutOfStock', 'onbackorder' => 'BackOrder'];
+        $status = (string) $product->get_stock_status();
+
+        return isset($map[$status]) ? 'https://schema.org/' . $map[$status] : '';
+    }
+
     /**
      * Stock status in words, as WooCommerce names it (so it follows the shop language).
      */
@@ -353,21 +490,25 @@ final class WooProvider implements VariableProviderInterface
 
         if (function_exists('wc_get_product_stock_status_options')) {
             $options = (array) wc_get_product_stock_status_options();
-            if (isset($options[ $status ])) {
-                return (string) $options[ $status ];
+            if (isset($options[$status])) {
+                return (string) $options[$status];
             }
         }
 
         return [
-            'instock'     => __('In stock', 'seopulse'),
-            'outofstock'  => __('Out of stock', 'seopulse'),
+            'instock' => __('In stock', 'seopulse'),
+            'outofstock' => __('Out of stock', 'seopulse'),
             'onbackorder' => __('On backorder', 'seopulse'),
-        ][ $status ] ?? $status;
+        ][$status] ?? $status;
     }
 
     private function getVariationCount(object $product): string
     {
-        if (!method_exists($product, 'is_type') || !$product->is_type('variable') || !method_exists($product, 'get_children')) {
+        if (
+            !method_exists($product, 'is_type') ||
+            !$product->is_type('variable') ||
+            !method_exists($product, 'get_children')
+        ) {
             return '';
         }
 

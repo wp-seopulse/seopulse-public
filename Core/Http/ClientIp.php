@@ -20,7 +20,7 @@ declare(strict_types=1);
 namespace SEOPulse\Core\Http;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class ClientIp
@@ -39,7 +39,7 @@ final class ClientIp
             return '';
         }
 
-        $trusted   = self::trusted();
+        $trusted = self::trusted();
         $forwarded = self::server('HTTP_X_FORWARDED_FOR');
 
         if ([] === $trusted || !self::isTrusted($remote, $trusted) || '' === $forwarded) {
@@ -74,7 +74,9 @@ final class ClientIp
          */
         $proxies = (array) apply_filters('seopulse_trusted_proxies', is_array($stored) ? $stored : []);
 
-        return array_values(array_filter(array_map('strval', $proxies), static fn (string $entry): bool => self::validEntry($entry)));
+        return array_values(
+            array_filter(array_map('strval', $proxies), static fn(string $entry): bool => self::validEntry($entry)),
+        );
     }
 
     /**
@@ -99,7 +101,7 @@ final class ClientIp
     public static function parse(string $text): array
     {
         $entries = preg_split('/[\s,;]+/', $text, -1, PREG_SPLIT_NO_EMPTY);
-        $clean   = [];
+        $clean = [];
 
         foreach (false === $entries ? [] : $entries as $entry) {
             $entry = trim($entry);
@@ -155,7 +157,7 @@ final class ClientIp
     {
         [$base, $bits] = explode('/', $cidr, 2);
 
-        $ipBin   = inet_pton($ip);
+        $ipBin = inet_pton($ip);
         $baseBin = inet_pton($base);
 
         if (false === $ipBin || false === $baseBin || strlen($ipBin) !== strlen($baseBin)) {
@@ -174,7 +176,7 @@ final class ClientIp
             return true;
         }
 
-        $mask = (0xFF << (8 - $rest)) & 0xFF;
+        $mask = (0xff << 8 - $rest) & 0xff;
 
         return (ord($ipBin[$full]) & $mask) === (ord($baseBin[$full]) & $mask);
     }

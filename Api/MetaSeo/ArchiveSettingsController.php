@@ -53,11 +53,9 @@ class ArchiveSettingsController extends RestController
     /** ADM-01: delegable with seopulse_manage_metaseo. */
 
     protected function capabilityArea(): string
-
     {
 
         return 'metaseo';
-
     }
 
 

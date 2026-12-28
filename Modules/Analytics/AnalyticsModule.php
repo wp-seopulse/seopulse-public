@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Analytics;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\AssetPath;
@@ -30,7 +30,15 @@ use SEOPulse\Core\Contracts\ModuleInterface;
  * and the consent banner on the frontend.
  * Blocks tracking scripts until explicit consent is given when consent mode is enabled.
  */
-#[AsModule(key:'analytics', label:'Analytics & Cookies', description:'GDPR-compliant cookie consent banner and tracking script management.', icon:'dashicons-shield', namespace:'SEOPulse\\Modules\\Analytics\\',)]
+#[
+    AsModule(
+        key: 'analytics',
+        label: 'Analytics & Cookies',
+        description: 'GDPR-compliant cookie consent banner and tracking script management.',
+        icon: 'dashicons-shield',
+        namespace: 'SEOPulse\\Modules\\Analytics\\',
+    ),
+]
 class AnalyticsModule implements ExecuteHooksFrontend, ModuleInterface
 {
     /**
@@ -60,8 +68,8 @@ class AnalyticsModule implements ExecuteHooksFrontend, ModuleInterface
     public function __construct()
     {
         $this->consentManager = new ConsentManager();
-        $this->consentBanner  = new ConsentBanner();
-        $this->tracking       = new AnalyticsTracking();
+        $this->consentBanner = new ConsentBanner();
+        $this->tracking = new AnalyticsTracking();
     }
 
     /**
@@ -146,46 +154,61 @@ class AnalyticsModule implements ExecuteHooksFrontend, ModuleInterface
             false, // head
         );
 
-        wp_localize_script(
-            'seopulse-consent',
-            'seopulseConsent',
-            [
-                'settings' => [
-                    'cookieName'    => $settings['cookie_name'] ?? 'seopulse_consent',
-                    'cookieExpiry'  => (int) ($settings['cookie_expiry'] ?? 365),
-                    'position'      => $settings['position'] ?? 'bottom',
-                    'theme'         => $settings['theme'] ?? 'light',
-                    'gcmV2'         => true,
-                    'logUrl'        => !empty($settings['log_consents']) ? esc_url_raw(rest_url('seopulse/v1/analytics/consent')) : '',
-                ],
-                'scripts'  => $this->getScriptsForJs($settings),
-                'i18n'     => [
-                    'bannerTitle'        => $settings['banner_title'] ?: __('We respect your privacy', 'seopulse'),
-                    'bannerDescription'  => $settings['banner_description'] ?: __('We use cookies to improve your experience, analyze traffic, and personalize content. You can choose which categories of cookies you accept.', 'seopulse'),
-                    'acceptAll'          => $settings['btn_accept_all'] ?: __('Accept all', 'seopulse'),
-                    'rejectAll'          => $settings['btn_reject_all'] ?: __('Reject all', 'seopulse'),
-                    'customize'          => $settings['btn_customize'] ?: __('Customize', 'seopulse'),
-                    'saveChoices'        => $settings['btn_save'] ?: __('Save my choices', 'seopulse'),
-                    'close'              => __('Close', 'seopulse'),
-                    'privacyPolicy'      => $settings['privacy_policy_text'] ?: __('Privacy policy', 'seopulse'),
-                    'privacyPolicyUrl'   => $settings['privacy_policy_url'] ?: get_privacy_policy_url(),
-                    // Category labels
-                    'catEssential'       => __('Essential', 'seopulse'),
-                    'catEssentialDesc'   => __('These cookies are necessary for the website to function properly. They cannot be disabled.', 'seopulse'),
-                    'catStatistics'      => __('Statistics', 'seopulse'),
-                    'catStatisticsDesc'  => __('These cookies help us understand how visitors interact with the website by collecting anonymous usage data (Google Analytics, GA4, Matomo).', 'seopulse'),
-                    'catMarketing'       => __('Marketing', 'seopulse'),
-                    'catMarketingDesc'   => __('These cookies are used to display personalized ads and track advertising campaign performance.', 'seopulse'),
-                    'catPreferences'     => __('Preferences', 'seopulse'),
-                    'catPreferencesDesc' => __('These cookies allow the website to remember choices you make (language, region, display preferences).', 'seopulse'),
-                    // Modal
-                    'modalTitle'         => __('Cookie preferences', 'seopulse'),
-                    'alwaysActive'       => __('Always active', 'seopulse'),
-                    // Footer link
-                    'manageCookies'      => __('Manage cookies', 'seopulse'),
-                ],
+        wp_localize_script('seopulse-consent', 'seopulseConsent', [
+            'settings' => [
+                'cookieName' => $settings['cookie_name'] ?? 'seopulse_consent',
+                'cookieExpiry' => (int) ($settings['cookie_expiry'] ?? 365),
+                'position' => $settings['position'] ?? 'bottom',
+                'theme' => $settings['theme'] ?? 'light',
+                'gcmV2' => true,
+                'logUrl' => !empty($settings['log_consents'])
+                    ? esc_url_raw(rest_url('seopulse/v1/analytics/consent'))
+                    : '',
             ],
-        );
+            'scripts' => $this->getScriptsForJs($settings),
+            'i18n' => [
+                'bannerTitle' => $settings['banner_title'] ?: __('We respect your privacy', 'seopulse'),
+                'bannerDescription' =>
+                    $settings['banner_description'] ?:
+                    __(
+                        'We use cookies to improve your experience, analyze traffic, and personalize content. You can choose which categories of cookies you accept.',
+                        'seopulse',
+                    ),
+                'acceptAll' => $settings['btn_accept_all'] ?: __('Accept all', 'seopulse'),
+                'rejectAll' => $settings['btn_reject_all'] ?: __('Reject all', 'seopulse'),
+                'customize' => $settings['btn_customize'] ?: __('Customize', 'seopulse'),
+                'saveChoices' => $settings['btn_save'] ?: __('Save my choices', 'seopulse'),
+                'close' => __('Close', 'seopulse'),
+                'privacyPolicy' => $settings['privacy_policy_text'] ?: __('Privacy policy', 'seopulse'),
+                'privacyPolicyUrl' => $settings['privacy_policy_url'] ?: get_privacy_policy_url(),
+                // Category labels
+                'catEssential' => __('Essential', 'seopulse'),
+                'catEssentialDesc' => __(
+                    'These cookies are necessary for the website to function properly. They cannot be disabled.',
+                    'seopulse',
+                ),
+                'catStatistics' => __('Statistics', 'seopulse'),
+                'catStatisticsDesc' => __(
+                    'These cookies help us understand how visitors interact with the website by collecting anonymous usage data (Google Analytics, GA4, Matomo).',
+                    'seopulse',
+                ),
+                'catMarketing' => __('Marketing', 'seopulse'),
+                'catMarketingDesc' => __(
+                    'These cookies are used to display personalized ads and track advertising campaign performance.',
+                    'seopulse',
+                ),
+                'catPreferences' => __('Preferences', 'seopulse'),
+                'catPreferencesDesc' => __(
+                    'These cookies allow the website to remember choices you make (language, region, display preferences).',
+                    'seopulse',
+                ),
+                // Modal
+                'modalTitle' => __('Cookie preferences', 'seopulse'),
+                'alwaysActive' => __('Always active', 'seopulse'),
+                // Footer link
+                'manageCookies' => __('Manage cookies', 'seopulse'),
+            ],
+        ]);
     }
 
     /**
@@ -201,23 +224,34 @@ class AnalyticsModule implements ExecuteHooksFrontend, ModuleInterface
         $excluded = $this->tracking->should_exclude_current_user();
 
         $gtm_id = trim((string) ($settings['gtm_id'] ?? ''));
-        $gtm_id = (!$excluded && !empty($settings['gtm_enabled']) && preg_match('/^GTM-[A-Z0-9]+$/', $gtm_id) === 1)
-            ? $gtm_id : '';
+        $gtm_id =
+            !$excluded && !empty($settings['gtm_enabled']) && preg_match('/^GTM-[A-Z0-9]+$/', $gtm_id) === 1
+                ? $gtm_id
+                : '';
 
         $ga4_id = trim((string) ($settings['ga4_id'] ?? ''));
-        $ga4_id = (!$excluded && $gtm_id === '' && !empty($settings['ga4_enabled']) && preg_match('/^G-[A-Z0-9]+$/', $ga4_id) === 1)
-            ? $ga4_id : '';
+        $ga4_id =
+            !$excluded &&
+            $gtm_id === '' &&
+            !empty($settings['ga4_enabled']) &&
+            preg_match('/^G-[A-Z0-9]+$/', $ga4_id) === 1
+                ? $ga4_id
+                : '';
 
         $matomo_url = AnalyticsTracking::normalizeMatomoUrl((string) ($settings['matomo_url'] ?? ''));
-        $matomo_id  = AnalyticsTracking::normalizeMatomoSiteId((string) ($settings['matomo_site_id'] ?? ''));
+        $matomo_id = AnalyticsTracking::normalizeMatomoSiteId((string) ($settings['matomo_site_id'] ?? ''));
 
         return [
-            'gtm_id'      => $gtm_id,
-            'ga4_id'      => $ga4_id,
-            'matomo'      => (!$excluded && !empty($settings['matomo_enabled']) && $matomo_url !== '' && $matomo_id !== '')
-                ? ['url' => $matomo_url, 'site_id' => $matomo_id] : null,
-            'clarity_id'  => (!$excluded && !empty($settings['clarity_enabled']))
-                ? AnalyticsTracking::normalizeClarityId((string) ($settings['clarity_id'] ?? '')) : '',
+            'gtm_id' => $gtm_id,
+            'ga4_id' => $ga4_id,
+            'matomo' =>
+                !$excluded && !empty($settings['matomo_enabled']) && $matomo_url !== '' && $matomo_id !== ''
+                    ? ['url' => $matomo_url, 'site_id' => $matomo_id]
+                    : null,
+            'clarity_id' =>
+                !$excluded && !empty($settings['clarity_enabled'])
+                    ? AnalyticsTracking::normalizeClarityId((string) ($settings['clarity_id'] ?? ''))
+                    : '',
             'custom_code' => $this->getCustomCodeForJs($settings),
         ];
     }
@@ -229,16 +263,16 @@ class AnalyticsModule implements ExecuteHooksFrontend, ModuleInterface
      * @var array<string, string[]>
      */
     private const COLOR_CSS_VARS = [
-        'main_bg_color'                  => ['--sp-consent-bg', '--sp-consent-bg-solid'],
-        'main_text_color'                => ['--sp-consent-text', '--sp-consent-text-muted'],
-        'main_link_color'                => ['--sp-consent-link', '--sp-consent-link-hover', '--sp-consent-customize-text'],
-        'primary_btn_bg_color'           => ['--sp-consent-btn-primary-bg'],
-        'primary_btn_bg_color_hover'     => ['--sp-consent-btn-primary-bg-hover'],
-        'primary_btn_text_color'         => ['--sp-consent-btn-primary-text'],
-        'primary_btn_text_color_hover'   => ['--sp-consent-btn-primary-text-hover'],
-        'secondary_btn_bg_color'         => ['--sp-consent-btn-secondary-bg'],
-        'secondary_btn_bg_color_hover'   => ['--sp-consent-btn-secondary-bg-hover'],
-        'secondary_btn_text_color'       => ['--sp-consent-btn-secondary-text'],
+        'main_bg_color' => ['--sp-consent-bg', '--sp-consent-bg-solid'],
+        'main_text_color' => ['--sp-consent-text', '--sp-consent-text-muted'],
+        'main_link_color' => ['--sp-consent-link', '--sp-consent-link-hover', '--sp-consent-customize-text'],
+        'primary_btn_bg_color' => ['--sp-consent-btn-primary-bg'],
+        'primary_btn_bg_color_hover' => ['--sp-consent-btn-primary-bg-hover'],
+        'primary_btn_text_color' => ['--sp-consent-btn-primary-text'],
+        'primary_btn_text_color_hover' => ['--sp-consent-btn-primary-text-hover'],
+        'secondary_btn_bg_color' => ['--sp-consent-btn-secondary-bg'],
+        'secondary_btn_bg_color_hover' => ['--sp-consent-btn-secondary-bg-hover'],
+        'secondary_btn_text_color' => ['--sp-consent-btn-secondary-text'],
         'secondary_btn_text_color_hover' => ['--sp-consent-btn-secondary-text-hover'],
     ];
 
@@ -256,7 +290,7 @@ class AnalyticsModule implements ExecuteHooksFrontend, ModuleInterface
         $declarations = [];
 
         foreach (self::COLOR_CSS_VARS as $key => $vars) {
-            $color = ConsentManager::sanitizeColor((string) ($settings[ $key ] ?? ''));
+            $color = ConsentManager::sanitizeColor((string) ($settings[$key] ?? ''));
             if ($color === '') {
                 continue;
             }
@@ -299,7 +333,7 @@ class AnalyticsModule implements ExecuteHooksFrontend, ModuleInterface
      */
     private function getCustomCodeForJs(array $settings): ?array
     {
-        $head   = (string) ($settings['custom_head_code'] ?? '');
+        $head = (string) ($settings['custom_head_code'] ?? '');
         $footer = (string) ($settings['custom_footer_code'] ?? '');
 
         if ($head === '' && $footer === '') {
@@ -311,7 +345,7 @@ class AnalyticsModule implements ExecuteHooksFrontend, ModuleInterface
         }
 
         return [
-            'head'   => $head,
+            'head' => $head,
             'footer' => $footer,
         ];
     }
@@ -330,20 +364,21 @@ class AnalyticsModule implements ExecuteHooksFrontend, ModuleInterface
         wp_register_script('seopulse-gcm-defaults', false, [], SEOPULSE_VERSION, false);
         wp_enqueue_script('seopulse-gcm-defaults');
 
-        $inline = 'window.dataLayer = window.dataLayer || [];'
-            . 'function gtag(){dataLayer.push(arguments);}'
-            . "gtag('consent','default',{"
-            . "'ad_storage':'denied',"
-            . "'ad_user_data':'denied',"
-            . "'ad_personalization':'denied',"
-            . "'analytics_storage':'denied',"
-            . "'functionality_storage':'denied',"
-            . "'personalization_storage':'denied',"
-            . "'security_storage':'granted',"
-            . "'wait_for_update':500"
-            . '});'
-            . "gtag('set','ads_data_redaction',true);"
-            . "gtag('set','url_passthrough',true);";
+        $inline =
+            'window.dataLayer = window.dataLayer || [];' .
+            'function gtag(){dataLayer.push(arguments);}' .
+            "gtag('consent','default',{" .
+            "'ad_storage':'denied'," .
+            "'ad_user_data':'denied'," .
+            "'ad_personalization':'denied'," .
+            "'analytics_storage':'denied'," .
+            "'functionality_storage':'denied'," .
+            "'personalization_storage':'denied'," .
+            "'security_storage':'granted'," .
+            "'wait_for_update':500" .
+            '});' .
+            "gtag('set','ads_data_redaction',true);" .
+            "gtag('set','url_passthrough',true);";
 
         wp_add_inline_script('seopulse-gcm-defaults', $inline);
     }

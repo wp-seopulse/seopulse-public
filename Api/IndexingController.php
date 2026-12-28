@@ -47,11 +47,9 @@ class IndexingController extends RestController
     /** ADM-01: delegable with seopulse_manage_sitemap. */
 
     protected function capabilityArea(): string
-
     {
 
         return 'sitemap';
-
     }
 
 

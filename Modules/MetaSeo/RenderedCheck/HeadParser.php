@@ -13,16 +13,16 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\RenderedCheck;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class HeadParser
 {
     /** Signatures other SEO plugins leave in the page. */
     private const OTHER_PLUGINS = [
-        'Yoast SEO'    => 'yoast seo',
-        'Rank Math'    => 'rank math',
-        'SEOPress'     => 'seopress',
+        'Yoast SEO' => 'yoast seo',
+        'Rank Math' => 'rank math',
+        'SEOPress' => 'seopress',
         'All in One SEO' => 'all in one seo',
         'The SEO Framework' => 'the seo framework',
     ];
@@ -37,17 +37,17 @@ final class HeadParser
     public static function parse(string $html): array
     {
         $out = [
-            'titles'          => [],
-            'descriptions'    => [],
-            'robots'          => [],
-            'canonicals'      => [],
-            'og'              => [],
-            'twitter'         => [],
-            'h1'              => 0,
-            'lang'            => '',
-            'json_ld'         => 0,
+            'titles' => [],
+            'descriptions' => [],
+            'robots' => [],
+            'canonicals' => [],
+            'og' => [],
+            'twitter' => [],
+            'h1' => 0,
+            'lang' => '',
+            'json_ld' => 0,
             'json_ld_invalid' => 0,
-            'other_plugins'   => [],
+            'other_plugins' => [],
         ];
 
         if ('' === trim($html) || !class_exists(\DOMDocument::class)) {
@@ -55,7 +55,7 @@ final class HeadParser
         }
 
         $previous = libxml_use_internal_errors(true);
-        $dom      = new \DOMDocument();
+        $dom = new \DOMDocument();
         $dom->loadHTML('<?xml encoding="utf-8" ?>' . $html, LIBXML_NOWARNING | LIBXML_NOERROR | LIBXML_COMPACT);
         libxml_clear_errors();
         libxml_use_internal_errors($previous);
@@ -78,7 +78,7 @@ final class HeadParser
 
         foreach ($xpath->query('//meta[@name or @property]') ?: [] as $meta) {
             /** @var \DOMElement $meta */
-            $name    = strtolower(trim($meta->getAttribute('name') ?: $meta->getAttribute('property')));
+            $name = strtolower(trim($meta->getAttribute('name') ?: $meta->getAttribute('property')));
             $content = self::clean($meta->getAttribute('content'));
 
             if ('description' === $name) {
@@ -86,9 +86,9 @@ final class HeadParser
             } elseif ('robots' === $name || 'googlebot' === $name) {
                 $out['robots'][] = strtolower($content);
             } elseif (str_starts_with($name, 'og:')) {
-                $out['og'][ substr($name, 3) ][] = $content;
+                $out['og'][substr($name, 3)][] = $content;
             } elseif (str_starts_with($name, 'twitter:')) {
-                $out['twitter'][ substr($name, 8) ][] = $content;
+                $out['twitter'][substr($name, 8)][] = $content;
             }
         }
 
@@ -113,7 +113,10 @@ final class HeadParser
         // The signature is a comment in the head: look at the first part of the page only.
         $head = strtolower(substr($html, 0, 30000));
         foreach (self::OTHER_PLUGINS as $label => $needle) {
-            if (str_contains($head, '<!-- ') && preg_match('/<!--[^>]*' . preg_quote($needle, '/') . '[^>]*-->/', $head)) {
+            if (
+                str_contains($head, '<!-- ') &&
+                preg_match('/<!--[^>]*' . preg_quote($needle, '/') . '[^>]*-->/', $head)
+            ) {
                 $out['other_plugins'][] = $label;
             }
         }

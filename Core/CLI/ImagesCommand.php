@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace SEOPulse\Core\CLI;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Module\ModuleManager;
@@ -34,7 +34,8 @@ class ImagesCommand extends BaseCommand
      * ## OPTIONS
      *
      * [--issue=<issue>]
-     * : List the images with one problem instead of the summary. Options: missing_alt, poor_filename, large_size, unused
+     * : List the images with one problem instead of the summary. Options: missing_alt, poor_filename, large_size,
+     * unused
      *
      * [--format=<format>]
      * : Output format. Options: table, json, csv. Default: table
@@ -65,17 +66,20 @@ class ImagesCommand extends BaseCommand
 
         if ($issue !== '') {
             if ($issue === 'unused' && $result['summary']['unused'] === null) {
-                $this->error('Run "wp seopulse images scan-usage" first: the unused images are only known after a complete scan.');
+                $this->error(
+                    'Run "wp seopulse images scan-usage" first: the unused images are only known after a '
+                        . 'complete scan.',
+                );
             }
 
             $rows = array_map(
                 static fn(array $item): array => [
-                    'id'      => $item['id'],
-                    'file'    => $item['file'],
+                    'id' => $item['id'],
+                    'file' => $item['file'],
                     'size_kb' => (int) round($item['size'] / 1024),
-                    'alt'     => $item['alt'],
+                    'alt' => $item['alt'],
                 ],
-                $result['items'][ $issue ],
+                $result['items'][$issue],
             );
 
             $this->format_items($rows, ['id', 'file', 'size_kb', 'alt'], $assoc);
@@ -84,12 +88,15 @@ class ImagesCommand extends BaseCommand
         }
 
         $summary = $result['summary'];
-        $rows    = [
+        $rows = [
             ['metric' => 'images', 'value' => $summary['total']],
             ['metric' => 'missing_alt', 'value' => $summary['missing_alt']],
             ['metric' => 'decorative', 'value' => $summary['decorative']],
             ['metric' => 'poor_filename', 'value' => $summary['poor_filename']],
-            ['metric' => 'large_size (> ' . (int) round($summary['size_threshold'] / 1024) . ' KB)', 'value' => $summary['large_size']],
+            [
+                'metric' => 'large_size (> ' . (int) round($summary['size_threshold'] / 1024) . ' KB)',
+                'value' => $summary['large_size'],
+            ],
             ['metric' => 'unused', 'value' => $summary['unused'] ?? 'run scan-usage'],
             ['metric' => 'total_size_mb', 'value' => round($summary['total_bytes'] / 1048576, 1)],
         ];
@@ -134,30 +141,32 @@ class ImagesCommand extends BaseCommand
         $this->require_module();
 
         $overwrite = isset($assoc['overwrite']);
-        $strategy  = isset($assoc['strategy']) ? (string) $assoc['strategy'] : null;
-        $dry_run   = isset($assoc['dry-run']);
-        $filler    = new ImageAltFiller();
+        $strategy = isset($assoc['strategy']) ? (string) $assoc['strategy'] : null;
+        $dry_run = isset($assoc['dry-run']);
+        $filler = new ImageAltFiller();
 
         if ($overwrite && !$dry_run) {
             $this->confirm('This replaces the alt text of every image. Continue?');
         }
 
         if ($dry_run) {
-            $this->log(sprintf('%d image(s) would be handled. Nothing was changed.', $filler->count_fillable($overwrite)));
+            $this->log(
+                sprintf('%d image(s) would be handled. Nothing was changed.', $filler->count_fillable($overwrite)),
+            );
 
             return;
         }
 
         $updated = 0;
         $skipped = 0;
-        $after   = 0;
+        $after = 0;
 
         do {
             $batch = $filler->batch_fill(1, $strategy, $overwrite, $after);
 
             $updated += $batch['updated'];
             $skipped += $batch['skipped'];
-            $after    = $batch['last_id'];
+            $after = $batch['last_id'];
         } while ($batch['has_more']);
 
         ImageAltFiller::bump_generation();
@@ -166,7 +175,8 @@ class ImagesCommand extends BaseCommand
     }
 
     /**
-     * Renames image files to SEO-friendly names and rewrites every address (content, custom fields, options). A 301 redirect is added when the Redirections module is on. Each rename can be undone.
+     * Renames image files to SEO-friendly names and rewrites every address (content, custom fields, options). A 301
+     * redirect is added when the Redirections module is on. Each rename can be undone.
      *
      * ## OPTIONS
      *
@@ -209,9 +219,9 @@ class ImagesCommand extends BaseCommand
         }
 
         $renamer = new ImageRenamer();
-        $ids     = array_values(array_filter(array_map('absint', $args)));
-        $name    = isset($assoc['name']) ? sanitize_file_name((string) $assoc['name']) : '';
-        $limit   = max(1, (int) ($assoc['limit'] ?? 50));
+        $ids = array_values(array_filter(array_map('absint', $args)));
+        $name = isset($assoc['name']) ? sanitize_file_name((string) $assoc['name']) : '';
+        $limit = max(1, (int) ($assoc['limit'] ?? 50));
 
         if ($name !== '' && count($ids) !== 1) {
             $this->error('--name needs exactly one image ID.');
@@ -235,8 +245,8 @@ class ImagesCommand extends BaseCommand
             $this->confirm(sprintf('Rename %d image file(s) and rewrite their addresses?', count($ids)));
         }
 
-        $rows   = [];
-        $done   = 0;
+        $rows = [];
+        $done = 0;
         $failed = 0;
 
         foreach ($ids as $id) {
@@ -253,12 +263,22 @@ class ImagesCommand extends BaseCommand
 
                 if ($preview instanceof \WP_Error) {
                     ++$failed;
-                    $rows[] = ['id' => $id, 'new_name' => $base, 'rewritten' => '', 'status' => $preview->get_error_message()];
+                    $rows[] = [
+                        'id' => $id,
+                        'new_name' => $base,
+                        'rewritten' => '',
+                        'status' => $preview->get_error_message(),
+                    ];
                     continue;
                 }
 
-                $refs   = $preview['references'];
-                $rows[] = ['id' => $id, 'new_name' => $preview['new_base'], 'rewritten' => $refs['posts']['rows'] + $refs['postmeta']['rows'] + $refs['options']['rows'], 'status' => 'ready'];
+                $refs = $preview['references'];
+                $rows[] = [
+                    'id' => $id,
+                    'new_name' => $preview['new_base'],
+                    'rewritten' => $refs['posts']['rows'] + $refs['postmeta']['rows'] + $refs['options']['rows'],
+                    'status' => 'ready',
+                ];
                 continue;
             }
 
@@ -266,12 +286,22 @@ class ImagesCommand extends BaseCommand
 
             if ($entry instanceof \WP_Error) {
                 ++$failed;
-                $rows[] = ['id' => $id, 'new_name' => $base, 'rewritten' => '', 'status' => $entry->get_error_message()];
+                $rows[] = [
+                    'id' => $id,
+                    'new_name' => $base,
+                    'rewritten' => '',
+                    'status' => $entry->get_error_message(),
+                ];
                 continue;
             }
 
             ++$done;
-            $rows[] = ['id' => $id, 'new_name' => $entry['new_base'], 'rewritten' => array_sum($entry['replaced']), 'status' => 'renamed (undo: ' . $entry['id'] . ')'];
+            $rows[] = [
+                'id' => $id,
+                'new_name' => $entry['new_base'],
+                'rewritten' => array_sum($entry['replaced']),
+                'status' => 'renamed (undo: ' . $entry['id'] . ')',
+            ];
         }
 
         $this->format_items($rows, ['id', 'new_name', 'rewritten', 'status'], $assoc);
@@ -319,10 +349,10 @@ class ImagesCommand extends BaseCommand
 
             foreach ($renamer->log() as $entry) {
                 $rows[] = [
-                    'entry'  => $entry['id'],
-                    'image'  => $entry['attachment_id'],
-                    'from'   => $entry['old_base'],
-                    'to'     => $entry['new_base'],
+                    'entry' => $entry['id'],
+                    'image' => $entry['attachment_id'],
+                    'from' => $entry['old_base'],
+                    'to' => $entry['new_base'],
                     'status' => !empty($entry['undone']) ? 'undone' : 'done',
                 ];
             }
@@ -342,7 +372,8 @@ class ImagesCommand extends BaseCommand
     }
 
     /**
-     * Scans the content, custom fields and options to find which images are really used. Needed for the "unused" results.
+     * Scans the content, custom fields and options to find which images are really used. Needed for the "unused"
+     * results.
      *
      * ## EXAMPLES
      *
@@ -367,7 +398,9 @@ class ImagesCommand extends BaseCommand
 
         ImageAltFiller::bump_generation();
 
-        $this->success(sprintf('%d image(s) found in use after scanning %d item(s).', $status['used_count'], $status['scanned']));
+        $this->success(
+            sprintf('%d image(s) found in use after scanning %d item(s).', $status['used_count'], $status['scanned']),
+        );
     }
 
     /**
@@ -377,7 +410,7 @@ class ImagesCommand extends BaseCommand
      */
     private function poorly_named_ids(ImageAltFiller $filler, int $limit): array
     {
-        $ids   = [];
+        $ids = [];
         $after = 0;
 
         do {
@@ -387,8 +420,12 @@ class ImagesCommand extends BaseCommand
                 $after = max($after, $id);
 
                 if (
-                    in_array(strtolower((string) pathinfo($file, PATHINFO_EXTENSION)), ImageAltFiller::image_extensions(), true)
-                    && !$filler->is_seo_friendly((string) pathinfo($file, PATHINFO_FILENAME))
+                    in_array(
+                        strtolower((string) pathinfo($file, PATHINFO_EXTENSION)),
+                        ImageAltFiller::image_extensions(),
+                        true,
+                    ) &&
+                    !$filler->is_seo_friendly((string) pathinfo($file, PATHINFO_FILENAME))
                 ) {
                     $ids[] = $id;
                 }
@@ -408,6 +445,7 @@ class ImagesCommand extends BaseCommand
         $placeholders = ImageAltFiller::mime_placeholders();
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- placeholders are fixed %s tokens
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
         $rows = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT p.ID AS id, pm.meta_value AS file FROM {$wpdb->posts} p
@@ -418,11 +456,12 @@ class ImagesCommand extends BaseCommand
                 ...array_merge(ImageAltFiller::mime_types(), [$after_id]),
             ),
         );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
         $out = [];
 
         foreach (is_array($rows) ? $rows : [] as $row) {
-            $out[ (int) $row->id ] = (string) $row->file;
+            $out[(int) $row->id] = (string) $row->file;
         }
 
         return $out;

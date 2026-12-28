@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Engine\Providers;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\I18n\LanguageDetector;
@@ -69,19 +69,19 @@ final class WebPageProvider implements SchemaProvider
     {
         global $post;
 
-        if (!$post instanceof \WP_Post) {
+        if (!($post instanceof \WP_Post)) {
             return [];
         }
 
         $schema = [
-            '@context'      => 'https://schema.org',
-            '@type'         => 'WebPage',
-            '@id'           => get_permalink($post),
-            'url'           => get_permalink($post),
-            'name'          => get_the_title($post),
-            'description'   => $this->get_description($post),
+            '@context' => 'https://schema.org',
+            '@type' => 'WebPage',
+            '@id' => get_permalink($post) . '#webpage',
+            'url' => get_permalink($post),
+            'name' => get_the_title($post),
+            'description' => $this->get_description($post),
             'datePublished' => $this->get_date_published($post),
-            'dateModified'  => $this->get_date_modified($post),
+            'dateModified' => $this->get_date_modified($post),
         ];
 
         // Add language
@@ -91,7 +91,9 @@ final class WebPageProvider implements SchemaProvider
         }
 
         // The standalone BreadcrumbList from BreadcrumbRenderer replaces this inline one
-        $breadcrumb = \SEOPulse\Modules\MetaSeo\BreadcrumbRenderer::is_enabled() ? [] : $this->get_breadcrumb_schema($post);
+        $breadcrumb = \SEOPulse\Modules\MetaSeo\BreadcrumbRenderer::is_enabled()
+            ? []
+            : $this->get_breadcrumb_schema($post);
         if (!empty($breadcrumb)) {
             $schema['breadcrumb'] = $breadcrumb;
         }
@@ -191,13 +193,13 @@ final class WebPageProvider implements SchemaProvider
 
         // Get image dimensions
         $metadata = wp_get_attachment_metadata($thumb_id);
-        $width    = $metadata['width'] ?? 1200;
-        $height   = $metadata['height'] ?? 630;
+        $width = $metadata['width'] ?? 1200;
+        $height = $metadata['height'] ?? 630;
 
         return [
-            '@type'  => 'ImageObject',
-            'url'    => $image_url,
-            'width'  => $width,
+            '@type' => 'ImageObject',
+            'url' => $image_url,
+            'width' => $width,
             'height' => $height,
         ];
     }
@@ -211,14 +213,14 @@ final class WebPageProvider implements SchemaProvider
     private function get_breadcrumb_schema(\WP_Post $post): array
     {
         $breadcrumbs = [];
-        $position    = 1;
+        $position = 1;
 
         // Add home
         $breadcrumbs[] = [
-            '@type'    => 'ListItem',
+            '@type' => 'ListItem',
             'position' => $position++,
-            'name'     => get_bloginfo('name'),
-            'item'     => home_url('/'),
+            'name' => get_bloginfo('name'),
+            'item' => home_url('/'),
         ];
 
         // Add parent pages if any (for hierarchical post types)
@@ -227,25 +229,25 @@ final class WebPageProvider implements SchemaProvider
 
             foreach ($parent_ids as $parent_id) {
                 $breadcrumbs[] = [
-                    '@type'    => 'ListItem',
+                    '@type' => 'ListItem',
                     'position' => $position++,
-                    'name'     => get_the_title($parent_id),
-                    'item'     => get_permalink($parent_id),
+                    'name' => get_the_title($parent_id),
+                    'item' => get_permalink($parent_id),
                 ];
             }
         }
 
         // Add current page
         $breadcrumbs[] = [
-            '@type'    => 'ListItem',
+            '@type' => 'ListItem',
             'position' => $position++,
-            'name'     => get_the_title($post),
-            'item'     => get_permalink($post),
+            'name' => get_the_title($post),
+            'item' => get_permalink($post),
         ];
 
         if (count($breadcrumbs) > 1) {
             return [
-                '@type'           => 'BreadcrumbList',
+                '@type' => 'BreadcrumbList',
                 'itemListElement' => $breadcrumbs,
             ];
         }
@@ -271,7 +273,7 @@ final class WebPageProvider implements SchemaProvider
             }
 
             $parents[] = $page_id;
-            $page_id   = $page->post_parent;
+            $page_id = $page->post_parent;
         }
 
         // Reverse to get ascending order (home → parent → child)

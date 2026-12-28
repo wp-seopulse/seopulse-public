@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Engine\Providers;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Constants\Options;
@@ -25,15 +25,7 @@ use SEOPulse\Modules\MetaSeo\Engine\VariableProviderInterface;
  */
 final class OrgProvider implements VariableProviderInterface
 {
-    private const VARIABLES = [
-        'name',
-        'logo',
-        'address',
-        'city',
-        'country',
-        'phone',
-        'email',
-    ];
+    private const VARIABLES = ['name', 'logo', 'address', 'city', 'country', 'phone', 'email'];
 
     public function supports(string $variable): bool
     {
@@ -43,18 +35,18 @@ final class OrgProvider implements VariableProviderInterface
     public function resolve(string $variable, ContextBag $context): ?string
     {
         $settings = $this->getSettings();
-        $address  = isset($settings['address']) && is_array($settings['address']) ? $settings['address'] : [];
+        $address = isset($settings['address']) && is_array($settings['address']) ? $settings['address'] : [];
 
         return match ($variable) {
-            'name'    => $this->str($settings['name'] ?? get_bloginfo('name')),
-            'logo'    => $this->str($settings['logo'] ?? ''),
+            'name' => $this->str($settings['name'] ?? get_bloginfo('name')),
+            'logo' => $this->str($settings['logo'] ?? ''),
             'address' => $this->str($address['streetAddress'] ?? ''),
-            'city'    => $this->str($address['addressLocality'] ?? ''),
+            'city' => $this->str($address['addressLocality'] ?? ''),
             'country' => $this->str($address['addressCountry'] ?? ''),
-            'phone'   => $this->str($settings['telephone'] ?? ''),
+            'phone' => $this->str($settings['telephone'] ?? ''),
             // Never fall back to the admin e-mail: it would be published in the page source.
-            'email'   => $this->str($settings['email'] ?? ''),
-            default   => null,
+            'email' => $this->str($settings['email'] ?? ''),
+            default => null,
         };
     }
 
@@ -62,7 +54,12 @@ final class OrgProvider implements VariableProviderInterface
     {
         return [
             new VariableDefinition('name', __('Organisation name', 'seopulse'), 'Acme Corp', 'organisation'),
-            new VariableDefinition('logo', __('Organisation logo URL', 'seopulse'), 'https://example.com/logo.png', 'organisation'),
+            new VariableDefinition(
+                'logo',
+                __('Organisation logo URL', 'seopulse'),
+                'https://example.com/logo.png',
+                'organisation',
+            ),
             new VariableDefinition('address', __('Street address', 'seopulse'), '123 Main St', 'organisation'),
             new VariableDefinition('city', __('City', 'seopulse'), 'Paris', 'organisation'),
             new VariableDefinition('country', __('Country', 'seopulse'), 'France', 'organisation'),

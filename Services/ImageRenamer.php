@@ -22,7 +22,7 @@ declare(strict_types=1);
 namespace SEOPulse\Services;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -40,7 +40,8 @@ class ImageRenamer
     /**
      * What a rename would do, without doing it.
      *
-     * @return array{attachment_id: int, old_base: string, new_base: string, files: array<int, array{old: string, new: string}>, map: array<string, string>}|\WP_Error
+     * @return array{attachment_id: int, old_base: string, new_base: string, files: array<int, array{old: string,
+     *     new: string}>, map: array<string, string>}|\WP_Error
      */
     public function plan(int $attachment_id, string $new_base)
     {
@@ -60,13 +61,13 @@ class ImageRenamer
             return new \WP_Error('seopulse_rename_missing', 'This media has no file.');
         }
 
-        $uploads  = $this->uploads();
-        $dir      = dirname($relative) === '.' ? '' : dirname($relative) . '/';
-        $abs_dir  = rtrim($uploads['basedir'], '/') . '/' . $dir;
+        $uploads = $this->uploads();
+        $dir = dirname($relative) === '.' ? '' : dirname($relative) . '/';
+        $abs_dir = rtrim($uploads['basedir'], '/') . '/' . $dir;
         $filename = basename($relative);
-        $ext      = strtolower((string) pathinfo($filename, PATHINFO_EXTENSION));
+        $ext = strtolower((string) pathinfo($filename, PATHINFO_EXTENSION));
         $old_main = (string) pathinfo($filename, PATHINFO_FILENAME);
-        $scaled   = str_ends_with($old_main, '-scaled');
+        $scaled = str_ends_with($old_main, '-scaled');
         $old_root = $scaled ? substr($old_main, 0, -7) : $old_main;
         $new_main = $new_base . ($scaled ? '-scaled' : '');
 
@@ -80,29 +81,41 @@ class ImageRenamer
 
         // Every file that belongs to the media: the ones in the metadata and any sibling on the disk
         $names = [$filename => true];
-        $meta  = $this->metadata($attachment_id);
+        $meta = $this->metadata($attachment_id);
 
         if (!empty($meta['original_image']) && is_string($meta['original_image'])) {
-            $names[ basename($meta['original_image']) ] = true;
+            $names[basename($meta['original_image'])] = true;
         }
 
         foreach (is_array($meta['sizes'] ?? null) ? $meta['sizes'] : [] as $size) {
             if (is_array($size) && !empty($size['file'])) {
-                $names[ basename((string) $size['file']) ] = true;
+                $names[basename((string) $size['file'])] = true;
             }
         }
 
-        $sibling = '/^(?:' . preg_quote($old_main, '/') . '|' . preg_quote($old_root, '/') . ')(?:-\d+x\d+)?\.' . preg_quote($ext, '/') . '(?:\.(?:webp|avif))?$/i';
-        $sibling_alt = '/^(?:' . preg_quote($old_main, '/') . '|' . preg_quote($old_root, '/') . ')(?:-\d+x\d+)?\.(?:webp|avif)$/i';
+        $sibling =
+            '/^(?:' .
+            preg_quote($old_main, '/') .
+            '|' .
+            preg_quote($old_root, '/') .
+            ')(?:-\d+x\d+)?\.' .
+            preg_quote($ext, '/') .
+            '(?:\.(?:webp|avif))?$/i';
+        $sibling_alt =
+            '/^(?:' .
+            preg_quote($old_main, '/') .
+            '|' .
+            preg_quote($old_root, '/') .
+            ')(?:-\d+x\d+)?\.(?:webp|avif)$/i';
 
         foreach ($this->list_files($abs_dir) as $candidate) {
             if (preg_match($sibling, $candidate) || preg_match($sibling_alt, $candidate)) {
-                $names[ $candidate ] = true;
+                $names[$candidate] = true;
             }
         }
 
         $files = [];
-        $map   = [];
+        $map = [];
 
         foreach (array_keys($names) as $name) {
             $name = (string) $name;
@@ -123,7 +136,7 @@ class ImageRenamer
 
             $files[] = ['old' => $dir . $name, 'new' => $dir . $new_name];
 
-            $map[ $uploads['path'] . '/' . $dir . $name ] = $uploads['path'] . '/' . $dir . $new_name;
+            $map[$uploads['path'] . '/' . $dir . $name] = $uploads['path'] . '/' . $dir . $new_name;
         }
 
         if ($files === []) {
@@ -132,10 +145,10 @@ class ImageRenamer
 
         return [
             'attachment_id' => $attachment_id,
-            'old_base'      => $old_main,
-            'new_base'      => $new_main,
-            'files'         => $files,
-            'map'           => $map,
+            'old_base' => $old_main,
+            'new_base' => $new_main,
+            'files' => $files,
+            'map' => $map,
         ];
     }
 
@@ -153,7 +166,7 @@ class ImageRenamer
         }
 
         $plan['references'] = $this->store()->rewrite($plan['map'], false);
-        $plan['redirects']  = $this->redirects_available();
+        $plan['redirects'] = $this->redirects_available();
 
         return $plan;
     }
@@ -176,9 +189,9 @@ class ImageRenamer
         // First free name: the plan refuses a name that is already taken
         for ($i = 0; $i < 30; ++$i) {
             $candidate = $i === 0 ? $base : $base . '-' . ($i + 1);
-            $plan      = $this->plan($attachment_id, $candidate);
+            $plan = $this->plan($attachment_id, $candidate);
 
-            if (!$plan instanceof \WP_Error || $plan->get_error_code() !== 'seopulse_rename_exists') {
+            if (!($plan instanceof \WP_Error) || $plan->get_error_code() !== 'seopulse_rename_exists') {
                 return $plan instanceof \WP_Error ? $plan : $candidate;
             }
         }
@@ -199,50 +212,53 @@ class ImageRenamer
             return $plan;
         }
 
-        $uploads  = $this->uploads();
-        $old_rel  = $this->attached_file($attachment_id);
+        $uploads = $this->uploads();
+        $old_rel = $this->attached_file($attachment_id);
         $old_meta = $this->metadata($attachment_id);
-        $moved    = [];
+        $moved = [];
 
         // 1. Files
         foreach ($plan['files'] as $file) {
             $from = rtrim($uploads['basedir'], '/') . '/' . $file['old'];
-            $to   = rtrim($uploads['basedir'], '/') . '/' . $file['new'];
+            $to = rtrim($uploads['basedir'], '/') . '/' . $file['new'];
 
             if (!$this->move($from, $to)) {
                 $this->move_back($moved, $uploads['basedir']);
 
-                return new \WP_Error('seopulse_rename_move', sprintf('The file %s could not be renamed. Nothing was changed.', $file['old']));
+                return new \WP_Error(
+                    'seopulse_rename_move',
+                    sprintf('The file %s could not be renamed. Nothing was changed.', $file['old']),
+                );
             }
 
             $moved[] = $file;
         }
 
         // 2. The media record
-        $main_old  = basename($old_rel);
-        $new_rel   = $old_rel;
-        $new_meta  = $old_meta;
+        $main_old = basename($old_rel);
+        $new_rel = $old_rel;
+        $new_meta = $old_meta;
         $rename_of = [];
 
         foreach ($plan['files'] as $file) {
-            $rename_of[ basename($file['old']) ] = basename($file['new']);
+            $rename_of[basename($file['old'])] = basename($file['new']);
         }
 
-        if (isset($rename_of[ $main_old ])) {
-            $new_rel = (dirname($old_rel) === '.' ? '' : dirname($old_rel) . '/') . $rename_of[ $main_old ];
+        if (isset($rename_of[$main_old])) {
+            $new_rel = (dirname($old_rel) === '.' ? '' : dirname($old_rel) . '/') . $rename_of[$main_old];
         }
 
         if (isset($new_meta['file']) && is_string($new_meta['file'])) {
             $new_meta['file'] = $new_rel;
         }
 
-        if (!empty($new_meta['original_image']) && isset($rename_of[ (string) $new_meta['original_image'] ])) {
-            $new_meta['original_image'] = $rename_of[ (string) $new_meta['original_image'] ];
+        if (!empty($new_meta['original_image']) && isset($rename_of[(string) $new_meta['original_image']])) {
+            $new_meta['original_image'] = $rename_of[(string) $new_meta['original_image']];
         }
 
         foreach (is_array($new_meta['sizes'] ?? null) ? $new_meta['sizes'] : [] as $key => $size) {
-            if (is_array($size) && isset($size['file'], $rename_of[ (string) $size['file'] ])) {
-                $new_meta['sizes'][ $key ]['file'] = $rename_of[ (string) $size['file'] ];
+            if (is_array($size) && isset($size['file'], $rename_of[(string) $size['file']])) {
+                $new_meta['sizes'][$key]['file'] = $rename_of[(string) $size['file']];
             }
         }
 
@@ -267,23 +283,23 @@ class ImageRenamer
         $this->after_change($attachment_id);
 
         $entry = [
-            'id'            => 0,
-            'time'          => $this->now(),
-            'user'          => $this->user_id(),
+            'id' => 0,
+            'time' => $this->now(),
+            'user' => $this->user_id(),
             'attachment_id' => $attachment_id,
-            'old_base'      => $plan['old_base'],
-            'new_base'      => $plan['new_base'],
-            'files'         => $plan['files'],
-            'map'           => $plan['map'],
-            'old_file'      => $old_rel,
-            'old_meta'      => $old_meta,
-            'replaced'      => [
-                'posts'    => $replaced['posts']['rows'],
+            'old_base' => $plan['old_base'],
+            'new_base' => $plan['new_base'],
+            'files' => $plan['files'],
+            'map' => $plan['map'],
+            'old_file' => $old_rel,
+            'old_meta' => $old_meta,
+            'replaced' => [
+                'posts' => $replaced['posts']['rows'],
                 'postmeta' => $replaced['postmeta']['rows'],
-                'options'  => $replaced['options']['rows'],
+                'options' => $replaced['options']['rows'],
             ],
-            'redirects'     => $redirects,
-            'undone'        => 0,
+            'redirects' => $redirects,
+            'undone' => 0,
         ];
 
         $entry['id'] = $this->log_add($entry);
@@ -298,7 +314,7 @@ class ImageRenamer
      */
     public function undo(int $entry_id)
     {
-        $log   = $this->log_load();
+        $log = $this->log_load();
         $entry = null;
 
         foreach ($log['entries'] as $item) {
@@ -317,16 +333,22 @@ class ImageRenamer
         }
 
         $uploads = $this->uploads();
-        $base    = rtrim($uploads['basedir'], '/') . '/';
+        $base = rtrim($uploads['basedir'], '/') . '/';
 
         // Check first: every renamed file is there and no old name was taken since
         foreach ($entry['files'] as $file) {
             if (!$this->file_exists($base . $file['new'])) {
-                return new \WP_Error('seopulse_undo_missing_file', sprintf('The file %s is no longer there.', $file['new']));
+                return new \WP_Error(
+                    'seopulse_undo_missing_file',
+                    sprintf('The file %s is no longer there.', $file['new']),
+                );
             }
 
             if ($this->file_exists($base . $file['old'])) {
-                return new \WP_Error('seopulse_undo_taken', sprintf('The name %s is used by another file.', $file['old']));
+                return new \WP_Error(
+                    'seopulse_undo_taken',
+                    sprintf('The name %s is used by another file.', $file['old']),
+                );
             }
         }
 
@@ -376,11 +398,20 @@ class ImageRenamer
     /**
      * New name of one file of the media, or null when it is not one of its files.
      */
-    private function new_name(string $name, string $old_main, string $new_main, string $old_root, string $new_root): ?string
-    {
+    private function new_name(
+        string $name,
+        string $old_main,
+        string $new_main,
+        string $old_root,
+        string $new_root,
+    ): ?string {
         // The longer start first: "pic-scaled-300x200.jpg" belongs to "pic-scaled", not to "pic"
         foreach ([[$old_main, $new_main], [$old_root, $new_root]] as [$old, $new]) {
-            if ($name === $old || str_starts_with($name, $old . '.') || preg_match('/^' . preg_quote($old, '/') . '-\d+x\d+\./', $name)) {
+            if (
+                $name === $old ||
+                str_starts_with($name, $old . '.') ||
+                preg_match('/^' . preg_quote($old, '/') . '-\d+x\d+\./', $name)
+            ) {
                 return $new . substr($name, strlen($old));
             }
         }
@@ -401,7 +432,7 @@ class ImageRenamer
     protected function suggest_base(int $attachment_id, string $current): string
     {
         $filler = new ImageAltFiller();
-        $post   = get_post($attachment_id);
+        $post = get_post($attachment_id);
         $parent = $post instanceof \WP_Post && $post->post_parent > 0 ? get_post($post->post_parent) : null;
 
         return $filler->build_base_slug($current, $parent instanceof \WP_Post ? $parent : null);
@@ -423,7 +454,7 @@ class ImageRenamer
         }
 
         return [
-            'next'    => max(1, (int) ($log['next'] ?? 1)),
+            'next' => max(1, (int) ($log['next'] ?? 1)),
             'entries' => array_values(is_array($log['entries'] ?? null) ? $log['entries'] : []),
         ];
     }
@@ -433,12 +464,12 @@ class ImageRenamer
      */
     private function log_add(array $entry): int
     {
-        $log         = $this->log_load();
+        $log = $this->log_load();
         $entry['id'] = $log['next'];
 
         $log['entries'][] = $entry;
-        $log['next']      = $entry['id'] + 1;
-        $log['entries']   = array_slice($log['entries'], -self::LOG_LIMIT);
+        $log['next'] = $entry['id'] + 1;
+        $log['entries'] = array_slice($log['entries'], -self::LOG_LIMIT);
 
         // Not autoloaded: only the Diagnostic reads it
         update_option(self::LOG_OPTION, $log, false);
@@ -455,7 +486,7 @@ class ImageRenamer
 
         foreach ($log['entries'] as $i => $item) {
             if ((int) $item['id'] === (int) $entry['id']) {
-                $log['entries'][ $i ] = $entry;
+                $log['entries'][$i] = $entry;
             }
         }
 
@@ -490,14 +521,14 @@ class ImageRenamer
     {
         $uploads = wp_get_upload_dir();
         $baseurl = (string) ($uploads['baseurl'] ?? '');
-        $path    = '/' . trim((string) parse_url($baseurl, PHP_URL_PATH), '/');
-        $host    = rtrim(substr($baseurl, 0, strlen($baseurl) - strlen($path)), '/');
+        $path = '/' . trim((string) parse_url($baseurl, PHP_URL_PATH), '/');
+        $host = rtrim(substr($baseurl, 0, strlen($baseurl) - strlen($path)), '/');
 
         return [
             'basedir' => (string) ($uploads['basedir'] ?? ''),
             'baseurl' => $baseurl,
-            'path'    => $path === '/' ? '' : $path,
-            'host'    => $host,
+            'path' => $path === '/' ? '' : $path,
+            'host' => $host,
         ];
     }
 
@@ -549,14 +580,16 @@ class ImageRenamer
      */
     protected function list_files(string $absolute_dir): array
     {
-        $names = @scandir($absolute_dir); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a missing folder is an empty list
+        // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a missing folder is an empty list
+        $names = @scandir($absolute_dir);
 
         return is_array($names) ? array_values(array_diff($names, ['.', '..'])) : [];
     }
 
     protected function move(string $from, string $to): bool
     {
-        return @rename($from, $to); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.rename_rename -- same folder, the result is checked
+        // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.rename_rename -- same folder, the result is checked
+        return @rename($from, $to);
     }
 
     protected function now(): int
@@ -571,9 +604,9 @@ class ImageRenamer
 
     protected function redirects_available(): bool
     {
-        return class_exists('SEOPulse\\Modules\\Redirections\\RedirectRepository')
-            && \SEOPulse\Core\Module\ModuleManager::instance()->isModuleEnabled('redirections')
-            && (new \SEOPulse\Modules\Redirections\RedirectRepository())->tableExists();
+        return class_exists('SEOPulse\\Modules\\Redirections\\RedirectRepository') &&
+            \SEOPulse\Core\Module\ModuleManager::instance()->isModuleEnabled('redirections') &&
+            (new \SEOPulse\Modules\Redirections\RedirectRepository())->tableExists();
     }
 
     /**
@@ -585,16 +618,14 @@ class ImageRenamer
             return false;
         }
 
-        return (new \SEOPulse\Modules\Redirections\RedirectRepository())->create(
-            [
-                'source_url'    => $source_path,
-                'target_url'    => $target_url,
-                'redirect_type' => 301,
-                'match_type'    => 'exact',
-                'group_name'    => 'Images',
-                'description'   => 'Image renamed',
-            ],
-        );
+        return (new \SEOPulse\Modules\Redirections\RedirectRepository())->create([
+            'source_url' => $source_path,
+            'target_url' => $target_url,
+            'redirect_type' => 301,
+            'match_type' => 'exact',
+            'group_name' => 'Images',
+            'description' => 'Image renamed',
+        ]);
     }
 
     protected function delete_redirect(int $redirect_id): void

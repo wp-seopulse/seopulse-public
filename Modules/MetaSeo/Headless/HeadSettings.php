@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Headless feature switches.
  *
@@ -11,11 +12,10 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Headless;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Constants\Options;
-
 /**
  * Reads the headless switches of the global Meta SEO settings.
  */
@@ -38,7 +38,10 @@ final class HeadSettings
          * @since 1.8.0
          * @param bool $enabled Setting value.
          */
-        return (bool) apply_filters('seopulse_head_endpoint_enabled', self::flag('headless_endpoint_enabled', self::headless_detected()));
+        return (bool) apply_filters(
+            'seopulse_head_endpoint_enabled',
+            self::flag('headless_endpoint_enabled', self::headless_detected()),
+        );
     }
 
     /**
@@ -110,7 +113,6 @@ final class HeadSettings
     private static function flag(string $key, bool $default): bool
     {
         $settings = get_option(Options::META_SEO_GLOBAL, []);
-
-        return is_array($settings) && array_key_exists($key, $settings) ? (bool) $settings[ $key ] : $default;
+        return is_array($settings) && array_key_exists($key, $settings) ? (bool) $settings[$key] : $default;
     }
 }

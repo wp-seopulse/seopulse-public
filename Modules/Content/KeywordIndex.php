@@ -32,7 +32,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Constants\PostMeta;
@@ -42,14 +42,14 @@ use SEOPulse\Core\Text\KeywordMatcher;
 class KeywordIndex implements ExecuteHooks
 {
     public const INDEX_PREFIX = '_seopulse_kw_idx';
-    public const MAIN_PREFIX  = '_seopulse_kw_main';
+    public const MAIN_PREFIX = '_seopulse_kw_main';
 
     public const VERSION_OPTION = 'seopulse_kw_index_version';
     public const CURRENT_VERSION = 1;
-    public const CURSOR_OPTION  = 'seopulse_kw_index_cursor';
-    public const CRON_HOOK      = 'seopulse_kw_index_backfill';
+    public const CURSOR_OPTION = 'seopulse_kw_index_cursor';
+    public const CRON_HOOK = 'seopulse_kw_index_backfill';
 
-    private const BATCH_SIZE   = 200;
+    private const BATCH_SIZE = 200;
     private const MAX_KEYWORDS = 10;
 
     /** Other plugins' keyword fields, read as a fallback like FocusKeywordTrait does. */
@@ -148,7 +148,7 @@ class KeywordIndex implements ExecuteHooks
             return;
         }
 
-        self::$queue[ $postId ] = true;
+        self::$queue[$postId] = true;
 
         if (!self::$shutdownHooked) {
             self::$shutdownHooked = true;
@@ -158,16 +158,16 @@ class KeywordIndex implements ExecuteHooks
 
     public static function isWatchedKey(string $key): bool
     {
-        return str_starts_with($key, PostMeta::FOCUS_KEYWORDS)
-            || $key === PostMeta::FOCUS_KEYWORD
-            || $key === PostMeta::META_SEO
-            || in_array($key, self::FOREIGN_KEYS, true);
+        return str_starts_with($key, PostMeta::FOCUS_KEYWORDS) ||
+            $key === PostMeta::FOCUS_KEYWORD ||
+            $key === PostMeta::META_SEO ||
+            in_array($key, self::FOREIGN_KEYS, true);
     }
 
     public static function flushQueue(): void
     {
-        $ids          = array_keys(self::$queue);
-        self::$queue  = [];
+        $ids = array_keys(self::$queue);
+        self::$queue = [];
         foreach ($ids as $id) {
             self::reindex((int) $id);
         }
@@ -187,14 +187,15 @@ class KeywordIndex implements ExecuteHooks
         // Language keys that no longer hold keywords lose their index rows.
         $existing = array_filter(
             (array) get_post_custom_keys($postId),
-            static fn ($k): bool => is_string($k) && (str_starts_with($k, self::INDEX_PREFIX) || str_starts_with($k, self::MAIN_PREFIX)),
+            static fn($k): bool => is_string($k) &&
+                (str_starts_with($k, self::INDEX_PREFIX) || str_starts_with($k, self::MAIN_PREFIX)),
         );
         $keep = [];
 
         foreach ($sets as $focusKey => $keywords) {
             $normalized = self::normalizeList($keywords);
-            $indexKey   = self::indexKey($focusKey);
-            $mainKey    = self::mainKey($focusKey);
+            $indexKey = self::indexKey($focusKey);
+            $mainKey = self::mainKey($focusKey);
 
             delete_post_meta($postId, $indexKey);
             delete_post_meta($postId, $mainKey);
@@ -230,14 +231,14 @@ class KeywordIndex implements ExecuteHooks
             if (is_string($key) && str_starts_with($key, PostMeta::FOCUS_KEYWORDS . '_')) {
                 $value = get_post_meta($postId, $key, true);
                 if (is_array($value) && $value !== []) {
-                    $sets[ $key ] = array_values(array_map('strval', $value));
+                    $sets[$key] = array_values(array_map('strval', $value));
                 }
             }
         }
 
         $base = self::baseKeywords($postId);
         if ($base !== []) {
-            $sets[ PostMeta::FOCUS_KEYWORDS ] = $base;
+            $sets[PostMeta::FOCUS_KEYWORDS] = $base;
         }
 
         return $sets;
@@ -306,7 +307,7 @@ class KeywordIndex implements ExecuteHooks
         global $wpdb;
 
         $cursor = (int) get_option(self::CURSOR_OPTION, 0);
-        $types  = array_values(get_post_types(['public' => true]));
+        $types = array_values(get_post_types(['public' => true]));
 
         if ($types === []) {
             update_option(self::VERSION_OPTION, self::CURRENT_VERSION, false);
@@ -316,12 +317,16 @@ class KeywordIndex implements ExecuteHooks
 
         $marks = implode(',', array_fill(0, count($types), '%s'));
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- placeholders are generated above.
-        $ids = $wpdb->get_col($wpdb->prepare(
-            "SELECT ID FROM {$wpdb->posts}
+        // phpcs:disable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- table names and fixed SQL fragments only; values go through prepare().
+        $ids = $wpdb->get_col(
+            $wpdb->prepare(
+                "SELECT ID FROM {$wpdb->posts}
              WHERE ID > %d AND post_type IN ($marks) AND post_status NOT IN ('trash','auto-draft')
              ORDER BY ID ASC LIMIT %d",
-            array_merge([$cursor], $types, [$size]),
-        ));
+                array_merge([$cursor], $types, [$size]),
+            ),
+        );
+        // phpcs:enable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
         // phpcs:enable
 
         foreach ((array) $ids as $id) {

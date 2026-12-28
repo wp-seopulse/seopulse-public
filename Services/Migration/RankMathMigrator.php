@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace SEOPulse\Services\Migration;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Abstracts\AbstractMigrator;
@@ -33,9 +33,9 @@ use SEOPulse\Modules\LocalSeo\LocalSeoValidator;
 class RankMathMigrator extends AbstractMigrator
 {
     // ── Rank Math option keys ────────────────────
-    private const RM_GENERAL          = 'rank-math-options-general';
-    private const RM_TITLES           = 'rank-math-options-titles';
-    private const RM_SITEMAP          = 'rank-math-options-sitemap';
+    private const RM_GENERAL = 'rank-math-options-general';
+    private const RM_TITLES = 'rank-math-options-titles';
+    private const RM_SITEMAP = 'rank-math-options-sitemap';
     private const RM_INSTANT_INDEXING = 'rank-math-options-instant-indexing';
 
     // ── Rank Math redirections table (unprefixed; joined with $wpdb->prefix) ──
@@ -48,22 +48,22 @@ class RankMathMigrator extends AbstractMigrator
     private const RM_REDIRECT_CODES = ['301', '302', '307', '410', '451'];
 
     // ── Rank Math post meta keys ─────────────────
-    private const RM_META_FOCUS_KW  = 'rank_math_focus_keyword';
-    private const RM_META_TITLE     = 'rank_math_title';
-    private const RM_META_DESC      = 'rank_math_description';
+    private const RM_META_FOCUS_KW = 'rank_math_focus_keyword';
+    private const RM_META_TITLE = 'rank_math_title';
+    private const RM_META_DESC = 'rank_math_description';
     private const RM_META_CANONICAL = 'rank_math_canonical_url';
-    private const RM_META_ROBOTS    = 'rank_math_robots';
-    private const RM_META_SCORE     = 'rank_math_seo_score';
-    private const RM_META_OG_TITLE  = 'rank_math_facebook_title';
-    private const RM_META_OG_DESC   = 'rank_math_facebook_description';
-    private const RM_META_OG_IMG    = 'rank_math_facebook_image';
+    private const RM_META_ROBOTS = 'rank_math_robots';
+    private const RM_META_SCORE = 'rank_math_seo_score';
+    private const RM_META_OG_TITLE = 'rank_math_facebook_title';
+    private const RM_META_OG_DESC = 'rank_math_facebook_description';
+    private const RM_META_OG_IMG = 'rank_math_facebook_image';
     private const RM_META_OG_IMG_ID = 'rank_math_facebook_image_id';
-    private const RM_META_TW_TITLE  = 'rank_math_twitter_title';
-    private const RM_META_TW_DESC   = 'rank_math_twitter_description';
-    private const RM_META_TW_IMG    = 'rank_math_twitter_image';
+    private const RM_META_TW_TITLE = 'rank_math_twitter_title';
+    private const RM_META_TW_DESC = 'rank_math_twitter_description';
+    private const RM_META_TW_IMG = 'rank_math_twitter_image';
     private const RM_META_TW_IMG_ID = 'rank_math_twitter_image_id';
-    private const RM_META_TW_CARD   = 'rank_math_twitter_card_type';
-    private const RM_META_PRIMARY   = 'rank_math_primary_category';
+    private const RM_META_TW_CARD = 'rank_math_twitter_card_type';
+    private const RM_META_PRIMARY = 'rank_math_primary_category';
 
     /** WooCommerce product variant of RM_META_PRIMARY; Rank Math stores the two under different keys */
     private const RM_META_PRIMARY_PRODUCT = 'rank_math_primary_product_cat';
@@ -77,37 +77,37 @@ class RankMathMigrator extends AbstractMigrator
      * @var array<string, string>
      */
     private const TAG_MAP_COMMON = [
-        '%sep%'          => '{{sep}}',
-        '%sitename%'     => '{{site.name}}',
-        '%sitedesc%'     => '{{site.tagline}}',
-        '%currentyear%'  => '{{date.current_year}}',
+        '%sep%' => '{{sep}}',
+        '%sitename%' => '{{site.name}}',
+        '%sitedesc%' => '{{site.tagline}}',
+        '%currentyear%' => '{{date.current_year}}',
         '%currentmonth%' => '{{date.current_month}}',
-        '%currentday%'   => '{{date.current_day}}',
-        '%currenttime%'  => '{{date.current_time}}',
-        '%currentdate%'  => '{{date.current_date}}',
+        '%currentday%' => '{{date.current_day}}',
+        '%currenttime%' => '{{date.current_time}}',
+        '%currentdate%' => '{{date.current_date}}',
     ];
 
     /** Rank Math post-context tags, only relevant for post title/description templates */
     private const TAG_MAP_POST = [
-        '%title%'            => '{{post.title}}',
-        '%seo_title%'        => '{{post.title}}',
-        '%excerpt%'          => '{{post.excerpt}}',
-        '%excerpt_only%'     => '{{post.excerpt}}',
-        '%category%'         => '{{post.category}}',
+        '%title%' => '{{post.title}}',
+        '%seo_title%' => '{{post.title}}',
+        '%excerpt%' => '{{post.excerpt}}',
+        '%excerpt_only%' => '{{post.excerpt}}',
+        '%category%' => '{{post.category}}',
         '%primary_category%' => '{{post.category}}',
-        '%tag%'              => '{{post.categories}}',
-        '%author%'           => '{{post.author}}',
-        '%date%'             => '{{post.date}}',
-        '%modified%'         => '{{post.modified}}',
-        '%id%'               => '{{post.id}}',
+        '%tag%' => '{{post.categories}}',
+        '%author%' => '{{post.author}}',
+        '%date%' => '{{post.date}}',
+        '%modified%' => '{{post.modified}}',
+        '%id%' => '{{post.id}}',
     ];
 
     /** Rank Math term-context tags, only relevant for taxonomy title/description templates */
     private const TAG_MAP_TERM = [
-        '%term%'              => '{{taxonomy.name}}',
-        '%term_title%'        => '{{taxonomy.name}}',
-        '%term_description%'  => '{{taxonomy.description}}',
-        '%count%'             => '{{taxonomy.count}}',
+        '%term%' => '{{taxonomy.name}}',
+        '%term_title%' => '{{taxonomy.name}}',
+        '%term_description%' => '{{taxonomy.description}}',
+        '%count%' => '{{taxonomy.count}}',
     ];
 
     // ── Cached option values (populated lazily, see getters below) ──
@@ -129,10 +129,7 @@ class RankMathMigrator extends AbstractMigrator
      */
     protected function getPluginSlugs(): array
     {
-        return [
-            'seo-by-rank-math/rank-math.php',
-            'seo-by-rank-math-premium/rank-math.php',
-        ];
+        return ['seo-by-rank-math/rank-math.php', 'seo-by-rank-math-premium/rank-math.php'];
     }
 
     /**
@@ -199,10 +196,12 @@ class RankMathMigrator extends AbstractMigrator
 
         $general = $this->getGeneral();
         if (!empty($general)) {
-            $verif_count = count(array_filter(
-                ['google_verify', 'bing_verify', 'baidu_verify', 'yandex_verify', 'pinterest_verify'],
-                static fn (string $k): bool => !empty($general[$k]),
-            ));
+            $verif_count = count(
+                array_filter(
+                    ['google_verify', 'bing_verify', 'baidu_verify', 'yandex_verify', 'pinterest_verify'],
+                    static fn(string $k): bool => !empty($general[$k]),
+                ),
+            );
 
             if ($verif_count > 0) {
                 $modules['verification'] = $verif_count;
@@ -214,13 +213,17 @@ class RankMathMigrator extends AbstractMigrator
             $modules['sitemap'] = count($sitemap);
         }
 
-        $archive_keys  = ['author_archive_title', 'date_archive_title', 'search_title', '404_title'];
-        $archive_count = count(array_filter($archive_keys, static fn (string $k): bool => !empty($titles[$k] ?? '')));
+        $archive_keys = ['author_archive_title', 'date_archive_title', 'search_title', '404_title'];
+        $archive_count = count(array_filter($archive_keys, static fn(string $k): bool => !empty($titles[$k] ?? '')));
         if ($archive_count > 0) {
             $modules['archive_settings'] = $archive_count;
         }
 
-        if (!empty($titles['knowledgegraph_name'] ?? '') || !empty($titles['social_url_facebook'] ?? '') || !empty($titles['twitter_author_names'] ?? '')) {
+        if (
+            !empty($titles['knowledgegraph_name'] ?? '') ||
+            !empty($titles['social_url_facebook'] ?? '') ||
+            !empty($titles['twitter_author_names'] ?? '')
+        ) {
             $modules['local_seo'] = 1;
         }
 
@@ -259,7 +262,10 @@ class RankMathMigrator extends AbstractMigrator
         $current = get_option(Options::SITEMAP, []);
 
         if (!empty($current) && !$overwrite) {
-            $result['warnings'][] = __('Sitemap settings already configured — skipped (overwrite disabled).', 'seopulse');
+            $result['warnings'][] = __(
+                'Sitemap settings already configured — skipped (overwrite disabled).',
+                'seopulse',
+            );
 
             return;
         }
@@ -268,16 +274,16 @@ class RankMathMigrator extends AbstractMigrator
 
         // Post type sitemap toggles: pt_{cpt}_sitemap = on/off
         foreach (get_post_types(['public' => true], 'names') as $cpt) {
-            $mapped['enable_' . $cpt] = (($rm_sitemap['pt_' . $cpt . '_sitemap'] ?? 'on') === 'on') ? 1 : 0;
+            $mapped['enable_' . $cpt] = ($rm_sitemap['pt_' . $cpt . '_sitemap'] ?? 'on') === 'on' ? 1 : 0;
         }
 
         // Taxonomy sitemap toggles: tax_{taxonomy}_sitemap = on/off
         foreach (get_taxonomies(['public' => true], 'names') as $tax) {
-            $mapped['enable_' . $tax] = (($rm_sitemap['tax_' . $tax . '_sitemap'] ?? 'on') === 'on') ? 1 : 0;
+            $mapped['enable_' . $tax] = ($rm_sitemap['tax_' . $tax . '_sitemap'] ?? 'on') === 'on' ? 1 : 0;
         }
 
         // Include images in sitemap (Rank Math: include_images, on/off)
-        $mapped['include_images'] = (($rm_sitemap['include_images'] ?? 'on') === 'on') ? 1 : 0;
+        $mapped['include_images'] = ($rm_sitemap['include_images'] ?? 'on') === 'on' ? 1 : 0;
 
         if (!empty($mapped)) {
             update_option(Options::SITEMAP, $overwrite ? $mapped : array_merge($current, $mapped));
@@ -300,7 +306,7 @@ class RankMathMigrator extends AbstractMigrator
         // ── Focus keyword (Rank Math stores comma-separated; first = primary) ──
         $rm_kw = $this->extractMeta($all_meta, self::RM_META_FOCUS_KW);
         if ($rm_kw !== '') {
-            $keywords  = array_map('trim', explode(',', $rm_kw));
+            $keywords = array_map('trim', explode(',', $rm_kw));
             $imported += $this->importFocusKeyword($post_id, $keywords[0] ?? '', $overwrite);
 
             $secondary = array_slice($keywords, 1);
@@ -376,10 +382,12 @@ class RankMathMigrator extends AbstractMigrator
         }
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
         $rows = $wpdb->get_results(
             "SELECT sources, url_to, header_code FROM {$rm_table} WHERE status = 'active'",
             ARRAY_A,
         );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
         if (empty($rows)) {
             return;
@@ -389,6 +397,7 @@ class RankMathMigrator extends AbstractMigrator
 
         // Index existing SEOPulse redirects by source_url for O(1) conflict lookups
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
         $existing = $wpdb->get_results("SELECT id, source_url FROM {$seopulse_table}", ARRAY_A);
 
         $by_source = [];
@@ -397,8 +406,8 @@ class RankMathMigrator extends AbstractMigrator
         }
 
         $imported_count = 0;
-        $skipped_count  = 0;
-        $now            = current_time('mysql');
+        $skipped_count = 0;
+        $now = current_time('mysql');
 
         foreach ($rows as $row) {
             $sources = SafeUnserialize::maybe($row['sources']);
@@ -407,7 +416,7 @@ class RankMathMigrator extends AbstractMigrator
             }
 
             $target = esc_url_raw((string) $row['url_to']);
-            $type   = in_array((string) $row['header_code'], self::RM_REDIRECT_CODES, true)
+            $type = in_array((string) $row['header_code'], self::RM_REDIRECT_CODES, true)
                 ? (int) $row['header_code']
                 : 301;
 
@@ -418,7 +427,7 @@ class RankMathMigrator extends AbstractMigrator
                 }
 
                 $match_type = is_array($source_entry) ? (string) ($source_entry['comparison'] ?? 'exact') : 'exact';
-                $is_regex   = ($match_type === 'regex') ? 1 : 0;
+                $is_regex = $match_type === 'regex' ? 1 : 0;
 
                 if (isset($by_source[$pattern])) {
                     if (!$overwrite) {
@@ -428,40 +437,36 @@ class RankMathMigrator extends AbstractMigrator
 
                     [$update_row, $update_formats] = UrlHash::withHash(
                         [
-                            'target_url'    => $target,
+                            'target_url' => $target,
                             'redirect_type' => $type,
-                            'regex'         => $is_regex,
-                            'match_type'    => $match_type,
-                            'status'        => 'active',
-                            'updated_at'    => $now,
+                            'regex' => $is_regex,
+                            'match_type' => $match_type,
+                            'status' => 'active',
+                            'updated_at' => $now,
                         ],
                         ['%s', '%d', '%d', '%s', '%s', '%s'],
                         $pattern,
                     );
 
                     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-                    $wpdb->update(
-                        $seopulse_table,
-                        $update_row,
-                        ['id' => $by_source[$pattern]],
-                        $update_formats,
-                        ['%d'],
-                    );
+                    $wpdb->update($seopulse_table, $update_row, ['id' => $by_source[$pattern]], $update_formats, [
+                        '%d',
+                    ]);
                 } else {
                     [$insert_row, $insert_formats] = UrlHash::withHash(
                         [
-                            'source_url'         => $pattern,
-                            'target_url'         => $target,
-                            'redirect_type'      => $type,
-                            'regex'              => $is_regex,
-                            'match_type'         => $match_type,
-                            'ignore_case'        => 1,
-                            'group_name'         => '',
-                            'category'           => '',
-                            'pass_query_string'  => 1,
-                            'status'             => 'active',
-                            'created_at'         => $now,
-                            'updated_at'         => $now,
+                            'source_url' => $pattern,
+                            'target_url' => $target,
+                            'redirect_type' => $type,
+                            'regex' => $is_regex,
+                            'match_type' => $match_type,
+                            'ignore_case' => 1,
+                            'group_name' => '',
+                            'category' => '',
+                            'pass_query_string' => 1,
+                            'status' => 'active',
+                            'created_at' => $now,
+                            'updated_at' => $now,
                         ],
                         ['%s', '%s', '%d', '%d', '%s', '%d', '%s', '%s', '%d', '%s', '%s', '%s'],
                         $pattern,
@@ -485,7 +490,10 @@ class RankMathMigrator extends AbstractMigrator
             if ($skipped_count > 0) {
                 $result['warnings'][] = sprintf(
                     /* translators: %d: number of redirection rules skipped */
-                    __('%d Rank Math redirection(s) already exist in SEOPulse — skipped (overwrite disabled).', 'seopulse'),
+                    __(
+                        '%d Rank Math redirection(s) already exist in SEOPulse — skipped (overwrite disabled).',
+                        'seopulse',
+                    ),
                     $skipped_count,
                 );
             }
@@ -494,7 +502,7 @@ class RankMathMigrator extends AbstractMigrator
         }
 
         $result['options_imported'][] = 'redirections';
-        $result['warnings'][]         = sprintf(
+        $result['warnings'][] = sprintf(
             /* translators: %d: number of redirection rules imported */
             __('%d Rank Math redirection(s) imported.', 'seopulse'),
             $imported_count,
@@ -526,7 +534,10 @@ class RankMathMigrator extends AbstractMigrator
         $current = (array) get_option(Options::ARCHIVE_SETTINGS, []);
 
         if (!empty($current) && !$overwrite) {
-            $result['warnings'][] = __('Archive settings already configured — skipped (overwrite disabled).', 'seopulse');
+            $result['warnings'][] = __(
+                'Archive settings already configured — skipped (overwrite disabled).',
+                'seopulse',
+            );
 
             return;
         }
@@ -557,9 +568,9 @@ class RankMathMigrator extends AbstractMigrator
         $date_title = $this->translateTags((string) ($rm_titles['date_archive_title'] ?? ''), 'post');
         if ($date_title !== '') {
             // Rank Math only has a single date archive title template (no year/month/day split)
-            $new['date']['title_year']  = $date_title;
+            $new['date']['title_year'] = $date_title;
             $new['date']['title_month'] = $date_title;
-            $new['date']['title_day']   = $date_title;
+            $new['date']['title_day'] = $date_title;
         }
 
         $date_desc = $this->translateTags((string) ($rm_titles['date_archive_description'] ?? ''), 'post');
@@ -619,17 +630,20 @@ class RankMathMigrator extends AbstractMigrator
         $current = (array) get_option(Options::LOCAL_SEO, []);
 
         if (!empty($current) && !$overwrite) {
-            $result['warnings'][] = __('Local SEO / Organization settings already configured — skipped (overwrite disabled).', 'seopulse');
+            $result['warnings'][] = __(
+                'Local SEO / Organization settings already configured — skipped (overwrite disabled).',
+                'seopulse',
+            );
 
             return;
         }
 
         $raw = [];
 
-        $type_map    = ['company' => 'Organization', 'person' => 'Person'];
+        $type_map = ['company' => 'Organization', 'person' => 'Person'];
         $raw['type'] = $type_map[(string) ($rm_titles['knowledgegraph_type'] ?? '')] ?? 'Organization';
 
-        $name = (string) ($rm_titles['knowledgegraph_name'] ?? $rm_titles['website_name'] ?? '');
+        $name = (string) ($rm_titles['knowledgegraph_name'] ?? ($rm_titles['website_name'] ?? ''));
         if ($name !== '') {
             $raw['name'] = $this->translateTags($name, 'global');
         }
@@ -639,7 +653,9 @@ class RankMathMigrator extends AbstractMigrator
             $raw['alternateName'] = $this->translateTags($alt_name, 'global');
         }
 
-        $logo = (string) ($rm_titles['knowledgegraph_logo'] ?? $rm_titles['homepage_facebook_image'] ?? $rm_titles['open_graph_image'] ?? '');
+        $logo =
+            (string) ($rm_titles['knowledgegraph_logo'] ??
+                ($rm_titles['homepage_facebook_image'] ?? ($rm_titles['open_graph_image'] ?? '')));
         if ($logo !== '') {
             $raw['logo'] = $logo;
         }
@@ -663,10 +679,14 @@ class RankMathMigrator extends AbstractMigrator
 
         // Rank Math's Person/Organization distinction has no further SEOPulse equivalent beyond @type
         if (($rm_titles['knowledgegraph_type'] ?? '') === 'person') {
-            $result['warnings'][] = __('Rank Math Knowledge Graph was set to "Person" — imported as Schema type Person.', 'seopulse');
+            $result['warnings'][] = __(
+                'Rank Math Knowledge Graph was set to "Person" — imported as Schema type Person.',
+                'seopulse',
+            );
         }
 
-        if (count($raw) <= 1) { // only 'type' was set, nothing meaningful to import
+        if (count($raw) <= 1) {
+            // only 'type' was set, nothing meaningful to import
             return;
         }
 
@@ -686,7 +706,7 @@ class RankMathMigrator extends AbstractMigrator
     private function importIndexNowSettings(array &$result, bool $overwrite): void
     {
         $rm_instant = get_option(self::RM_INSTANT_INDEXING, []);
-        $api_key    = is_array($rm_instant) ? (string) ($rm_instant['indexnow_api_key'] ?? '') : '';
+        $api_key = is_array($rm_instant) ? (string) ($rm_instant['indexnow_api_key'] ?? '') : '';
 
         if ($api_key === '') {
             return;
@@ -695,12 +715,15 @@ class RankMathMigrator extends AbstractMigrator
         $current = (array) get_option(Options::INDEXING, []);
 
         if (!empty($current['indexnow_key']) && !$overwrite) {
-            $result['warnings'][] = __('IndexNow API key already configured — skipped (overwrite disabled).', 'seopulse');
+            $result['warnings'][] = __(
+                'IndexNow API key already configured — skipped (overwrite disabled).',
+                'seopulse',
+            );
 
             return;
         }
 
-        $current['indexnow_key']     = sanitize_text_field($api_key);
+        $current['indexnow_key'] = sanitize_text_field($api_key);
         $current['indexnow_enabled'] = true;
 
         update_option(Options::INDEXING, $current);
@@ -722,7 +745,7 @@ class RankMathMigrator extends AbstractMigrator
     private function getTitles(): array
     {
         if ($this->titles === null) {
-            $titles       = get_option(self::RM_TITLES, []);
+            $titles = get_option(self::RM_TITLES, []);
             $this->titles = is_array($titles) ? $titles : [];
         }
 
@@ -740,7 +763,7 @@ class RankMathMigrator extends AbstractMigrator
     private function getGeneral(): array
     {
         if ($this->general === null) {
-            $general       = get_option(self::RM_GENERAL, []);
+            $general = get_option(self::RM_GENERAL, []);
             $this->general = is_array($general) ? $general : [];
         }
 
@@ -758,7 +781,7 @@ class RankMathMigrator extends AbstractMigrator
     private function getSitemap(): array
     {
         if ($this->sitemap === null) {
-            $sitemap       = get_option(self::RM_SITEMAP, []);
+            $sitemap = get_option(self::RM_SITEMAP, []);
             $this->sitemap = is_array($sitemap) ? $sitemap : [];
         }
 
@@ -786,14 +809,18 @@ class RankMathMigrator extends AbstractMigrator
         $mapped = [];
 
         // Home title & description (Rank Math stores these using its own %tag% placeholder syntax)
-        $mapped['title']       = $this->translateTags((string) ($rm_titles['homepage_title'] ?? ''), 'global');
+        $mapped['title'] = $this->translateTags((string) ($rm_titles['homepage_title'] ?? ''), 'global');
         $mapped['description'] = $this->translateTags((string) ($rm_titles['homepage_description'] ?? ''), 'global');
 
         // Open Graph
-        $mapped['og_title']       = $this->translateTags((string) ($rm_titles['homepage_facebook_title'] ?? ''), 'global');
-        $mapped['og_description'] = $this->translateTags((string) ($rm_titles['homepage_facebook_description'] ?? ''), 'global');
-        $mapped['og_image']       = (string) ($rm_titles['homepage_facebook_image'] ?? $rm_titles['open_graph_image'] ?? '');
-        $mapped['og_type']        = 'website';
+        $mapped['og_title'] = $this->translateTags((string) ($rm_titles['homepage_facebook_title'] ?? ''), 'global');
+        $mapped['og_description'] = $this->translateTags(
+            (string) ($rm_titles['homepage_facebook_description'] ?? ''),
+            'global',
+        );
+        $mapped['og_image'] =
+            (string) ($rm_titles['homepage_facebook_image'] ?? ($rm_titles['open_graph_image'] ?? ''));
+        $mapped['og_type'] = 'website';
 
         $site_name = (string) ($rm_titles['knowledgegraph_name'] ?? '');
         if ($site_name !== '') {
@@ -801,9 +828,15 @@ class RankMathMigrator extends AbstractMigrator
         }
 
         // Twitter
-        $mapped['twitter_card']        = (string) ($rm_titles['twitter_card_type'] ?? 'summary_large_image');
-        $mapped['twitter_title']       = $this->translateTags((string) ($rm_titles['homepage_twitter_title'] ?? ''), 'global');
-        $mapped['twitter_description'] = $this->translateTags((string) ($rm_titles['homepage_twitter_description'] ?? ''), 'global');
+        $mapped['twitter_card'] = (string) ($rm_titles['twitter_card_type'] ?? 'summary_large_image');
+        $mapped['twitter_title'] = $this->translateTags(
+            (string) ($rm_titles['homepage_twitter_title'] ?? ''),
+            'global',
+        );
+        $mapped['twitter_description'] = $this->translateTags(
+            (string) ($rm_titles['homepage_twitter_description'] ?? ''),
+            'global',
+        );
 
         // Global robots warnings (author / date archives)
         $author_robots = $rm_titles['author_robots'] ?? [];
@@ -826,7 +859,7 @@ class RankMathMigrator extends AbstractMigrator
         }
 
         // Drop empty strings to avoid overwriting existing data with blank values
-        $mapped = array_filter($mapped, static fn ($v): bool => $v !== '');
+        $mapped = array_filter($mapped, static fn($v): bool => $v !== '');
 
         $this->mergeIntoOption(
             Options::META_SEO_GLOBAL,
@@ -854,8 +887,8 @@ class RankMathMigrator extends AbstractMigrator
 
         $codes_map = [
             'google_verify' => 'google_verification',
-            'bing_verify'   => 'bing_verification',
-            'baidu_verify'  => 'baidu_verification',
+            'bing_verify' => 'bing_verification',
+            'baidu_verify' => 'baidu_verification',
             'yandex_verify' => 'yandex_verification',
         ];
 
@@ -863,7 +896,10 @@ class RankMathMigrator extends AbstractMigrator
 
         // Pinterest verification has no SEOPulse equivalent — warn only
         if (!empty($rm_general['pinterest_verify'])) {
-            $result['warnings'][] = __('Pinterest verification code found but SEOPulse does not support Pinterest verification — skipped.', 'seopulse');
+            $result['warnings'][] = __(
+                'Pinterest verification code found but SEOPulse does not support Pinterest verification — skipped.',
+                'seopulse',
+            );
         }
     }
 
@@ -977,16 +1013,18 @@ class RankMathMigrator extends AbstractMigrator
         }
 
         // Sanitise and filter to allowed values only
-        $parts = array_values(array_filter(
-            array_map(static fn ($d): string => strtolower(trim((string) $d)), $raw),
-            static fn (string $d): bool => in_array($d, self::ALLOWED_ROBOTS, true),
-        ));
+        $parts = array_values(
+            array_filter(
+                array_map(static fn($d): string => strtolower(trim((string) $d)), $raw),
+                static fn(string $d): bool => in_array($d, self::ALLOWED_ROBOTS, true),
+            ),
+        );
 
         if (empty($parts)) {
             return '';
         }
 
-        $has_index  = in_array('index', $parts, true)  || in_array('noindex', $parts, true);
+        $has_index = in_array('index', $parts, true) || in_array('noindex', $parts, true);
         $has_follow = in_array('follow', $parts, true) || in_array('nofollow', $parts, true);
 
         // Complete index/noindex when absent
@@ -996,9 +1034,7 @@ class RankMathMigrator extends AbstractMigrator
 
         // Insert follow/nofollow after the index directive when absent
         if (!$has_follow) {
-            $insert_after = array_search('index', $parts, true)
-                ?? array_search('noindex', $parts, true)
-                ?? 0;
+            $insert_after = array_search('index', $parts, true) ?? (array_search('noindex', $parts, true) ?? 0);
 
             array_splice($parts, (int) $insert_after + 1, 0, ['follow']);
         }
@@ -1037,9 +1073,11 @@ class RankMathMigrator extends AbstractMigrator
             return '';
         }
 
-        $map = self::TAG_MAP_COMMON + match ($context) {
-            'post'  => self::TAG_MAP_POST,
-            'term'  => self::TAG_MAP_TERM,
+        $map =
+            self::TAG_MAP_COMMON +
+        match ($context) {
+            'post' => self::TAG_MAP_POST,
+            'term' => self::TAG_MAP_TERM,
             default => [],
         };
 
@@ -1120,7 +1158,7 @@ class RankMathMigrator extends AbstractMigrator
         foreach ($term_ids as $term_id) {
             $term_id = (int) $term_id;
 
-            if (!get_term($term_id) instanceof \WP_Term) {
+            if (!(get_term($term_id) instanceof \WP_Term)) {
                 continue;
             }
 
@@ -1133,7 +1171,7 @@ class RankMathMigrator extends AbstractMigrator
 
         if ($imported_count > 0) {
             $result['options_imported'][] = 'term_meta';
-            $result['warnings'][]         = sprintf(
+            $result['warnings'][] = sprintf(
                 /* translators: %d: number of term meta fields imported */
                 __('%d taxonomy term meta fields imported.', 'seopulse'),
                 $imported_count,

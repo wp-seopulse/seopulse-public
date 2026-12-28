@@ -21,7 +21,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\PageBuilders\Elementor;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\PageBuilders\BuilderDetector;
@@ -92,21 +92,20 @@ class ElementorIntegration
             return;
         }
 
-        $document->start_controls_section(
-            'seopulse_seo_section',
-            [
-                'label' => esc_html__('SEOPulse SEO', 'seopulse'),
-                'tab'   => \Elementor\Controls_Manager::TAB_SETTINGS,
-            ],
-        );
+        $document->start_controls_section('seopulse_seo_section', [
+            'label' => esc_html__('SEOPulse SEO', 'seopulse'),
+            'tab' => \Elementor\Controls_Manager::TAB_SETTINGS,
+        ]);
 
-        $document->add_control(
-            'seopulse_seo_panel_root',
-            [
-                'type' => \Elementor\Controls_Manager::RAW_HTML,
-                'raw'  => '<div id="' . esc_attr(self::PANEL_ROOT_ID) . '" class="seopulse-elementor-panel-root" data-post-id="' . esc_attr((string) $post_id) . '"></div>',
-            ],
-        );
+        $document->add_control('seopulse_seo_panel_root', [
+            'type' => \Elementor\Controls_Manager::RAW_HTML,
+            'raw' =>
+                '<div id="' .
+                esc_attr(self::PANEL_ROOT_ID) .
+                '" class="seopulse-elementor-panel-root" data-post-id="' .
+                esc_attr((string) $post_id) .
+                '"></div>',
+        ]);
 
         $document->end_controls_section();
     }
@@ -190,15 +189,11 @@ class ElementorIntegration
             $post_id = (int) sanitize_text_field(wp_unslash($_GET['post']));
         }
 
-        wp_localize_script(
-            'seopulse-page-builder-elementor',
-            'seopulseAdmin',
-            [
-                'restUrl' => rest_url('seopulse/v1'),
-                'nonce'   => wp_create_nonce('wp_rest'),
-                'postId'  => $post_id,
-                'panelRootId' => self::PANEL_ROOT_ID,
-            ],
-        );
+        wp_localize_script('seopulse-page-builder-elementor', 'seopulseAdmin', [
+            'restUrl' => rest_url('seopulse/v1'),
+            'nonce' => wp_create_nonce('wp_rest'),
+            'postId' => $post_id,
+            'panelRootId' => self::PANEL_ROOT_ID,
+        ]);
     }
 }

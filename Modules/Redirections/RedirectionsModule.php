@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Redirections;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Abstracts\Module;
@@ -32,14 +32,16 @@ use WP_Post;
  *
  * Frontend only (template_redirect, wp)
  */
-#[AsModule(
-    key: 'redirections',
-    label: 'Redirections',
-    description: 'Advanced redirect management with regex, groups, scheduling, and import/export.',
-    icon: 'dashicons-randomize',
-    pro: false,
-    namespace: 'SEOPulse\\Modules\\Redirections\\',
-)]
+#[
+    AsModule(
+        key: 'redirections',
+        label: 'Redirections',
+        description: 'Advanced redirect management with regex, groups, scheduling, and import/export.',
+        icon: 'dashicons-randomize',
+        pro: false,
+        namespace: 'SEOPulse\\Modules\\Redirections\\',
+    ),
+]
 class RedirectionsModule extends Module implements ExecuteHooks, ModuleInterface
 {
     /** Valid redirect HTTP codes. */
@@ -60,8 +62,8 @@ class RedirectionsModule extends Module implements ExecuteHooks, ModuleInterface
      */
     public function __construct()
     {
-        $this->name   = 'redirections';
-        $this->weight = 0.10; // 10% du score total
+        $this->name = 'redirections';
+        $this->weight = 0.1; // 10% du score total
 
         // Load dependencies
         require_once __DIR__ . '/RedirectionsManager.php';
@@ -98,8 +100,8 @@ class RedirectionsModule extends Module implements ExecuteHooks, ModuleInterface
      */
     public function analyze(WP_Post $post): array
     {
-        $score           = 100;
-        $issues          = [];
+        $score = 100;
+        $issues = [];
         $recommendations = [];
 
         // Check if the post has a configured redirect
@@ -109,24 +111,24 @@ class RedirectionsModule extends Module implements ExecuteHooks, ModuleInterface
             $redirect_type = get_post_meta($post->ID, '_seopulse_redirect_type', true);
 
             $recommendations[] = [
-                'type'     => 'redirect_active',
+                'type' => 'redirect_active',
                 'priority' => 'low',
-                'message'  => sprintf(
+                'message' => sprintf(
                     /* translators: 1: redirect type (e.g. 301), 2: redirect URL */
                     __('This post has a %1$s redirect to: %2$s', 'seopulse'),
                     $redirect_type ?: '301',
                     $redirect_url,
                 ),
-                'action'   => __('Redirects are useful for maintaining SEO when moving or merging content.', 'seopulse'),
+                'action' => __('Redirects are useful for maintaining SEO when moving or merging content.', 'seopulse'),
             ];
         }
 
         return [
-            'score'           => $score,
-            'issues'          => $issues,
+            'score' => $score,
+            'issues' => $issues,
             'recommendations' => $recommendations,
-            'data'            => [
-                'has_redirect'  => !empty($redirect_url),
+            'data' => [
+                'has_redirect' => !empty($redirect_url),
                 'redirect_type' => $redirect_url ? ($redirect_type ?: '301') : null,
             ],
         ];

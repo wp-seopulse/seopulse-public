@@ -17,7 +17,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Images;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Contracts\ExecuteHooks;
@@ -52,7 +52,7 @@ final class AttachmentRedirect implements ExecuteHooks
 
         $attachment = get_queried_object();
 
-        if (!$attachment instanceof \WP_Post) {
+        if (!($attachment instanceof \WP_Post)) {
             return;
         }
 
@@ -64,8 +64,9 @@ final class AttachmentRedirect implements ExecuteHooks
 
         // The target is the site's own permalink or media URL (possibly on a CDN host that
         // wp_safe_redirect() would refuse), never visitor input.
-        wp_redirect(esc_url_raw($target), 301, 'SEOPulse'); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
-        exit;
+        // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
+        wp_redirect(esc_url_raw($target), 301, 'SEOPulse');
+        exit();
     }
 
     /**
@@ -81,9 +82,10 @@ final class AttachmentRedirect implements ExecuteHooks
         $parent = (int) $attachment->post_parent;
 
         // "Redirect to the file" comes first: the parent post is not used
-        if (!get_option(Preferences::ATTACHMENT_FILE_REDIRECT_OPTION, false)
-            && $parent > 0
-            && 'publish' === get_post_status($parent)
+        if (
+            !get_option(Preferences::ATTACHMENT_FILE_REDIRECT_OPTION, false) &&
+            $parent > 0 &&
+            'publish' === get_post_status($parent)
         ) {
             $target = (string) get_permalink($parent);
         }

@@ -19,7 +19,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Redirections;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class SlugRedirectPlanner
@@ -29,7 +29,8 @@ final class SlugRedirectPlanner
      * @param string $newPath Path of the new permalink.
      * @param string $oldUrl Previous permalink.
      * @param string $newUrl New permalink (the destination).
-     * @param list<array{id:int|string,source_url:string,target_url:string,status:string,match_type:string}> $rules Active exact rules that touch any of the four values above.
+     * @param list<array{id:int|string,source_url:string,target_url:string,status:string,match_type:string}> $rules
+     *     Active exact rules that touch any of the four values above.
      * @return list<array{op:string,id?:int,source?:string,target?:string}>
      */
     public static function plan(string $oldPath, string $newPath, string $oldUrl, string $newUrl, array $rules): array
@@ -38,7 +39,7 @@ final class SlugRedirectPlanner
             return [];
         }
 
-        $ops       = [];
+        $ops = [];
         $hasSource = false;
 
         foreach ($rules as $rule) {
@@ -46,7 +47,7 @@ final class SlugRedirectPlanner
                 continue;
             }
 
-            $id     = (int) $rule['id'];
+            $id = (int) $rule['id'];
             $source = self::norm((string) $rule['source_url']);
             $target = (string) $rule['target_url'];
 
@@ -59,7 +60,7 @@ final class SlugRedirectPlanner
 
             if ($source === self::norm($oldPath)) {
                 $hasSource = true;
-                $ops[]     = ['op' => 'retarget', 'id' => $id, 'target' => $newUrl];
+                $ops[] = ['op' => 'retarget', 'id' => $id, 'target' => $newUrl];
 
                 continue;
             }

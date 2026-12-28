@@ -212,7 +212,7 @@ class AdminPage implements ExecuteHooksAdmin
 <div class="seopulse-content-page">
     <div id="seopulse-settings-root"></div>
 </div>
-<?php
+        <?php
     }
 }
 ?>

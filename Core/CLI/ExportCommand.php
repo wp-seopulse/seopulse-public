@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace SEOPulse\Core\CLI;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Constants\Options;
@@ -63,7 +63,7 @@ class ExportCommand extends BaseCommand
      */
     public function __invoke(array $args, array $assoc): void
     {
-        $format  = $assoc['format'] ?? 'json';
+        $format = $assoc['format'] ?? 'json';
         $payload = $this->buildExportPayload();
 
         if ($format === 'csv') {
@@ -80,7 +80,7 @@ class ExportCommand extends BaseCommand
         }
 
         // File mode
-        $ext  = $format === 'csv' ? 'csv' : 'json';
+        $ext = $format === 'csv' ? 'csv' : 'json';
         $file = $assoc['file'] ?? sprintf('seopulse-export-%s.%s', gmdate('Y-m-d-His'), $ext);
 
         // Resolve relative paths against CWD
@@ -124,7 +124,10 @@ class ExportCommand extends BaseCommand
                 continue;
             }
             foreach ($settings as $key => $value) {
-                fputcsv($handle, CsvEscaper::row([$module, $key, is_array($value) ? wp_json_encode($value) : (string) $value]));
+                fputcsv(
+                    $handle,
+                    CsvEscaper::row([$module, $key, is_array($value) ? wp_json_encode($value) : (string) $value]),
+                );
             }
         }
 

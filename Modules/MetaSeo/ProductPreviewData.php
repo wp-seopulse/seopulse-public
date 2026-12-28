@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\MetaSeo\Engine\ContextBag;
@@ -33,7 +33,8 @@ final class ProductPreviewData
      * (WooCommerce code: instock, outofstock, onbackorder), rating (average out of 5, or null while
      * there is no review) and review_count.
      *
-     * @return array{price: string, availability: string, availability_status: string, rating: float|null, review_count: int}|null
+     * @return array{price: string, availability: string, availability_status: string, rating: float|null,
+     *     review_count: int}|null
      */
     public static function forPost(\WP_Post $post): ?array
     {
@@ -42,7 +43,7 @@ final class ProductPreviewData
         }
 
         $provider = new WooProvider();
-        $context  = new ContextBag('singular', $post);
+        $context = new ContextBag('singular', $post);
 
         // Null from the provider means WooCommerce does not know this product.
         $price = $provider->resolve('price_range', $context);
@@ -50,16 +51,16 @@ final class ProductPreviewData
             return null;
         }
 
-        $count  = max(0, (int) $provider->resolve('review_count', $context));
+        $count = max(0, (int) $provider->resolve('review_count', $context));
         $rating = (float) $provider->resolve('rating', $context);
 
         $data = [
-            'price'               => (string) $price,
-            'availability'        => (string) $provider->resolve('availability', $context),
+            'price' => (string) $price,
+            'availability' => (string) $provider->resolve('availability', $context),
             'availability_status' => (string) $provider->resolve('stock_status', $context),
             // Search engines show stars only when there are reviews.
-            'rating'              => $count > 0 && $rating > 0 ? round($rating, 1) : null,
-            'review_count'        => $count,
+            'rating' => $count > 0 && $rating > 0 ? round($rating, 1) : null,
+            'review_count' => $count,
         ];
 
         /**

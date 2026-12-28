@@ -38,9 +38,8 @@ class BreadcrumbRenderer implements ExecuteHooks
             return;
         }
 
-        if (!Engine\Providers\SchemaInjector::has_existing_schema()) {
-            add_action('wp_head', [$this, 'render_json_ld'], 5);
-        }
+        // The BreadcrumbList joins the page's single @graph (SchemaInjector::build_graph()).
+        Engine\Providers\SchemaInjector::register_head_graph();
         add_action('wp_enqueue_scripts', [$this, 'enqueue_frontend_styles']);
         add_shortcode('seopulse_breadcrumbs', [$this, 'shortcode_handler']);
 
@@ -48,6 +47,32 @@ class BreadcrumbRenderer implements ExecuteHooks
         if (self::is_auto_insert_enabled()) {
             add_filter('the_content', [$this, 'prepend_to_content'], 5);
         }
+    }
+
+    /**
+     * Filter `woocommerce_structured_data_breadcrumblist`: drops WooCommerce's own BreadcrumbList
+     * when SEOPulse prints the breadcrumb schema, so a product page carries only one.
+     *
+     * @param mixed $markup
+     *
+     * @return mixed
+     */
+    public static function replace_native_markup($markup)
+    {
+        if (!self::is_enabled() || Engine\Providers\SchemaInjector::has_existing_schema()) {
+            return $markup;
+        }
+
+        // Only when SEOPulse really prints a trail for this page (not on a shop archive it does not cover).
+        return static::prints_trail() ? [] : $markup;
+    }
+
+    /**
+     * Whether SEOPulse has a usable BreadcrumbList for the current request.
+     */
+    protected static function prints_trail(): bool
+    {
+        return (new static())->build_json_ld() !== [];
     }
 
     /**

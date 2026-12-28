@@ -18,7 +18,7 @@ use SEOPulse\Modules\MetaSeo\Archives\ArchiveAnalyzer;
 use SEOPulse\Modules\MetaSeo\Archives\ArchiveSettingsManager;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class SitemapAuthors
@@ -50,7 +50,10 @@ final class SitemapAuthors
         }
 
         // A single author: the author page repeats the blog, and the robots rule already noindexes it.
-        return !(!empty($author['noindex_single_author']) && (new ArchiveAnalyzer($this->archives))->getActiveAuthorCount() <= 1);
+        return !(
+            !empty($author['noindex_single_author']) &&
+            (new ArchiveAnalyzer($this->archives))->getActiveAuthorCount() <= 1
+        );
     }
 
     /**
@@ -74,11 +77,11 @@ final class SitemapAuthors
      */
     public function urls(array $postTypes, int $page, array $options): array
     {
-        $priorities  = ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7', '0.8', '0.9', '1.0'];
+        $priorities = ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7', '0.8', '0.9', '1.0'];
         $frequencies = ['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never'];
-        $priority    = (string) ($options['priority_authors'] ?? '0.3');
-        $changefreq  = (string) ($options['changefreq_authors'] ?? 'weekly');
-        $urls        = [];
+        $priority = (string) ($options['priority_authors'] ?? '0.3');
+        $changefreq = (string) ($options['changefreq_authors'] ?? 'weekly');
+        $urls = [];
 
         foreach ((new \WP_User_Query($this->args($postTypes, $page, self::PER_SITEMAP)))->get_results() as $userId) {
             $link = get_author_posts_url((int) $userId);
@@ -88,9 +91,9 @@ final class SitemapAuthors
             }
 
             $urls[] = [
-                'loc'        => $link,
+                'loc' => $link,
                 'changefreq' => in_array($changefreq, $frequencies, true) ? $changefreq : 'weekly',
-                'priority'   => in_array($priority, $priorities, true) ? $priority : '0.3',
+                'priority' => in_array($priority, $priorities, true) ? $priority : '0.3',
             ];
         }
 
@@ -105,12 +108,12 @@ final class SitemapAuthors
     {
         return [
             'has_published_posts' => [] === $postTypes ? ['post'] : $postTypes,
-            'fields'              => 'ID',
-            'orderby'             => 'ID',
-            'order'               => 'ASC',
-            'number'              => $number,
-            'paged'               => $page,
-            'count_total'         => true,
+            'fields' => 'ID',
+            'orderby' => 'ID',
+            'order' => 'ASC',
+            'number' => $number,
+            'paged' => $page,
+            'count_total' => true,
         ];
     }
 }

@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Engine\Providers;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\MetaSeo\Engine\ContextBag;
@@ -43,27 +43,47 @@ final class ImageProvider implements VariableProviderInterface
         }
 
         return match ($variable) {
-            'name'         => $this->humanize($this->getFilename($attachment)),
-            'filename'     => $this->getFilename($attachment),
-            'title'        => $attachment->post_title,
-            'caption'      => $attachment->post_excerpt,
-            'description'  => $attachment->post_content,
-            'alt'          => (string) get_post_meta($attachment->ID, '_wp_attachment_image_alt', true),
+            'name' => $this->humanize($this->getFilename($attachment)),
+            'filename' => $this->getFilename($attachment),
+            'title' => $attachment->post_title,
+            'caption' => $attachment->post_excerpt,
+            'description' => $attachment->post_content,
+            'alt' => (string) get_post_meta($attachment->ID, '_wp_attachment_image_alt', true),
             'parent_title' => $attachment->post_parent ? get_the_title($attachment->post_parent) : '',
-            default        => null,
+            default => null,
         };
     }
 
     public function getDefinitions(): array
     {
         return [
-            new VariableDefinition('name', __('Image name (humanized file name)', 'seopulse'), 'Blue Running Shoes', 'image'),
-            new VariableDefinition('filename', __('Image file name without extension', 'seopulse'), 'blue-running-shoes', 'image'),
+            new VariableDefinition(
+                'name',
+                __('Image name (humanized file name)', 'seopulse'),
+                'Blue Running Shoes',
+                'image',
+            ),
+            new VariableDefinition(
+                'filename',
+                __('Image file name without extension', 'seopulse'),
+                'blue-running-shoes',
+                'image',
+            ),
             new VariableDefinition('title', __('Image title', 'seopulse'), 'Blue running shoes', 'image'),
             new VariableDefinition('caption', __('Image caption', 'seopulse'), 'Our best seller', 'image'),
-            new VariableDefinition('description', __('Image description', 'seopulse'), 'Side view of the shoes', 'image'),
+            new VariableDefinition(
+                'description',
+                __('Image description', 'seopulse'),
+                'Side view of the shoes',
+                'image',
+            ),
             new VariableDefinition('alt', __('Current alternative text', 'seopulse'), 'Blue running shoes', 'image'),
-            new VariableDefinition('parent_title', __('Title of the post the image is attached to', 'seopulse'), 'Running shoes', 'image'),
+            new VariableDefinition(
+                'parent_title',
+                __('Title of the post the image is attached to', 'seopulse'),
+                'Running shoes',
+                'image',
+            ),
         ];
     }
 

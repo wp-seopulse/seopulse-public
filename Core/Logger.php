@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace SEOPulse\Core;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -32,10 +32,10 @@ class Logger
     /**
      * Log levels (RFC 5424 subset)
      */
-    public const LEVEL_DEBUG   = 'debug';
-    public const LEVEL_INFO    = 'info';
+    public const LEVEL_DEBUG = 'debug';
+    public const LEVEL_INFO = 'info';
     public const LEVEL_WARNING = 'warning';
-    public const LEVEL_ERROR   = 'error';
+    public const LEVEL_ERROR = 'error';
 
     /**
      * Maximum log file size before rotation (10 MB)
@@ -84,10 +84,10 @@ class Logger
      * @var array<string, int>
      */
     private const LEVEL_PRIORITY = [
-        self::LEVEL_DEBUG   => 0,
-        self::LEVEL_INFO    => 1,
+        self::LEVEL_DEBUG => 0,
+        self::LEVEL_INFO => 1,
         self::LEVEL_WARNING => 2,
-        self::LEVEL_ERROR   => 3,
+        self::LEVEL_ERROR => 3,
     ];
 
     /**
@@ -270,18 +270,18 @@ class Logger
     public function countByLevel(int $lines = 2000): array
     {
         $entries = $this->readLastLines($lines);
-        $counts  = [
-            'error'   => 0,
+        $counts = [
+            'error' => 0,
             'warning' => 0,
-            'info'    => 0,
-            'debug'   => 0,
-            'total'   => 0,
+            'info' => 0,
+            'debug' => 0,
+            'total' => 0,
         ];
 
         foreach ($entries as $entry) {
             $lvl = $entry['level'] ?? '';
-            if (isset($counts[ $lvl ])) {
-                ++$counts[ $lvl ];
+            if (isset($counts[$lvl])) {
+                ++$counts[$lvl];
             }
             ++$counts['total'];
         }
@@ -302,41 +302,41 @@ class Logger
         // Build date-keyed map
         $map = [];
         foreach ($entries as $entry) {
-            $ts   = $entry['timestamp'] ?? '';
+            $ts = $entry['timestamp'] ?? '';
             $date = substr($ts, 0, 10); // 'YYYY-MM-DD'
             if ($date === '' || strlen($date) !== 10) {
                 continue;
             }
 
-            if (!isset($map[ $date ])) {
-                $map[ $date ] = [
-                    'date'    => $date,
-                    'total'   => 0,
-                    'error'   => 0,
+            if (!isset($map[$date])) {
+                $map[$date] = [
+                    'date' => $date,
+                    'total' => 0,
+                    'error' => 0,
                     'warning' => 0,
-                    'info'    => 0,
-                    'debug'   => 0,
+                    'info' => 0,
+                    'debug' => 0,
                 ];
             }
 
             $lvl = $entry['level'] ?? '';
-            if (isset($map[ $date ][ $lvl ])) {
-                ++$map[ $date ][ $lvl ];
+            if (isset($map[$date][$lvl])) {
+                ++$map[$date][$lvl];
             }
-            ++$map[ $date ]['total'];
+            ++$map[$date]['total'];
         }
 
         // Build result for last N days
         $result = [];
         for ($i = $days - 1; $i >= 0; $i--) {
-            $date     = gmdate('Y-m-d', strtotime("-{$i} days"));
-            $result[] = $map[ $date ] ?? [
-                'date'    => $date,
-                'total'   => 0,
-                'error'   => 0,
+            $date = gmdate('Y-m-d', strtotime("-{$i} days"));
+            $result[] = $map[$date] ?? [
+                'date' => $date,
+                'total' => 0,
+                'error' => 0,
                 'warning' => 0,
-                'info'    => 0,
-                'debug'   => 0,
+                'info' => 0,
+                'debug' => 0,
             ];
         }
 
@@ -355,8 +355,8 @@ class Logger
 
         foreach ($entries as $entry) {
             $source = $entry['context']['source'] ?? '';
-            if ($source !== '' && !isset($sources[ $source ])) {
-                $sources[ $source ] = true;
+            if ($source !== '' && !isset($sources[$source])) {
+                $sources[$source] = true;
             }
         }
 
@@ -384,13 +384,13 @@ class Logger
             return 0;
         }
 
-        $tsMap   = array_flip($timestamps);
-        $kept    = [];
+        $tsMap = array_flip($timestamps);
+        $kept = [];
         $deleted = 0;
 
         foreach ($lines as $line) {
             $entry = json_decode($line, true);
-            if (is_array($entry) && isset($tsMap[ $entry['timestamp'] ?? '' ])) {
+            if (is_array($entry) && isset($tsMap[$entry['timestamp'] ?? ''])) {
                 ++$deleted;
                 // Remove from map so each timestamp can match multiple entries
                 continue;
@@ -415,7 +415,7 @@ class Logger
     {
         return [
             'max_file_size' => $this->maxFileSize,
-            'max_files'     => $this->maxFiles,
+            'max_files' => $this->maxFiles,
         ];
     }
 
@@ -469,7 +469,7 @@ class Logger
         $this->legacyChecked = true;
 
         // Legacy file name is its own rotation base: seopulse.log, seopulse.log.1, ...
-        foreach (array_merge([''], array_map(static fn (int $i): string => '.' . $i, range(1, 20))) as $suffix) {
+        foreach (array_merge([''], array_map(static fn(int $i): string => '.' . $i, range(1, 20))) as $suffix) {
             $old = $legacy . $suffix;
             $new = $target . $suffix;
 
@@ -495,7 +495,7 @@ class Logger
     private function log(string $level, string $message, array $context): void
     {
         // Skip if below minimum level
-        if ((self::LEVEL_PRIORITY[ $level ] ?? 0) < (self::LEVEL_PRIORITY[ $this->minLevel ] ?? 0)) {
+        if ((self::LEVEL_PRIORITY[$level] ?? 0) < (self::LEVEL_PRIORITY[$this->minLevel] ?? 0)) {
             return;
         }
 
@@ -512,9 +512,9 @@ class Logger
         $entry = wp_json_encode(
             [
                 'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
-                'level'     => $level,
-                'message'   => $message,
-                'context'   => $context,
+                'level' => $level,
+                'message' => $message,
+                'context' => $context,
             ],
             JSON_UNESCAPED_SLASHES,
         );
@@ -536,7 +536,7 @@ class Logger
     private function getLogDir(): string
     {
         if ($this->logDir === null) {
-            $upload       = wp_upload_dir(null, false);
+            $upload = wp_upload_dir(null, false);
             $this->logDir = rtrim($upload['basedir'], '/\\') . '/seopulse-logs';
         }
 
@@ -563,7 +563,8 @@ class Logger
                 // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
                 file_put_contents(
                     $htaccess,
-                    "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n\tOrder allow,deny\n\tDeny from all\n</IfModule>\n",
+                    "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n<IfModule "
+                        . "!mod_authz_core.c>\n\tOrder allow,deny\n\tDeny from all\n</IfModule>\n",
                 );
             }
 

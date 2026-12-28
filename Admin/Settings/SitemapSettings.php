@@ -224,7 +224,6 @@ class SitemapSettings implements ExecuteHooksAdmin
                 'postTypes' => $post_types,
             ],
         );
-
     }
 
     /**

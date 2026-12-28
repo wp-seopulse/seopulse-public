@@ -16,7 +16,7 @@ declare(strict_types=1);
 namespace SEOPulse\Services\Migration;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Abstracts\AbstractMigrator;
@@ -31,12 +31,12 @@ use SEOPulse\Core\Constants\Options;
 class AIOSeoMigrator extends AbstractMigrator
 {
     // ── AIOSEO wp_options keys ────────────────────
-    private const AI_OPTIONS         = 'aioseo_options';
+    private const AI_OPTIONS = 'aioseo_options';
     private const AI_OPTIONS_DYNAMIC = 'aioseo_options_dynamic';
 
     // ── Custom table names (without $wpdb->prefix) ─
-    private const AI_TABLE_POSTS     = 'aioseo_posts';
-    private const AI_TABLE_TERMS     = 'aioseo_terms';
+    private const AI_TABLE_POSTS = 'aioseo_posts';
+    private const AI_TABLE_TERMS = 'aioseo_terms';
     private const AI_TABLE_REDIRECTS = 'aioseo_redirects'; // Pro only
 
     // ── AIOSEO image type slugs ───────────────────
@@ -59,10 +59,7 @@ class AIOSeoMigrator extends AbstractMigrator
      */
     protected function getPluginSlugs(): array
     {
-        return [
-            'all-in-one-seo-pack/all_in_one_seo_pack.php',
-            'all-in-one-seo-pack-pro/all_in_one_seo_pack.php',
-        ];
+        return ['all-in-one-seo-pack/all_in_one_seo_pack.php', 'all-in-one-seo-pack-pro/all_in_one_seo_pack.php'];
     }
 
     /**
@@ -106,7 +103,7 @@ class AIOSeoMigrator extends AbstractMigrator
     protected function scanGlobalOptions(): array
     {
         $modules = [];
-        $opts    = $this->getOptions();
+        $opts = $this->getOptions();
 
         if (!empty($opts['searchAppearance']['global'])) {
             $modules['meta_seo_global'] = count($opts['searchAppearance']['global']);
@@ -120,10 +117,12 @@ class AIOSeoMigrator extends AbstractMigrator
             $modules['sitemap'] = 1;
         }
 
-        $verif_count = count(array_filter(
-            ['google', 'bing', 'baidu', 'yandex'],
-            fn (string $k): bool => !empty($opts['webmasterTools'][$k]),
-        ));
+        $verif_count = count(
+            array_filter(
+                ['google', 'bing', 'baidu', 'yandex'],
+                fn(string $k): bool => !empty($opts['webmasterTools'][$k]),
+            ),
+        );
 
         if ($verif_count > 0) {
             $modules['verification'] = $verif_count;
@@ -179,28 +178,30 @@ class AIOSeoMigrator extends AbstractMigrator
         }
 
         $repository = new \SEOPulse\Modules\Redirections\RedirectRepository();
-        $skipped    = [];
-        $created    = 0;
+        $skipped = [];
+        $created = 0;
 
         if (!$repository->tableExists()) {
             $skipped['unavailable'] = $this->countRedirectRows();
         } else {
-            $table  = $wpdb->prefix . self::AI_TABLE_REDIRECTS;
+            $table = $wpdb->prefix . self::AI_TABLE_REDIRECTS;
             $offset = 0;
-            $slice  = 500;
+            $slice = 500;
 
             do {
                 /** @var list<array<string, mixed>> $rows */
+                // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
                 $rows = (array) $wpdb->get_results(
                     $wpdb->prepare("SELECT * FROM {$table} ORDER BY id LIMIT %d OFFSET %d", $slice, $offset),
                     ARRAY_A,
                 );
+                // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
                 foreach ($rows as $row) {
                     $converted = AioseoRedirectRule::from($row);
 
                     if ([] === $converted['rules']) {
-                        $skipped[ $converted['skipped'] ] = ($skipped[ $converted['skipped'] ] ?? 0) + 1;
+                        $skipped[$converted['skipped']] = ($skipped[$converted['skipped']] ?? 0) + 1;
                         continue;
                     }
 
@@ -228,7 +229,7 @@ class AIOSeoMigrator extends AbstractMigrator
                     if ('created' === $outcome) {
                         ++$created;
                     } else {
-                        $skipped[ $outcome ] = ($skipped[ $outcome ] ?? 0) + 1;
+                        $skipped[$outcome] = ($skipped[$outcome] ?? 0) + 1;
                     }
                 }
 
@@ -252,7 +253,8 @@ class AIOSeoMigrator extends AbstractMigrator
 
         $table = $wpdb->prefix . self::AI_TABLE_REDIRECTS;
 
-        return (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table}"); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        return (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table}");
     }
 
     /**
@@ -273,30 +275,33 @@ class AIOSeoMigrator extends AbstractMigrator
         $current = get_option(Options::SITEMAP, []);
 
         if (!empty($current) && !$overwrite) {
-            $result['warnings'][] = __('Sitemap settings already configured — skipped (overwrite disabled).', 'seopulse');
+            $result['warnings'][] = __(
+                'Sitemap settings already configured — skipped (overwrite disabled).',
+                'seopulse',
+            );
 
             return;
         }
 
-        $mapped  = [];
+        $mapped = [];
         $sitemap = $opts['sitemap'] ?? [];
 
         // ── Post types ──────────────────────────────
-        $cpt_cfg  = $sitemap['postTypes']['postTypes'] ?? [];
-        $cpt_all  = !empty($cpt_cfg['all']);
+        $cpt_cfg = $sitemap['postTypes']['postTypes'] ?? [];
+        $cpt_all = !empty($cpt_cfg['all']);
         $cpt_list = array_flip((array) ($cpt_cfg['included'] ?? []));
 
         foreach (get_post_types(['public' => true], 'names') as $cpt) {
-            $mapped['enable_' . $cpt] = ($cpt_all || isset($cpt_list[$cpt])) ? 1 : 0;
+            $mapped['enable_' . $cpt] = $cpt_all || isset($cpt_list[$cpt]) ? 1 : 0;
         }
 
         // ── Taxonomies ──────────────────────────────
-        $tax_cfg  = $sitemap['taxonomies']['taxonomies'] ?? [];
-        $tax_all  = !empty($tax_cfg['all']);
+        $tax_cfg = $sitemap['taxonomies']['taxonomies'] ?? [];
+        $tax_all = !empty($tax_cfg['all']);
         $tax_list = array_flip((array) ($tax_cfg['included'] ?? []));
 
         foreach (get_taxonomies(['public' => true], 'names') as $tax) {
-            $mapped['enable_' . $tax] = ($tax_all || isset($tax_list[$tax])) ? 1 : 0;
+            $mapped['enable_' . $tax] = $tax_all || isset($tax_list[$tax]) ? 1 : 0;
         }
 
         if (!empty($mapped)) {
@@ -320,10 +325,8 @@ class AIOSeoMigrator extends AbstractMigrator
         $table = $wpdb->prefix . self::AI_TABLE_POSTS;
 
         /** @var array<string, mixed>|null $row */
-        $row = $wpdb->get_row(
-            $wpdb->prepare("SELECT * FROM {$table} WHERE post_id = %d LIMIT 1", $post_id),
-            ARRAY_A,
-        );
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
+        $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE post_id = %d LIMIT 1", $post_id), ARRAY_A);
 
         if (empty($row)) {
             return 0;
@@ -333,7 +336,7 @@ class AIOSeoMigrator extends AbstractMigrator
 
         // ── Focus keyword (primary keyphrase) ──
         $kw_primary = $this->extractPrimaryKeyphrase((string) ($row['keyphrases'] ?? ''));
-        $imported  += $this->importFocusKeyword($post_id, $kw_primary, $overwrite);
+        $imported += $this->importFocusKeyword($post_id, $kw_primary, $overwrite);
 
         // ── Additional keyphrases (AIOSEO Pro) ──
         $secondary = $this->extractSecondaryKeyphrases((string) ($row['keyphrases'] ?? ''));
@@ -342,11 +345,11 @@ class AIOSeoMigrator extends AbstractMigrator
         }
 
         // ── SEO score ──
-        $score     = isset($row['seo_score']) ? (string) $row['seo_score'] : '';
+        $score = isset($row['seo_score']) ? (string) $row['seo_score'] : '';
         $imported += $this->importScore($post_id, $score, $overwrite);
 
         // ── SEO meta (title, desc, OG, Twitter, canonical, robots) ──
-        $seo_data  = $this->buildSeoData($row);
+        $seo_data = $this->buildSeoData($row);
         $imported += $this->importSeoMetaData($post_id, $seo_data, $overwrite);
 
         // ── Primary category ──
@@ -382,7 +385,7 @@ class AIOSeoMigrator extends AbstractMigrator
             // Legacy format: already an array
             $this->cachedOptions = $raw;
         } else {
-            $decoded             = json_decode((string) $raw, true);
+            $decoded = json_decode((string) $raw, true);
             $this->cachedOptions = is_array($decoded) ? $decoded : [];
         }
 
@@ -404,14 +407,14 @@ class AIOSeoMigrator extends AbstractMigrator
      */
     private function importMetaSeoGlobal(array &$result, bool $overwrite): void
     {
-        $opts   = $this->getOptions();
+        $opts = $this->getOptions();
         $global = $opts['searchAppearance']['global'] ?? [];
         $social = $opts['social'] ?? [];
         $mapped = [];
 
         // ── Titles / description ────────────────────
         if (!empty($global)) {
-            $mapped['title']       = (string) ($global['siteTitle'] ?? '');
+            $mapped['title'] = (string) ($global['siteTitle'] ?? '');
             $mapped['description'] = (string) ($global['metaDescription'] ?? '');
 
             $sep = (string) ($global['separator'] ?? '');
@@ -431,10 +434,10 @@ class AIOSeoMigrator extends AbstractMigrator
                 $result['warnings'][] = __('Open Graph (Facebook) was disabled in AIOSEO.', 'seopulse');
             }
 
-            $mapped['og_title']       = (string) ($fb['defaultTitle'] ?? '');
+            $mapped['og_title'] = (string) ($fb['defaultTitle'] ?? '');
             $mapped['og_description'] = (string) ($fb['defaultDescription'] ?? '');
-            $mapped['og_image']       = (string) ($fb['defaultImageUrl'] ?? '');
-            $mapped['og_type']        = 'website';
+            $mapped['og_image'] = (string) ($fb['defaultImageUrl'] ?? '');
+            $mapped['og_type'] = 'website';
 
             // Organisation name from schema settings
             $org = (string) ($global['schema']['organizationName'] ?? '');
@@ -451,7 +454,7 @@ class AIOSeoMigrator extends AbstractMigrator
         }
 
         // Drop empty values to avoid overwriting existing data with blank strings
-        $mapped = array_filter($mapped, static fn ($v): bool => $v !== '');
+        $mapped = array_filter($mapped, static fn($v): bool => $v !== '');
 
         $this->mergeIntoOption(
             Options::META_SEO_GLOBAL,
@@ -471,7 +474,7 @@ class AIOSeoMigrator extends AbstractMigrator
      */
     private function importAioseoVerificationCodes(array &$result, bool $overwrite): void
     {
-        $opts  = $this->getOptions();
+        $opts = $this->getOptions();
         $tools = $opts['webmasterTools'] ?? [];
 
         if (empty($tools)) {
@@ -479,10 +482,10 @@ class AIOSeoMigrator extends AbstractMigrator
         }
 
         $codes_map = [
-            'google'  => 'google_verification',
-            'bing'    => 'bing_verification',
-            'baidu'   => 'baidu_verification',
-            'yandex'  => 'yandex_verification',
+            'google' => 'google_verification',
+            'bing' => 'bing_verification',
+            'baidu' => 'baidu_verification',
+            'yandex' => 'yandex_verification',
         ];
 
         $this->importVerificationCodes($codes_map, $tools, $overwrite, $result);
@@ -575,13 +578,13 @@ class AIOSeoMigrator extends AbstractMigrator
             return '';
         }
 
-        $parts   = [];
+        $parts = [];
         $parts[] = !empty($row['robots_noindex']) ? 'noindex' : 'index';
         $parts[] = !empty($row['robots_nofollow']) ? 'nofollow' : 'follow';
 
         $adv_map = [
-            'robots_noarchive'    => 'noarchive',
-            'robots_nosnippet'    => 'nosnippet',
+            'robots_noarchive' => 'noarchive',
+            'robots_nosnippet' => 'nosnippet',
             'robots_noimageindex' => 'noimageindex',
         ];
 
@@ -619,7 +622,7 @@ class AIOSeoMigrator extends AbstractMigrator
         return match ($type) {
             self::AI_IMG_CUSTOM => $custom_url,
             self::AI_IMG_ATTACH => $attach_url,
-            default             => '',
+            default => '',
         };
     }
 
@@ -659,16 +662,15 @@ class AIOSeoMigrator extends AbstractMigrator
         }
 
         $decoded = json_decode($json, true);
-        $extra   = $decoded['extra'] ?? [];
+        $extra = $decoded['extra'] ?? [];
 
         if (!is_array($extra)) {
             return [];
         }
 
-        return array_values(array_filter(
-            array_column($extra, 'keyphrase'),
-            static fn ($kw): bool => $kw !== '' && $kw !== null,
-        ));
+        return array_values(
+            array_filter(array_column($extra, 'keyphrase'), static fn($kw): bool => $kw !== '' && $kw !== null),
+        );
     }
 
     /**
@@ -734,6 +736,7 @@ class AIOSeoMigrator extends AbstractMigrator
         }
 
         /** @var array<int, array<string, mixed>> $rows */
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
         $rows = $wpdb->get_results("SELECT * FROM {$table}", ARRAY_A);
 
         if (empty($rows)) {
@@ -747,8 +750,8 @@ class AIOSeoMigrator extends AbstractMigrator
         $imported_count = 0;
 
         foreach ($rows as $row) {
-            $term_id  = (int) ($row['term_id']  ?? 0);
-            $taxonomy = (string) ($row['taxonomy']  ?? '');
+            $term_id = (int) ($row['term_id'] ?? 0);
+            $taxonomy = (string) ($row['taxonomy'] ?? '');
 
             if ($term_id <= 0 || $taxonomy === '') {
                 continue;
@@ -759,7 +762,7 @@ class AIOSeoMigrator extends AbstractMigrator
             }
 
             // Verify the term still exists (could have been deleted since AIOSEO stored it)
-            if (!get_term($term_id, $taxonomy) instanceof \WP_Term) {
+            if (!(get_term($term_id, $taxonomy) instanceof \WP_Term)) {
                 continue;
             }
 
@@ -771,7 +774,7 @@ class AIOSeoMigrator extends AbstractMigrator
 
         if ($imported_count > 0) {
             $result['options_imported'][] = 'term_meta';
-            $result['warnings'][]         = sprintf(
+            $result['warnings'][] = sprintf(
                 /* translators: %d: number of term meta fields imported */
                 __('%d taxonomy term meta fields imported.', 'seopulse'),
                 $imported_count,
@@ -805,16 +808,16 @@ class AIOSeoMigrator extends AbstractMigrator
         }
 
         // ── Robots ──────────────────────────────────
-        $has_noindex  = !empty($row['robots_noindex']);
+        $has_noindex = !empty($row['robots_noindex']);
         $has_nofollow = !empty($row['robots_nofollow']);
-        $adv          = array_filter([
-            'noarchive'    => !empty($row['robots_noarchive']),
-            'nosnippet'    => !empty($row['robots_nosnippet']),
+        $adv = array_filter([
+            'noarchive' => !empty($row['robots_noarchive']),
+            'nosnippet' => !empty($row['robots_nosnippet']),
             'noimageindex' => !empty($row['robots_noimageindex']),
         ]);
 
         if ($has_noindex || $has_nofollow || !empty($adv)) {
-            $parts   = [];
+            $parts = [];
             $parts[] = $has_noindex ? 'noindex' : 'index';
             $parts[] = $has_nofollow ? 'nofollow' : 'follow';
 
@@ -831,9 +834,9 @@ class AIOSeoMigrator extends AbstractMigrator
         }
 
         $og_img = $this->resolveImageUrl(
-            (string) ($row['og_image_type']       ?? ''),
-            (string) ($row['og_image_url']         ?? ''),
-            (string) ($row['og_image_custom_url']  ?? ''),
+            (string) ($row['og_image_type'] ?? ''),
+            (string) ($row['og_image_url'] ?? ''),
+            (string) ($row['og_image_custom_url'] ?? ''),
         );
         if ($og_img !== '') {
             $data['og_image'] = esc_url_raw($og_img);

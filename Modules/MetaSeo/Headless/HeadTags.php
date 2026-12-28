@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Ready-to-render <head> tags for headless payloads.
  *
@@ -11,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Headless;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -31,8 +32,8 @@ final class HeadTags
     public static function build(array $payload): array
     {
         $tags = [];
-        $og   = (array) ($payload['og'] ?? []);
-        $tw   = (array) ($payload['twitter'] ?? []);
+        $og = (array) ($payload['og'] ?? []);
+        $tw = (array) ($payload['twitter'] ?? []);
 
         if (self::filled($payload['title'] ?? null)) {
             $tags[] = ['tag' => 'title', 'content' => (string) $payload['title']];
@@ -42,7 +43,7 @@ final class HeadTags
             $tags,
             self::meta('name', [
                 'description' => $payload['description'] ?? null,
-                'robots'      => $payload['robots'] ?? null,
+                'robots' => $payload['robots'] ?? null,
             ]),
             self::links('canonical', [$payload['canonical'] ?? null]),
         );
@@ -52,16 +53,16 @@ final class HeadTags
         $tags = array_merge(
             $tags,
             self::meta('property', [
-                'og:title'        => $og['title'] ?? null,
-                'og:description'  => $og['description'] ?? null,
-                'og:url'          => $og['url'] ?? null,
-                'og:site_name'    => $og['site_name'] ?? null,
-                'og:type'         => $og['type'] ?? null,
-                'og:locale'       => $og['locale'] ?? null,
-                'og:image'        => $image['url'] ?? null,
-                'og:image:width'  => $image['width'] ?? null,
+                'og:title' => $og['title'] ?? null,
+                'og:description' => $og['description'] ?? null,
+                'og:url' => $og['url'] ?? null,
+                'og:site_name' => $og['site_name'] ?? null,
+                'og:type' => $og['type'] ?? null,
+                'og:locale' => $og['locale'] ?? null,
+                'og:image' => $image['url'] ?? null,
+                'og:image:width' => $image['width'] ?? null,
                 'og:image:height' => $image['height'] ?? null,
-                'og:image:alt'    => $image['alt'] ?? null,
+                'og:image:alt' => $image['alt'] ?? null,
             ]),
         );
 
@@ -72,22 +73,22 @@ final class HeadTags
         $tags = array_merge(
             $tags,
             self::meta('property', [
-                'product:price:amount'   => $product['price_amount'] ?? null,
+                'product:price:amount' => $product['price_amount'] ?? null,
                 'product:price:currency' => $product['price_currency'] ?? null,
-                'product:availability'   => $product['availability'] ?? null,
+                'product:availability' => $product['availability'] ?? null,
             ]),
             self::meta('property', [
                 'article:published_time' => $article['published_time'] ?? null,
-                'article:modified_time'  => $article['modified_time'] ?? null,
-                'article:author'         => $article['author'] ?? null,
+                'article:modified_time' => $article['modified_time'] ?? null,
+                'article:author' => $article['author'] ?? null,
             ]),
             self::meta('name', [
-                'twitter:card'        => $tw['card'] ?? null,
-                'twitter:site'        => $tw['site'] ?? null,
-                'twitter:creator'     => $tw['creator'] ?? null,
-                'twitter:title'       => $tw['title'] ?? null,
+                'twitter:card' => $tw['card'] ?? null,
+                'twitter:site' => $tw['site'] ?? null,
+                'twitter:creator' => $tw['creator'] ?? null,
+                'twitter:title' => $tw['title'] ?? null,
                 'twitter:description' => $tw['description'] ?? null,
-                'twitter:image'       => $tw['image'] ?? null,
+                'twitter:image' => $tw['image'] ?? null,
             ]),
             self::verification($payload['verification'] ?? null),
             self::links('prev', [$payload['pagination']['prev'] ?? null]),
@@ -97,11 +98,11 @@ final class HeadTags
         foreach ((array) ($payload['alternates'] ?? []) as $alternate) {
             if (is_array($alternate) && self::filled($alternate['url'] ?? null)) {
                 $tags[] = [
-                    'tag'   => 'link',
+                    'tag' => 'link',
                     'attrs' => [
-                        'rel'      => 'alternate',
+                        'rel' => 'alternate',
                         'hreflang' => (string) ($alternate['hreflang'] ?? ''),
-                        'href'     => (string) $alternate['url'],
+                        'href' => (string) $alternate['url'],
                     ],
                 ];
             }
@@ -109,7 +110,10 @@ final class HeadTags
 
         if (!empty($payload['schema']['@graph'])) {
             // HEX flags keep "</script>" inside a string from closing the tag when printed as HTML.
-            $json = wp_json_encode($payload['schema'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            $json = wp_json_encode(
+                $payload['schema'],
+                JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            );
 
             if (is_string($json)) {
                 $tags[] = ['tag' => 'script', 'attrs' => ['type' => 'application/ld+json'], 'content' => $json];
@@ -131,7 +135,10 @@ final class HeadTags
 
         foreach (is_array($entries) ? $entries : [] as $entry) {
             if (is_array($entry) && self::filled($entry['name'] ?? null) && self::filled($entry['content'] ?? null)) {
-                $tags[] = ['tag' => 'meta', 'attrs' => ['name' => (string) $entry['name'], 'content' => (string) $entry['content']]];
+                $tags[] = [
+                    'tag' => 'meta',
+                    'attrs' => ['name' => (string) $entry['name'], 'content' => (string) $entry['content']],
+                ];
             }
         }
 

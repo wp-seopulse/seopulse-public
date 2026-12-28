@@ -34,7 +34,7 @@ declare(strict_types=1);
 namespace SEOPulse\Core\Text;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class KeywordMatcher
@@ -44,8 +44,16 @@ final class KeywordMatcher
 
     /** Letters that Unicode does not decompose. */
     private const SPECIAL = [
-        "\u{153}" => 'oe', "\u{E6}" => 'ae', "\u{DF}" => 'ss', "\u{F8}" => 'o', "\u{111}" => 'd',
-        "\u{F0}" => 'd', "\u{FE}" => 'th', "\u{142}" => 'l', "\u{131}" => 'i', "\u{133}" => 'ij',
+        "\u{153}" => 'oe',
+        "\u{E6}" => 'ae',
+        "\u{DF}" => 'ss',
+        "\u{F8}" => 'o',
+        "\u{111}" => 'd',
+        "\u{F0}" => 'd',
+        "\u{FE}" => 'th',
+        "\u{142}" => 'l',
+        "\u{131}" => 'i',
+        "\u{133}" => 'ij',
         "\u{3C2}" => "\u{3C3}",
     ];
 
@@ -98,7 +106,7 @@ final class KeywordMatcher
      */
     public static function setStemLanguage(string $lang): string
     {
-        $previous           = self::$stemLanguage;
+        $previous = self::$stemLanguage;
         self::$stemLanguage = in_array($lang, ['fr', 'en'], true) ? $lang : '';
 
         return $previous;
@@ -128,14 +136,14 @@ final class KeywordMatcher
 
     private static function stemOf(string $word, string $lang): string
     {
-        if (isset(self::$stemCache[ $lang ][ $word ])) {
-            return self::$stemCache[ $lang ][ $word ];
+        if (isset(self::$stemCache[$lang][$word])) {
+            return self::$stemCache[$lang][$word];
         }
-        if (count(self::$stemCache[ $lang ] ?? []) > 50000) {
-            self::$stemCache[ $lang ] = [];
+        if (count(self::$stemCache[$lang] ?? []) > 50000) {
+            self::$stemCache[$lang] = [];
         }
 
-        return self::$stemCache[ $lang ][ $word ] = Stemmer::stem($word, $lang);
+        return self::$stemCache[$lang][$word] = Stemmer::stem($word, $lang);
     }
 
     /**
@@ -164,11 +172,11 @@ final class KeywordMatcher
         }
 
         $words = explode(' ', $normText);
-        $kw    = explode(' ', $normKeyword);
-        $soft  = self::isSoft();
-        $lang  = $stem ? self::$stemLanguage : '';
-        $stems = $lang !== '' ? array_map(static fn (string $w): string => self::stemOf($w, $lang), $kw) : [];
-        $n     = count($kw);
+        $kw = explode(' ', $normKeyword);
+        $soft = self::isSoft();
+        $lang = $stem ? self::$stemLanguage : '';
+        $stems = $lang !== '' ? array_map(static fn(string $w): string => self::stemOf($w, $lang), $kw) : [];
+        $n = count($kw);
         $count = 0;
 
         for ($i = 0, $max = count($words) - $n; $i <= $max; $i++) {
@@ -198,18 +206,18 @@ final class KeywordMatcher
             return $pos === false ? -1 : $pos;
         }
 
-        $words  = explode(' ', $normText);
-        $kw     = explode(' ', $normKeyword);
-        $soft   = self::isSoft();
-        $lang   = $stem ? self::$stemLanguage : '';
-        $stems  = $lang !== '' ? array_map(static fn (string $w): string => self::stemOf($w, $lang), $kw) : [];
+        $words = explode(' ', $normText);
+        $kw = explode(' ', $normKeyword);
+        $soft = self::isSoft();
+        $lang = $stem ? self::$stemLanguage : '';
+        $stems = $lang !== '' ? array_map(static fn(string $w): string => self::stemOf($w, $lang), $kw) : [];
         $offset = 0;
 
         for ($i = 0, $max = count($words) - count($kw); $i <= $max; $i++) {
             if (self::matchesAt($words, $kw, $i, $soft, $lang, $stems)) {
                 return $offset;
             }
-            $offset += mb_strlen($words[ $i ]) + 1;
+            $offset += mb_strlen($words[$i]) + 1;
         }
 
         return -1;
@@ -220,17 +228,23 @@ final class KeywordMatcher
      * @param list<string> $kw
      * @param list<string> $kwStems Stem of each keyword word (empty when stems are not compared).
      */
-    private static function matchesAt(array $words, array $kw, int $at, bool $soft, string $lang = '', array $kwStems = []): bool
-    {
+    private static function matchesAt(
+        array $words,
+        array $kw,
+        int $at,
+        bool $soft,
+        string $lang = '',
+        array $kwStems = [],
+    ): bool {
         foreach ($kw as $j => $word) {
-            $candidate = $words[ $at + $j ];
+            $candidate = $words[$at + $j];
             if ($candidate === $word) {
                 continue;
             }
             if ($soft && self::softEquals($candidate, $word)) {
                 continue;
             }
-            if ($lang !== '' && self::stemOf($candidate, $lang) === $kwStems[ $j ]) {
+            if ($lang !== '' && self::stemOf($candidate, $lang) === $kwStems[$j]) {
                 continue;
             }
 
@@ -249,14 +263,17 @@ final class KeywordMatcher
             return false;
         }
 
-        if (in_array($candidate, [ $word . 's', $word . 'x', $word . 'es' ], true)) {
+        if (in_array($candidate, [$word . 's', $word . 'x', $word . 'es'], true)) {
             return true;
         }
 
-        foreach ([ 'es', 's', 'x' ] as $ending) {
+        foreach (['es', 's', 'x'] as $ending) {
             $len = mb_strlen($ending);
-            if (mb_substr($word, -$len) === $ending && mb_strlen($word) - $len >= 3
-                && $candidate === mb_substr($word, 0, mb_strlen($word) - $len)) {
+            if (
+                mb_substr($word, -$len) === $ending &&
+                mb_strlen($word) - $len >= 3 &&
+                $candidate === mb_substr($word, 0, mb_strlen($word) - $len)
+            ) {
                 return true;
             }
         }
@@ -275,7 +292,7 @@ final class KeywordMatcher
         }
 
         if (self::$diacritics === null) {
-            $map               = require __DIR__ . '/diacritics-map.php';
+            $map = require __DIR__ . '/diacritics-map.php';
             self::$diacritics = is_array($map) ? $map : [];
         }
 

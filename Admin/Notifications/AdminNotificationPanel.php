@@ -30,7 +30,7 @@ use SEOPulse\Modules\MetaSeo\Archives\ArchiveSettingsManager;
 use SEOPulse\Services\ImageAltFiller;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -41,27 +41,27 @@ final class AdminNotificationPanel
     /**
      * Severity levels (ordered by priority, aligned with dashboard)
      */
-    public const SEVERITY_CRITICAL  = 'critical';
-    public const SEVERITY_BLOCKER   = 'blocker';
+    public const SEVERITY_CRITICAL = 'critical';
+    public const SEVERITY_BLOCKER = 'blocker';
     public const SEVERITY_QUICK_WIN = 'quick_win';
-    public const SEVERITY_WARNING   = 'warning';
-    public const SEVERITY_INFO      = 'info';
-    public const SEVERITY_SUCCESS   = 'success';
+    public const SEVERITY_WARNING = 'warning';
+    public const SEVERITY_INFO = 'info';
+    public const SEVERITY_SUCCESS = 'success';
 
     /**
      * Notification categories
      */
     public const TYPE_NEEDS_IMPROVEMENT = 'needs_improvement';
-    public const TYPE_HTTPS             = 'https';
-    public const TYPE_SETUP             = 'setup';
-    public const TYPE_MODULE            = 'module';
-    public const TYPE_CONTENT           = 'content';
-    public const TYPE_SITEMAP           = 'sitemap';
-    public const TYPE_INDEXATION        = 'indexation';
+    public const TYPE_HTTPS = 'https';
+    public const TYPE_SETUP = 'setup';
+    public const TYPE_MODULE = 'module';
+    public const TYPE_CONTENT = 'content';
+    public const TYPE_SITEMAP = 'sitemap';
+    public const TYPE_INDEXATION = 'indexation';
     // Q2 types
-    public const TYPE_IMAGE_SEO      = 'image_seo';
+    public const TYPE_IMAGE_SEO = 'image_seo';
     public const TYPE_IMAGE_SEO_BULK = 'image_seo_bulk';
-    public const TYPE_INDEXING       = 'instant_indexing';
+    public const TYPE_INDEXING = 'instant_indexing';
 
     /**
      * User meta key storing the list of dismissed notification IDs.
@@ -182,23 +182,17 @@ final class AdminNotificationPanel
 
         if (!empty($dismissed)) {
             $notifications = array_values(
-                array_filter(
-                    $notifications,
-                    static function (array $notification) use ($dismissed): bool {
-                        return self::is_undismissable((string) ($notification['severity'] ?? ''))
-                            || !in_array($notification['id'], $dismissed, true);
-                    },
-                ),
+                array_filter($notifications, static function (array $notification) use ($dismissed): bool {
+                    return self::is_undismissable((string) ($notification['severity'] ?? '')) ||
+                        !in_array($notification['id'], $dismissed, true);
+                }),
             );
         }
 
         // Sort by severity weight
-        usort(
-            $notifications,
-            static function (array $a, array $b): int {
-                return self::severity_weight($a['severity']) - self::severity_weight($b['severity']);
-            },
-        );
+        usort($notifications, static function (array $a, array $b): int {
+            return self::severity_weight($a['severity']) - self::severity_weight($b['severity']);
+        });
 
         return $notifications;
     }
@@ -226,12 +220,12 @@ final class AdminNotificationPanel
      * repeated as a second notification.
      */
     private const QUICK_WIN_COVERED_BY = [
-        'setup_incomplete'       => ['setup_incomplete'],
-        'no_https'               => ['no_https'],
+        'setup_incomplete' => ['setup_incomplete'],
+        'no_https' => ['no_https'],
         'sitemap_not_configured' => ['sitemap_disabled', 'sitemap_not_configured'],
-        'missing_meta_desc'      => ['missing_meta_desc'],
-        'needs_improvement'      => ['needs_improvement'],
-        'image_seo_missing_alt'  => ['image_seo_missing_alt', 'image_seo_bulk_alt'],
+        'missing_meta_desc' => ['missing_meta_desc'],
+        'needs_improvement' => ['needs_improvement'],
+        'image_seo_missing_alt' => ['image_seo_missing_alt', 'image_seo_bulk_alt'],
     ];
 
     /**
@@ -252,8 +246,8 @@ final class AdminNotificationPanel
      * Notification ids that already cover a technical check (by its `key`).
      */
     private const HEALTH_CHECK_COVERED_BY = [
-        'https'              => ['no_https'],
-        'sitemap'            => ['sitemap_disabled', 'sitemap_not_configured'],
+        'https' => ['no_https'],
+        'sitemap' => ['sitemap_disabled', 'sitemap_not_configured'],
         'archive_indexation' => ['indexation_archives'],
     ];
 
@@ -266,10 +260,10 @@ final class AdminNotificationPanel
      */
     private static function check_health_checks(array $existing): array
     {
-        $summary  = self::dashboard_summary();
-        $taken    = array_column($existing, 'id');
+        $summary = self::dashboard_summary();
+        $taken = array_column($existing, 'id');
         $statuses = ['fail' => self::SEVERITY_CRITICAL, 'warn' => self::SEVERITY_WARNING];
-        $out      = [];
+        $out = [];
 
         foreach ((array) ($summary['health_checks'] ?? []) as $check) {
             if (!is_array($check) || !isset($statuses[(string) ($check['status'] ?? '')])) {
@@ -282,15 +276,15 @@ final class AdminNotificationPanel
             }
 
             $notification = [
-                'id'       => 'health_' . $key,
-                'type'     => self::TYPE_INDEXATION,
+                'id' => 'health_' . $key,
+                'type' => self::TYPE_INDEXATION,
                 'severity' => $statuses[(string) $check['status']],
-                'title'    => (string) ($check['label'] ?? ''),
-                'message'  => (string) ($check['detail'] ?? ''),
-                'icon'     => (string) ($check['icon'] ?? 'dashicons-admin-tools'),
+                'title' => (string) ($check['label'] ?? ''),
+                'message' => (string) ($check['detail'] ?? ''),
+                'icon' => (string) ($check['icon'] ?? 'dashicons-admin-tools'),
             ];
             if (!empty($check['action_url'])) {
-                $notification['action_url']   = (string) $check['action_url'];
+                $notification['action_url'] = (string) $check['action_url'];
                 $notification['action_label'] = __('View', 'seopulse');
             }
             $out[] = $notification;
@@ -315,11 +309,11 @@ final class AdminNotificationPanel
 
         $severities = [
             'critical' => self::SEVERITY_CRITICAL,
-            'high'     => self::SEVERITY_WARNING,
-            'medium'   => self::SEVERITY_QUICK_WIN,
+            'high' => self::SEVERITY_WARNING,
+            'medium' => self::SEVERITY_QUICK_WIN,
         ];
         $taken = array_column($existing, 'id');
-        $out   = [];
+        $out = [];
 
         foreach ((array) ($summary['top_quick_wins'] ?? []) as $win) {
             if (!is_array($win) || !isset($severities[(string) ($win['priority'] ?? '')])) {
@@ -335,15 +329,15 @@ final class AdminNotificationPanel
             }
 
             $notification = [
-                'id'       => 'quick_win_' . $key,
-                'type'     => self::TYPE_CONTENT,
+                'id' => 'quick_win_' . $key,
+                'type' => self::TYPE_CONTENT,
                 'severity' => $severities[(string) $win['priority']],
-                'title'    => (string) ($win['label'] ?? ''),
-                'message'  => (string) ($win['description'] ?? ''),
-                'icon'     => 'dashicons-' . preg_replace('/^dashicons-/', '', (string) ($win['icon'] ?? 'lightbulb')),
+                'title' => (string) ($win['label'] ?? ''),
+                'message' => (string) ($win['description'] ?? ''),
+                'icon' => 'dashicons-' . preg_replace('/^dashicons-/', '', (string) ($win['icon'] ?? 'lightbulb')),
             ];
             if (!empty($win['action_url'])) {
-                $notification['action_url']   = (string) $win['action_url'];
+                $notification['action_url'] = (string) $win['action_url'];
                 $notification['action_label'] = __('View', 'seopulse');
             }
             $out[] = $notification;
@@ -368,13 +362,16 @@ final class AdminNotificationPanel
 
         return [
             [
-                'id'           => 'setup_incomplete',
-                'type'         => self::TYPE_SETUP,
-                'severity'     => self::SEVERITY_BLOCKER,
-                'title'        => __('Complete the setup wizard', 'seopulse'),
-                'message'      => __('SEOPulse needs initial configuration to work properly. Run the wizard to set up your SEO in a few clicks.', 'seopulse'),
-                'icon'         => 'dashicons-admin-tools',
-                'action_url'   => admin_url('admin.php?page=seopulse-setup-wizard'),
+                'id' => 'setup_incomplete',
+                'type' => self::TYPE_SETUP,
+                'severity' => self::SEVERITY_BLOCKER,
+                'title' => __('Complete the setup wizard', 'seopulse'),
+                'message' => __(
+                    'SEOPulse needs initial configuration to work properly. Run the wizard to set up your SEO in a few clicks.',
+                    'seopulse',
+                ),
+                'icon' => 'dashicons-admin-tools',
+                'action_url' => admin_url('admin.php?page=seopulse-setup-wizard'),
                 'action_label' => __('Start Setup', 'seopulse'),
             ],
         ];
@@ -399,12 +396,15 @@ final class AdminNotificationPanel
 
         return [
             [
-                'id'       => 'no_https',
-                'type'     => self::TYPE_HTTPS,
+                'id' => 'no_https',
+                'type' => self::TYPE_HTTPS,
                 'severity' => self::SEVERITY_BLOCKER,
-                'title'    => __('Switch your site to HTTPS', 'seopulse'),
-                'message'  => __('Search engines penalize non-secure sites. HTTPS is required for good SEO and user trust.', 'seopulse'),
-                'icon'     => 'dashicons-lock',
+                'title' => __('Switch your site to HTTPS', 'seopulse'),
+                'message' => __(
+                    'Search engines penalize non-secure sites. HTTPS is required for good SEO and user trust.',
+                    'seopulse',
+                ),
+                'icon' => 'dashicons-lock',
             ],
         ];
     }
@@ -417,19 +417,23 @@ final class AdminNotificationPanel
     private static function check_sitemap(): array
     {
         $module_active = Kernel::isModuleEnabled('sitemap');
-        $page_slug  = self::get_module_page_slug('sitemap');
-        $action_url = $page_slug !== null ? admin_url('admin.php?page=' . $page_slug) : admin_url('admin.php?page=seopulse');
+        $page_slug = self::get_module_page_slug('sitemap');
+        $action_url =
+            $page_slug !== null ? admin_url('admin.php?page=' . $page_slug) : admin_url('admin.php?page=seopulse');
 
         if (!$module_active) {
             return [
                 [
-                    'id'           => 'sitemap_disabled',
-                    'type'         => self::TYPE_SITEMAP,
-                    'severity'     => self::SEVERITY_QUICK_WIN,
-                    'title'        => __('Enable your XML sitemap', 'seopulse'),
-                    'message'      => __('A sitemap helps search engines discover all your pages. Enable the Sitemap module to get started.', 'seopulse'),
-                    'icon'         => 'dashicons-networking',
-                    'action_url'   => $action_url,
+                    'id' => 'sitemap_disabled',
+                    'type' => self::TYPE_SITEMAP,
+                    'severity' => self::SEVERITY_QUICK_WIN,
+                    'title' => __('Enable your XML sitemap', 'seopulse'),
+                    'message' => __(
+                        'A sitemap helps search engines discover all your pages. Enable the Sitemap module to get started.',
+                        'seopulse',
+                    ),
+                    'icon' => 'dashicons-networking',
+                    'action_url' => $action_url,
                     'action_label' => __('Enable', 'seopulse'),
                 ],
             ];
@@ -439,13 +443,16 @@ final class AdminNotificationPanel
         if (empty($settings)) {
             return [
                 [
-                    'id'           => 'sitemap_not_configured',
-                    'type'         => self::TYPE_SITEMAP,
-                    'severity'     => self::SEVERITY_QUICK_WIN,
-                    'title'        => __('Configure your sitemap', 'seopulse'),
-                    'message'      => __('The Sitemap module is active but not yet configured. Set it up so search engines can find your content.', 'seopulse'),
-                    'icon'         => 'dashicons-networking',
-                    'action_url'   => $action_url,
+                    'id' => 'sitemap_not_configured',
+                    'type' => self::TYPE_SITEMAP,
+                    'severity' => self::SEVERITY_QUICK_WIN,
+                    'title' => __('Configure your sitemap', 'seopulse'),
+                    'message' => __(
+                        'The Sitemap module is active but not yet configured. Set it up so search engines can find your content.',
+                        'seopulse',
+                    ),
+                    'icon' => 'dashicons-networking',
+                    'action_url' => $action_url,
                     'action_label' => __('Configure', 'seopulse'),
                 ],
             ];
@@ -461,14 +468,14 @@ final class AdminNotificationPanel
      */
     private static function check_indexation(): array
     {
-        $manager  = new ArchiveSettingsManager();
+        $manager = new ArchiveSettingsManager();
         $settings = $manager->getAll();
 
         $search_robots = $settings['search']['robots'] ?? '';
-        $date_robots   = $settings['date']['robots'] ?? '';
+        $date_robots = $settings['date']['robots'] ?? '';
 
         $search_noindex = str_contains($search_robots, 'noindex');
-        $date_noindex   = str_contains($date_robots, 'noindex');
+        $date_noindex = str_contains($date_robots, 'noindex');
 
         if ($search_noindex && $date_noindex) {
             return [];
@@ -484,17 +491,20 @@ final class AdminNotificationPanel
 
         return [
             [
-                'id'           => 'indexation_archives',
-                'type'         => self::TYPE_INDEXATION,
-                'severity'     => self::SEVERITY_QUICK_WIN,
-                'title'        => __('Prevent duplicate content from archives', 'seopulse'),
-                'message'      => sprintf(
+                'id' => 'indexation_archives',
+                'type' => self::TYPE_INDEXATION,
+                'severity' => self::SEVERITY_QUICK_WIN,
+                'title' => __('Prevent duplicate content from archives', 'seopulse'),
+                'message' => sprintf(
                     /* translators: %s: comma-separated list of archive types */
-                    __('Your %s are indexable by search engines, which can cause duplicate content issues. Set them to noindex.', 'seopulse'),
+                    __(
+                        'Your %s are indexable by search engines, which can cause duplicate content issues. Set them to noindex.',
+                        'seopulse',
+                    ),
                     implode(', ', $issues),
                 ),
-                'icon'         => 'dashicons-visibility',
-                'action_url'   => admin_url('admin.php?page=seopulse-meta-seo'),
+                'icon' => 'dashicons-visibility',
+                'action_url' => admin_url('admin.php?page=seopulse-meta-seo'),
                 'action_label' => __('Fix indexation', 'seopulse'),
             ],
         ];
@@ -518,8 +528,8 @@ final class AdminNotificationPanel
      */
     private static function check_modules(): array
     {
-        $modules       = ModuleManager::instance()->getDefinitionsForUI();
-        $enabled       = get_option(Options::MODULES_ENABLED, []);
+        $modules = ModuleManager::instance()->getDefinitionsForUI();
+        $enabled = get_option(Options::MODULES_ENABLED, []);
         $notifications = [];
 
         if (!is_array($enabled)) {
@@ -532,31 +542,32 @@ final class AdminNotificationPanel
                 continue;
             }
 
-            $is_enabled = !isset($enabled[ $key ]) || (bool) $enabled[ $key ];
+            $is_enabled = !isset($enabled[$key]) || (bool) $enabled[$key];
 
             if (!$is_enabled) {
-                $page_slug  = self::get_module_page_slug($key);
-                $action_url = $page_slug !== null
-                    ? admin_url('admin.php?page=' . $page_slug)
-                    : admin_url('admin.php?page=seopulse');
+                $page_slug = self::get_module_page_slug($key);
+                $action_url =
+                    $page_slug !== null
+                        ? admin_url('admin.php?page=' . $page_slug)
+                        : admin_url('admin.php?page=seopulse');
 
                 $notifications[] = [
-                    'id'           => 'module_disabled_' . sanitize_key($key),
-                    'type'         => self::TYPE_MODULE,
-                    'severity'     => self::SEVERITY_INFO,
-                    'title'        => sprintf(
+                    'id' => 'module_disabled_' . sanitize_key($key),
+                    'type' => self::TYPE_MODULE,
+                    'severity' => self::SEVERITY_INFO,
+                    'title' => sprintf(
                         /* translators: %s: module name */
                         __('Module disabled: %s', 'seopulse'),
                         $module['label'],
                     ),
-                    'message'      => sprintf(
+                    'message' => sprintf(
                         /* translators: 1: module label, 2: module description */
                         __('The module "%1$s" is currently disabled. %2$s', 'seopulse'),
                         $module['label'],
                         $module['description'] ?? '',
                     ),
-                    'icon'         => $module['icon'] ?? 'dashicons-admin-plugins',
-                    'action_url'   => $action_url,
+                    'icon' => $module['icon'] ?? 'dashicons-admin-plugins',
+                    'action_url' => $action_url,
                     'action_label' => __('Enable module', 'seopulse'),
                 ];
             }
@@ -594,11 +605,11 @@ final class AdminNotificationPanel
 
         return [
             [
-                'id'           => 'needs_improvement',
-                'type'         => self::TYPE_NEEDS_IMPROVEMENT,
-                'severity'     => $severity,
-                'title'        => __('Improve low-scoring content', 'seopulse'),
-                'message'      => sprintf(
+                'id' => 'needs_improvement',
+                'type' => self::TYPE_NEEDS_IMPROVEMENT,
+                'severity' => $severity,
+                'title' => __('Improve low-scoring content', 'seopulse'),
+                'message' => sprintf(
                     /* translators: %d: number of posts with low scores */
                     _n(
                         '%d post scores below 60. Open it in the editor and follow the recommendations to improve ranking.',
@@ -608,8 +619,8 @@ final class AdminNotificationPanel
                     ),
                     $count,
                 ),
-                'icon'         => 'dashicons-edit',
-                'action_url'   => admin_url('edit.php'),
+                'icon' => 'dashicons-edit',
+                'action_url' => admin_url('edit.php'),
                 'action_label' => __('Review posts', 'seopulse'),
             ],
         ];
@@ -645,11 +656,11 @@ final class AdminNotificationPanel
 
         return [
             [
-                'id'           => 'missing_meta_desc',
-                'type'         => self::TYPE_CONTENT,
-                'severity'     => self::SEVERITY_QUICK_WIN,
-                'title'        => __('Add missing meta descriptions', 'seopulse'),
-                'message'      => sprintf(
+                'id' => 'missing_meta_desc',
+                'type' => self::TYPE_CONTENT,
+                'severity' => self::SEVERITY_QUICK_WIN,
+                'title' => __('Add missing meta descriptions', 'seopulse'),
+                'message' => sprintf(
                     /* translators: %d: number of posts missing meta descriptions */
                     _n(
                         '%d published post has no meta description. Adding one improves click-through rates from search results.',
@@ -659,8 +670,8 @@ final class AdminNotificationPanel
                     ),
                     $count,
                 ),
-                'icon'         => 'dashicons-editor-help',
-                'action_url'   => admin_url('edit.php'),
+                'icon' => 'dashicons-editor-help',
+                'action_url' => admin_url('edit.php'),
                 'action_label' => __('Add descriptions', 'seopulse'),
             ],
         ];
@@ -698,11 +709,11 @@ final class AdminNotificationPanel
 
         return [
             [
-                'id'           => 'image_seo_missing_alt',
-                'type'         => self::TYPE_IMAGE_SEO,
-                'severity'     => $severity,
-                'title'        => __('Images missing alt text', 'seopulse'),
-                'message'      => sprintf(
+                'id' => 'image_seo_missing_alt',
+                'type' => self::TYPE_IMAGE_SEO,
+                'severity' => $severity,
+                'title' => __('Images missing alt text', 'seopulse'),
+                'message' => sprintf(
                     /* translators: %d: number of posts with images missing alt text */
                     _n(
                         '%d post has images without alt text. Alt text improves accessibility and image SEO.',
@@ -712,8 +723,8 @@ final class AdminNotificationPanel
                     ),
                     $missing_alt,
                 ),
-                'icon'         => 'dashicons-format-image',
-                'action_url'   => admin_url('admin.php?page=seopulse-images#tab=diagnostic'),
+                'icon' => 'dashicons-format-image',
+                'action_url' => admin_url('admin.php?page=seopulse-images#tab=diagnostic'),
                 'action_label' => __('View issues', 'seopulse'),
             ],
         ];
@@ -730,7 +741,7 @@ final class AdminNotificationPanel
      */
     private static function check_image_seo_bulk(): array
     {
-        $filler      = new ImageAltFiller();
+        $filler = new ImageAltFiller();
         $diagnostics = $filler->get_diagnostics();
 
         if ($diagnostics['missing_alt'] <= 10) {
@@ -739,17 +750,20 @@ final class AdminNotificationPanel
 
         return [
             [
-                'id'           => 'image_seo_bulk_alt',
-                'type'         => self::TYPE_IMAGE_SEO_BULK,
-                'severity'     => self::SEVERITY_QUICK_WIN,
-                'title'        => __('Bulk image alt text missing', 'seopulse'),
-                'message'      => sprintf(
+                'id' => 'image_seo_bulk_alt',
+                'type' => self::TYPE_IMAGE_SEO_BULK,
+                'severity' => self::SEVERITY_QUICK_WIN,
+                'title' => __('Bulk image alt text missing', 'seopulse'),
+                'message' => sprintf(
                     /* translators: %d: number of images missing alt text in media library */
-                    __('%d images in your media library have no alt text. Run an audit to fix them in bulk.', 'seopulse'),
+                    __(
+                        '%d images in your media library have no alt text. Run an audit to fix them in bulk.',
+                        'seopulse',
+                    ),
                     $diagnostics['missing_alt'],
                 ),
-                'icon'         => 'dashicons-images-alt2',
-                'action_url'   => admin_url('admin.php?page=seopulse-images#tab=diagnostic'),
+                'icon' => 'dashicons-images-alt2',
+                'action_url' => admin_url('admin.php?page=seopulse-images#tab=diagnostic'),
                 'action_label' => __('Audit images', 'seopulse'),
             ],
         ];
@@ -764,13 +778,13 @@ final class AdminNotificationPanel
     private static function severity_weight(string $severity): int
     {
         return match ($severity) {
-            self::SEVERITY_CRITICAL  => 0,
-            self::SEVERITY_BLOCKER   => 0,
+            self::SEVERITY_CRITICAL => 0,
+            self::SEVERITY_BLOCKER => 0,
             self::SEVERITY_QUICK_WIN => 1,
-            self::SEVERITY_WARNING   => 2,
-            self::SEVERITY_INFO      => 3,
-            self::SEVERITY_SUCCESS   => 4,
-            default                  => 99,
+            self::SEVERITY_WARNING => 2,
+            self::SEVERITY_INFO => 3,
+            self::SEVERITY_SUCCESS => 4,
+            default => 99,
         };
     }
 
@@ -780,14 +794,14 @@ final class AdminNotificationPanel
     private static function get_module_page_slug(string $key): ?string
     {
         return match ($key) {
-            'analytics'    => 'seopulse-analytics',
-            'local_seo'    => 'seopulse-local-seo',
-            'meta_seo'     => 'seopulse-meta-seo',
-            'images'       => 'seopulse-images',
-            'monitor_404'  => 'seopulse-404-monitor',
+            'analytics' => 'seopulse-analytics',
+            'local_seo' => 'seopulse-local-seo',
+            'meta_seo' => 'seopulse-meta-seo',
+            'images' => 'seopulse-images',
+            'monitor_404' => 'seopulse-404-monitor',
             'redirections' => 'seopulse-redirections',
-            'sitemap'      => 'seopulse-sitemap',
-            default        => null,
+            'sitemap' => 'seopulse-sitemap',
+            default => null,
         };
     }
 }

@@ -104,7 +104,7 @@ final class AdminPageContent
                             esc_html__('The %s module is currently disabled.', 'seopulse'),
                             '<strong>' . esc_html($definition->label) . '</strong>',
                         );
-        ?>
+                ?>
             </p>
             <label class="seopulse-module-page__enable-toggle">
                 <input type="checkbox" class="seopulse-module-page__enable-input"
@@ -115,7 +115,7 @@ final class AdminPageContent
         </div>
     </div>
 </div>
-<?php
+        <?php
     }
     /**
      * Renders the adminHeader.

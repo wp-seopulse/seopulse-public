@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Streaming XML sitemap page packer.
  *
@@ -33,8 +34,13 @@ final class SitemapXmlPacker
      * @param callable(mixed): string $render
      * @return array<int, mixed>
      */
-    public function getPage(iterable $items, callable $render, string $header, string $footer, int $requestedPage): array
-    {
+    public function getPage(
+        iterable $items,
+        callable $render,
+        string $header,
+        string $footer,
+        int $requestedPage,
+    ): array {
         $requestedPage = max(1, $requestedPage);
         foreach ($this->iteratePages($items, $render, $header, $footer) as $pageNumber => $pageItems) {
             if ($pageNumber === $requestedPage) {

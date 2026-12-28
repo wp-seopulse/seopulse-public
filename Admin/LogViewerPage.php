@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace SEOPulse\Admin;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Contracts\ExecuteHooksAdmin;
@@ -87,14 +87,18 @@ class LogViewerPage implements ExecuteHooksAdmin
             $asset['version'],
         );
 
-        $logger      = seopulse_get_service('Logger');
+        $logger = seopulse_get_service('Logger');
         $dailyCounts = $logger instanceof Logger ? $logger->getDailyCounts(7) : [];
-        $sources     = $logger instanceof Logger ? $logger->getDistinctSources() : [];
-        $retention   = $logger instanceof Logger ? $logger->getRetentionSettings() : ['max_file_size' => 5242880, 'max_files' => 5];
-        $fileSize    = $logger instanceof Logger ? $logger->getFileSize() : 0;
+        $sources = $logger instanceof Logger ? $logger->getDistinctSources() : [];
+        $retention =
+            $logger instanceof Logger
+                ? $logger->getRetentionSettings()
+                : ['max_file_size' => 5242880, 'max_files' => 5];
+        $fileSize = $logger instanceof Logger ? $logger->getFileSize() : 0;
 
         // Current filter
-        $level_filter   = isset($_GET['level']) ? sanitize_text_field(wp_unslash($_GET['level'])) : '';
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing flag, or the nonce is verified by the caller.
+        $level_filter = isset($_GET['level']) ? sanitize_text_field(wp_unslash($_GET['level'])) : '';
         $allowed_levels = ['', Logger::LEVEL_DEBUG, Logger::LEVEL_INFO, Logger::LEVEL_WARNING, Logger::LEVEL_ERROR];
         if (!in_array($level_filter, $allowed_levels, true)) {
             $level_filter = '';
@@ -102,28 +106,26 @@ class LogViewerPage implements ExecuteHooksAdmin
 
         // Initial entries for SSR-like fast paint
         $all_entries = $logger instanceof Logger ? $logger->readLastLines(500, $level_filter ?: null) : [];
-        $entries     = array_values(array_reverse($all_entries));
-        $paged       = array_slice($entries, 0, 50);
-        $counts      = $logger instanceof Logger ? $logger->countByLevel(500) : ['error' => 0, 'warning' => 0, 'info' => 0, 'debug' => 0];
+        $entries = array_values(array_reverse($all_entries));
+        $paged = array_slice($entries, 0, 50);
+        $counts =
+            $logger instanceof Logger
+                ? $logger->countByLevel(500)
+                : ['error' => 0, 'warning' => 0, 'info' => 0, 'debug' => 0];
 
-        wp_localize_script(
-            'seopulse-logs-viewer',
-            'seopulseLogs',
-            [
-                'restUrl'        => rest_url('seopulse/v1/logs'),
-                'nonce'          => wp_create_nonce('wp_rest'),
-                'pluginUrl'      => SEOPULSE_PLUGIN_URL,
-                'dailyCounts'    => $dailyCounts,
-                'sources'        => $sources,
-                'settings'       => $retention,
-                'initialEntries' => $paged,
-                'initialTotal'   => count($entries),
-                'initialCounts'  => $counts,
-                'fileSize'       => $fileSize,
-                'levelFilter'    => $level_filter,
-            ],
-        );
-
+        wp_localize_script('seopulse-logs-viewer', 'seopulseLogs', [
+            'restUrl' => rest_url('seopulse/v1/logs'),
+            'nonce' => wp_create_nonce('wp_rest'),
+            'pluginUrl' => SEOPULSE_PLUGIN_URL,
+            'dailyCounts' => $dailyCounts,
+            'sources' => $sources,
+            'settings' => $retention,
+            'initialEntries' => $paged,
+            'initialTotal' => count($entries),
+            'initialCounts' => $counts,
+            'fileSize' => $fileSize,
+            'levelFilter' => $level_filter,
+        ]);
     }
 
     /**
@@ -166,7 +168,7 @@ class LogViewerPage implements ExecuteHooksAdmin
 
         foreach ($submenu['seopulse'] as $index => $item) {
             if (($item[2] ?? '') === $this->page_slug) {
-                $submenu['seopulse'][ $index ][4] = trim(($item[4] ?? '') . ' hidden');
+                $submenu['seopulse'][$index][4] = trim(($item[4] ?? '') . ' hidden');
             }
         }
     }
@@ -212,7 +214,10 @@ class LogViewerPage implements ExecuteHooksAdmin
 
         // Clear action
         if (isset($_POST['seopulse_clear_logs'])) {
-            if (!isset($_POST['_wpnonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpnonce'])), 'seopulse_clear_logs')) {
+            if (
+                !isset($_POST['_wpnonce']) ||
+                !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpnonce'])), 'seopulse_clear_logs')
+            ) {
                 wp_die(esc_html__('Security check failed.', 'seopulse'));
             }
 
@@ -222,17 +227,20 @@ class LogViewerPage implements ExecuteHooksAdmin
             }
 
             wp_safe_redirect(admin_url('admin.php?page=' . $this->page_slug . '&cleared=1'));
-            exit;
+            exit();
         }
 
         // Export action
         if (isset($_POST['seopulse_export_logs'])) {
-            if (!isset($_POST['_wpnonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpnonce'])), 'seopulse_export_logs')) {
+            if (
+                !isset($_POST['_wpnonce']) ||
+                !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpnonce'])), 'seopulse_export_logs')
+            ) {
                 wp_die(esc_html__('Security check failed.', 'seopulse'));
             }
 
             $logger = seopulse_get_service('Logger');
-            if (!$logger instanceof Logger) {
+            if (!($logger instanceof Logger)) {
                 return;
             }
 
@@ -242,7 +250,7 @@ class LogViewerPage implements ExecuteHooksAdmin
             header('Content-Disposition: attachment; filename="seopulse-logs-' . gmdate('Y-m-d') . '.log"');
             header('Content-Length: ' . strlen($contents));
             echo esc_html($contents);
-            exit;
+            exit();
         }
     }
 
@@ -258,7 +266,7 @@ class LogViewerPage implements ExecuteHooksAdmin
         }
 
         $logger = seopulse_get_service('Logger');
-        if (!$logger instanceof Logger) {
+        if (!($logger instanceof Logger)) {
             echo '<div class="wrap"><h1>' . esc_html__('Logs', 'seopulse') . '</h1>';
             echo '<p>' . esc_html__('Logger service is not available.', 'seopulse') . '</p></div>';
 
@@ -309,12 +317,12 @@ class LogViewerPage implements ExecuteHooksAdmin
         }
 
         $logger = seopulse_get_service('Logger');
-        if (!$logger instanceof Logger) {
+        if (!($logger instanceof Logger)) {
             return 0;
         }
 
         $entries = $logger->readLastLines(500, Logger::LEVEL_ERROR);
-        $count   = 0;
+        $count = 0;
 
         foreach ($entries as $entry) {
             if (($entry['timestamp'] ?? '') > $last_seen) {

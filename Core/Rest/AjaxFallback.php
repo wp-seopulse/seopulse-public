@@ -20,14 +20,14 @@ declare(strict_types=1);
 namespace SEOPulse\Core\Rest;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class AjaxFallback
 {
-    public const ACTION    = 'seopulse_rest';
+    public const ACTION = 'seopulse_rest';
     public const NAMESPACE = '/seopulse/v1';
-    public const SCRIPT    = 'assets/js/seopulse-rest-fallback.js';
+    public const SCRIPT = 'assets/js/seopulse-rest-fallback.js';
 
     private const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
@@ -71,12 +71,12 @@ final class AjaxFallback
         }
 
         $config = [
-            'url'   => admin_url('admin-ajax.php'),
+            'url' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('wp_rest'),
         ];
 
-        $inline = 'window.seopulseRestFallback = ' . wp_json_encode($config) . ";\n"
-            . (string) file_get_contents($file);
+        $inline =
+            'window.seopulseRestFallback = ' . wp_json_encode($config) . ";\n" . (string) file_get_contents($file);
 
         if (wp_add_inline_script('wp-api-fetch', $inline, 'after')) {
             self::$printed = true;
@@ -92,7 +92,12 @@ final class AjaxFallback
     {
         $route = '/' . ltrim(trim($route), '/');
 
-        if (str_contains($route, '..') || str_contains($route, '\\') || str_contains($route, '?') || str_contains($route, '#')) {
+        if (
+            str_contains($route, '..') ||
+            str_contains($route, '\\') ||
+            str_contains($route, '?') ||
+            str_contains($route, '#')
+        ) {
             return null;
         }
 
@@ -143,10 +148,14 @@ final class AjaxFallback
         }
 
         // phpcs:disable WordPress.Security.NonceVerification.Missing -- checked above.
-        $route  = self::clean_route(isset($_POST['route']) ? (string) wp_unslash($_POST['route']) : '');
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated by the callee.
+        $route = self::clean_route(isset($_POST['route']) ? (string) wp_unslash($_POST['route']) : '');
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated by the callee.
         $method = self::clean_method(isset($_POST['method']) ? (string) wp_unslash($_POST['method']) : 'GET');
-        $query  = self::decode_object(isset($_POST['query']) ? (string) wp_unslash($_POST['query']) : '');
-        $body   = self::decode_object(isset($_POST['body']) ? (string) wp_unslash($_POST['body']) : '');
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated by the callee.
+        $query = self::decode_object(isset($_POST['query']) ? (string) wp_unslash($_POST['query']) : '');
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated by the callee.
+        $body = self::decode_object(isset($_POST['body']) ? (string) wp_unslash($_POST['body']) : '');
         // phpcs:enable
 
         if (null === $route || null === $method) {
@@ -163,8 +172,8 @@ final class AjaxFallback
         }
 
         $response = rest_do_request($request);
-        $server   = rest_get_server();
-        $data     = $server->response_to_data($response, false);
+        $server = rest_get_server();
+        $data = $server->response_to_data($response, false);
 
         wp_send_json($data, $response->get_status());
     }

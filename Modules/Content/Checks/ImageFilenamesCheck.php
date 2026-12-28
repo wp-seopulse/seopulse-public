@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content\Checks;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\Content\CheckResult;
@@ -38,7 +38,7 @@ class ImageFilenamesCheck implements ContentCheck
     {
         preg_match_all('/<img[^>]+>/i', $context->content, $imgMatches);
 
-        $imageCount              = count($imgMatches[0]);
+        $imageCount = count($imgMatches[0]);
         $nonDescriptiveFilenames = 0;
 
         foreach ($imgMatches[0] as $imgTag) {
@@ -59,9 +59,9 @@ class ImageFilenamesCheck implements ContentCheck
                 [],
                 [
                     [
-                        'type'             => 'image_filenames',
-                        'priority'         => 'low',
-                        'message'          => sprintf(
+                        'type' => 'image_filenames',
+                        'priority' => 'low',
+                        'message' => sprintf(
                             /* translators: %d: number of images with non-descriptive filenames */
                             _n(
                                 '%d image has a non-descriptive filename (e.g. IMG_001, Screenshot).',
@@ -71,7 +71,10 @@ class ImageFilenamesCheck implements ContentCheck
                             ),
                             $nonDescriptiveFilenames,
                         ),
-                        'action'           => __('Rename image files with descriptive, keyword-rich names before uploading', 'seopulse'),
+                        'action' => __(
+                            'Rename image files with descriptive, keyword-rich names before uploading',
+                            'seopulse',
+                        ),
                         'estimated_impact' => 3,
                     ],
                 ],

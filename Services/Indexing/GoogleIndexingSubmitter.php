@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace SEOPulse\Services\Indexing;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Constants\Options;
@@ -133,22 +133,17 @@ class GoogleIndexingSubmitter implements IndexingServiceInterface
 
         $type = $action === 'deleted' ? 'URL_DELETED' : 'URL_UPDATED';
 
-        $response = wp_remote_post(
-            self::ENDPOINT,
-            [
-                'timeout' => 15,
-                'headers' => [
-                    'Authorization' => 'Bearer ' . $token,
-                    'Content-Type'  => 'application/json',
-                ],
-                'body'    => wp_json_encode(
-                    [
-                        'url'  => $url,
-                        'type' => $type,
-                    ],
-                ),
+        $response = wp_remote_post(self::ENDPOINT, [
+            'timeout' => 15,
+            'headers' => [
+                'Authorization' => 'Bearer ' . $token,
+                'Content-Type' => 'application/json',
             ],
-        );
+            'body' => wp_json_encode([
+                'url' => $url,
+                'type' => $type,
+            ]),
+        ]);
 
         if (is_wp_error($response)) {
             return [
@@ -205,9 +200,7 @@ class GoogleIndexingSubmitter implements IndexingServiceInterface
                 break;
             }
 
-            if (in_array('VideoObject', $types, true)
-                && self::containsBroadcastEvent($node['publication'] ?? null)
-            ) {
+            if (in_array('VideoObject', $types, true) && self::containsBroadcastEvent($node['publication'] ?? null)) {
                 $eligible = true;
                 break;
             }
@@ -239,19 +232,12 @@ class GoogleIndexingSubmitter implements IndexingServiceInterface
 
         $post_id = !empty($context['post_id']) ? (int) $context['post_id'] : url_to_postid($url);
         $post = $post_id > 0 ? get_post($post_id) : null;
-        $removal_ready = !($post instanceof \WP_Post)
-            || !is_post_publicly_viewable($post)
-            || self::postHasNoindex($post);
+        $removal_ready =
+            !($post instanceof \WP_Post) || !is_post_publicly_viewable($post) || self::postHasNoindex($post);
 
         // Google requires a 404/410 or noindex page before a removal request.
         // Integrations may confirm a noindex state for a still-public post.
-        return (bool) apply_filters(
-            'seopulse_google_indexing_removal_ready',
-            $removal_ready,
-            $url,
-            $context,
-            $post,
-        );
+        return (bool) apply_filters('seopulse_google_indexing_removal_ready', $removal_ready, $url, $context, $post);
     }
 
     /** Check the post-level SEOPulse robots directive for noindex. */
@@ -266,14 +252,11 @@ class GoogleIndexingSubmitter implements IndexingServiceInterface
     /** Normalize compact and absolute Schema.org type identifiers. */
     private static function normalizeSchemaTypes($types): array
     {
-        return array_map(
-            static function ($type): string {
-                $type = trim((string) $type);
+        return array_map(static function ($type): string {
+            $type = trim((string) $type);
 
-                return preg_replace('~^.*[/#]~', '', $type) ?? $type;
-            },
-            (array) $types,
-        );
+            return preg_replace('~^.*[/#]~', '', $type) ?? $type;
+        }, (array) $types);
     }
 
     /** Recursively detect BroadcastEvent inside the VideoObject publication node. */
@@ -339,7 +322,7 @@ class GoogleIndexingSubmitter implements IndexingServiceInterface
         }
 
         $private_key = (string) $credentials['private_key'];
-        $encryption  = new DataEncryption();
+        $encryption = new DataEncryption();
 
         try {
             $encrypted_key = $encryption->encrypt($private_key);
@@ -356,10 +339,10 @@ class GoogleIndexingSubmitter implements IndexingServiceInterface
         }
 
         $settings = $this->getSettings();
-        $settings[ self::CRED_OPTION ] = [
+        $settings[self::CRED_OPTION] = [
             'client_email' => sanitize_email($credentials['client_email']),
-            'private_key'  => $encrypted_key,
-            'project_id'   => sanitize_text_field($credentials['project_id'] ?? ''),
+            'private_key' => $encrypted_key,
+            'project_id' => sanitize_text_field($credentials['project_id'] ?? ''),
         ];
 
         // This settings blob holds Google's private key — never autoload it.
@@ -367,7 +350,7 @@ class GoogleIndexingSubmitter implements IndexingServiceInterface
 
         if (!$updated) {
             $persisted = $this->getSettings();
-            if (($persisted[ self::CRED_OPTION ]['private_key'] ?? '') !== $encrypted_key) {
+            if (($persisted[self::CRED_OPTION]['private_key'] ?? '') !== $encrypted_key) {
                 $this->logCredentialError('credential_persistence_failed');
 
                 return false;
@@ -376,8 +359,8 @@ class GoogleIndexingSubmitter implements IndexingServiceInterface
 
         $this->credentials_cache = [
             'client_email' => sanitize_email($credentials['client_email']),
-            'private_key'  => $private_key,
-            'project_id'   => sanitize_text_field($credentials['project_id'] ?? ''),
+            'private_key' => $private_key,
+            'project_id' => sanitize_text_field($credentials['project_id'] ?? ''),
         ];
         $this->credentials_loaded = true;
         delete_transient(self::TOKEN_TRANSIENT);
@@ -451,8 +434,9 @@ class GoogleIndexingSubmitter implements IndexingServiceInterface
                     $encrypted_cached = '';
                 }
 
-                if ($encryption->isAuthenticated($encrypted_cached)
-                    && set_transient(self::TOKEN_TRANSIENT, $encrypted_cached, self::LEGACY_TOKEN_TTL)
+                if (
+                    $encryption->isAuthenticated($encrypted_cached) &&
+                    set_transient(self::TOKEN_TRANSIENT, $encrypted_cached, self::LEGACY_TOKEN_TTL)
                 ) {
                     return $cached;
                 }
@@ -474,16 +458,13 @@ class GoogleIndexingSubmitter implements IndexingServiceInterface
             return null;
         }
 
-        $response = wp_remote_post(
-            self::TOKEN_URL,
-            [
-                'timeout' => 10,
-                'body'    => [
-                    'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-                    'assertion'  => $jwt,
-                ],
+        $response = wp_remote_post(self::TOKEN_URL, [
+            'timeout' => 10,
+            'body' => [
+                'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+                'assertion' => $jwt,
             ],
-        );
+        ]);
 
         if (is_wp_error($response)) {
             $this->logTokenError('HTTP transport error (' . sanitize_key($response->get_error_code()) . ').');
@@ -500,7 +481,7 @@ class GoogleIndexingSubmitter implements IndexingServiceInterface
             return null;
         }
 
-        $token   = $body['access_token'];
+        $token = $body['access_token'];
         $expires = (int) ($body['expires_in'] ?? 3600);
 
         // Cache for slightly less than the token lifetime.
@@ -533,7 +514,7 @@ class GoogleIndexingSubmitter implements IndexingServiceInterface
 
         $this->credentials_loaded = true;
         $settings = $this->getSettings();
-        $stored   = $settings[ self::CRED_OPTION ] ?? [];
+        $stored = $settings[self::CRED_OPTION] ?? [];
 
         if (!is_array($stored)) {
             $this->logCredentialError('credentials_structure_invalid');
@@ -541,9 +522,9 @@ class GoogleIndexingSubmitter implements IndexingServiceInterface
             return null;
         }
 
-        $email       = sanitize_email((string) ($stored['client_email'] ?? ''));
-        $stored_key  = (string) ($stored['private_key'] ?? '');
-        $project_id  = sanitize_text_field((string) ($stored['project_id'] ?? ''));
+        $email = sanitize_email((string) ($stored['client_email'] ?? ''));
+        $stored_key = (string) ($stored['private_key'] ?? '');
+        $project_id = sanitize_text_field((string) ($stored['project_id'] ?? ''));
 
         if ($email === '' || $stored_key === '') {
             return null;
@@ -584,16 +565,16 @@ class GoogleIndexingSubmitter implements IndexingServiceInterface
         }
 
         if (
-            $needs_migration
-            && !$this->persistEncryptedPrivateKey($email, $project_id, $stored_key, $private_key, $encryption)
+            $needs_migration &&
+            !$this->persistEncryptedPrivateKey($email, $project_id, $stored_key, $private_key, $encryption)
         ) {
             return null;
         }
 
         $this->credentials_cache = [
             'client_email' => $email,
-            'private_key'  => $private_key,
-            'project_id'   => $project_id,
+            'private_key' => $private_key,
+            'project_id' => $project_id,
         ];
 
         return $this->credentials_cache;
@@ -624,9 +605,7 @@ class GoogleIndexingSubmitter implements IndexingServiceInterface
         }
 
         $settings = $this->getSettings();
-        $stored = is_array($settings[ self::CRED_OPTION ] ?? null)
-            ? $settings[ self::CRED_OPTION ]
-            : [];
+        $stored = is_array($settings[self::CRED_OPTION] ?? null) ? $settings[self::CRED_OPTION] : [];
 
         // Avoid overwriting a credential that was replaced concurrently while
         // this request was preparing the migration.
@@ -637,14 +616,14 @@ class GoogleIndexingSubmitter implements IndexingServiceInterface
         }
 
         $stored['client_email'] = $email;
-        $stored['private_key']  = $encrypted_key;
-        $stored['project_id']   = $project_id;
-        $settings[ self::CRED_OPTION ] = $stored;
+        $stored['private_key'] = $encrypted_key;
+        $stored['project_id'] = $project_id;
+        $settings[self::CRED_OPTION] = $stored;
 
         $updated = update_option(Options::INDEXING, $settings, false);
         if (!$updated) {
             $persisted = $this->getSettings();
-            if (($persisted[ self::CRED_OPTION ]['private_key'] ?? '') !== $encrypted_key) {
+            if (($persisted[self::CRED_OPTION]['private_key'] ?? '') !== $encrypted_key) {
                 $this->logCredentialError('legacy_key_migration_persistence_failed');
 
                 return false;
@@ -659,10 +638,11 @@ class GoogleIndexingSubmitter implements IndexingServiceInterface
     {
         $value = trim($value);
 
-        if (!str_starts_with($value, '-----BEGIN ')
-            || !str_contains($value, 'PRIVATE KEY-----')
-            || !str_contains($value, '-----END PRIVATE KEY-----')
-            || !function_exists('openssl_pkey_get_private')
+        if (
+            !str_starts_with($value, '-----BEGIN ') ||
+            !str_contains($value, 'PRIVATE KEY-----') ||
+            !str_contains($value, '-----END PRIVATE KEY-----') ||
+            !function_exists('openssl_pkey_get_private')
         ) {
             return false;
         }
@@ -736,24 +716,20 @@ class GoogleIndexingSubmitter implements IndexingServiceInterface
         $now = time();
 
         $header = $this->base64UrlEncode(
-            wp_json_encode(
-                [
-                    'alg' => 'RS256',
-                    'typ' => 'JWT',
-                ],
-            ),
+            wp_json_encode([
+                'alg' => 'RS256',
+                'typ' => 'JWT',
+            ]),
         );
 
         $payload = $this->base64UrlEncode(
-            wp_json_encode(
-                [
-                    'iss'   => $email,
-                    'scope' => self::SCOPE,
-                    'aud'   => self::TOKEN_URL,
-                    'iat'   => $now,
-                    'exp'   => $now + 3600,
-                ],
-            ),
+            wp_json_encode([
+                'iss' => $email,
+                'scope' => self::SCOPE,
+                'aud' => self::TOKEN_URL,
+                'iat' => $now,
+                'exp' => $now + 3600,
+            ]),
         );
 
         $unsigned = $header . '.' . $payload;

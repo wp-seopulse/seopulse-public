@@ -18,7 +18,7 @@ use SEOPulse\Modules\I18n\LanguageDetector;
 use SEOPulse\Modules\I18n\Multilingual;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -99,12 +99,12 @@ class SitemapNews
             echo $sitemap; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- XML validated
         } else {
             status_header(500);
-            echo '<?xml version="1.0" encoding="UTF-8"?><error>'
-                . esc_html__('Invalid sitemap', 'seopulse')
-                . '</error>';
+            echo '<?xml version="1.0" encoding="UTF-8"?><error>' .
+                esc_html__('Invalid sitemap', 'seopulse') .
+                '</error>';
         }
 
-        exit;
+        exit();
     }
 
     /**
@@ -115,7 +115,7 @@ class SitemapNews
     public function generate_news_sitemap(): string
     {
         $cache_key = self::CACHE_KEY;
-        $cached    = ObjectCache::get($cache_key, 'sitemap');
+        $cached = ObjectCache::get($cache_key, 'sitemap');
 
         // Return cache if available (except in debug mode)
         if ($cached && !$this->is_debug_mode()) {
@@ -124,10 +124,10 @@ class SitemapNews
 
         // Start XML
         $xsl_url = SEOPULSE_PLUGIN_URL . 'Modules/Sitemap/assets/xsl/sitemap-style.xsl';
-        $xml     = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
-        $xml    .= '<?xml-stylesheet type="text/xsl" href="' . esc_url($xsl_url) . '"?>' . "\n";
-        $xml    .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"' . "\n";
-        $xml    .= '        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">' . "\n";
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+        $xml .= '<?xml-stylesheet type="text/xsl" href="' . esc_url($xsl_url) . '"?>' . "\n";
+        $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"' . "\n";
+        $xml .= '        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">' . "\n";
 
         // Get recent posts within configured window
         $posts = $this->get_recent_posts();
@@ -139,25 +139,22 @@ class SitemapNews
         foreach ($posts as $post) {
             // Resolve all language-sensitive values in the article's own language.
             $language = $this->get_post_language($post->ID);
-            $article = Multilingual::with_language(
-                $language,
-                function () use ($post): ?array {
-                    if (!$this->indexability->isPostIndexable($post)) {
-                        return null;
-                    }
+            $article = Multilingual::with_language($language, function () use ($post): ?array {
+                if (!$this->indexability->isPostIndexable($post)) {
+                    return null;
+                }
 
-                    $permalink = get_permalink($post);
-                    if (!is_string($permalink) || $permalink === '') {
-                        return null;
-                    }
+                $permalink = get_permalink($post);
+                if (!is_string($permalink) || $permalink === '') {
+                    return null;
+                }
 
-                    return [
-                        'permalink'         => $permalink,
-                        'publication_name' => $this->get_publication_name(),
-                        'publication_date' => get_the_date('c', $post),
-                    ];
-                },
-            );
+                return [
+                    'permalink' => $permalink,
+                    'publication_name' => $this->get_publication_name(),
+                    'publication_date' => get_the_date('c', $post),
+                ];
+            });
 
             if (!is_array($article)) {
                 continue;
@@ -170,7 +167,11 @@ class SitemapNews
             $entry .= '      <news:name>' . $this->esc_xml($article['publication_name']) . '</news:name>' . "\n";
             $entry .= '      <news:language>' . $this->esc_xml($language) . '</news:language>' . "\n";
             $entry .= '    </news:publication>' . "\n";
-            $entry .= '    <news:publication_date>' . esc_xml($article['publication_date']) . '</news:publication_date>' . "\n";
+            $entry .=
+                '    <news:publication_date>' .
+                esc_xml($article['publication_date']) .
+                '</news:publication_date>' .
+                "\n";
             $entry .= '    <news:title>' . $this->esc_xml(get_the_title($post)) . '</news:title>' . "\n";
             $entry .= '  </news:news>' . "\n";
             $entry .= '</url>' . "\n";
@@ -198,20 +199,20 @@ class SitemapNews
     private function get_recent_posts(): array
     {
         $args = [
-            'post_type'              => 'post',
-            'post_status'            => 'publish',
-            'has_password'           => false,
+            'post_type' => 'post',
+            'post_status' => 'publish',
+            'has_password' => false,
             // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
-            'posts_per_page'         => self::MAX_URLS, // Google News limit
-            'date_query'             => [
+            'posts_per_page' => self::MAX_URLS, // Google News limit
+            'date_query' => [
                 [
-                    'after'     => $this->get_news_window() . ' hours ago',
+                    'after' => $this->get_news_window() . ' hours ago',
                     'inclusive' => true,
                 ],
             ],
-            'orderby'                => 'date',
-            'order'                  => 'DESC',
-            'no_found_rows'          => true,
+            'orderby' => 'date',
+            'order' => 'DESC',
+            'no_found_rows' => true,
             'update_post_meta_cache' => true,
             'update_post_term_cache' => true,
         ];
@@ -253,7 +254,7 @@ class SitemapNews
     private function get_news_window(): int
     {
         $options = get_option('seopulse_sitemap_settings', []);
-        $days    = isset($options['news_sitemap_days']) ? absint($options['news_sitemap_days']) : 2;
+        $days = isset($options['news_sitemap_days']) ? absint($options['news_sitemap_days']) : 2;
 
         // Clamp between 1 and 30 days
         $days = max(1, min(30, $days));
@@ -333,9 +334,11 @@ class SitemapNews
      */
     private function is_debug_mode(): bool
     {
-        return defined('WP_DEBUG') && WP_DEBUG &&
+        return defined('WP_DEBUG') &&
+            WP_DEBUG &&
             isset($_GET['debug_sitemap']) && // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-            '1' === sanitize_text_field(wp_unslash($_GET['debug_sitemap'])); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            '1' === sanitize_text_field(wp_unslash($_GET['debug_sitemap']));
     }
 
     /**
@@ -366,7 +369,7 @@ class SitemapNews
         }
 
         libxml_use_internal_errors(true);
-        $doc    = new \DOMDocument();
+        $doc = new \DOMDocument();
         $result = $doc->loadXML($xml);
         libxml_clear_errors();
 

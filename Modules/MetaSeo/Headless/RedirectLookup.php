@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Redirect lookup for headless payloads.
  *
@@ -16,7 +17,6 @@ if (!defined('ABSPATH')) {
 
 use SEOPulse\Core\Module\ModuleManager;
 use SEOPulse\Modules\Redirections\RedirectionsManager;
-
 /**
  * Asks the Redirections module whether a URL that has no public content is redirected.
  */
@@ -37,13 +37,10 @@ class RedirectLookup
         $path      = (string) strtok($normalized, '?');
         $home_path = untrailingslashit((string) wp_parse_url(home_url(), PHP_URL_PATH));
         $manager   = new RedirectionsManager();
-
-        // Rules keep the source exactly as typed, with or without trailing slash.
+// Rules keep the source exactly as typed, with or without trailing slash.
         $candidates = '/' === $path ? ['/'] : [$path, $path . '/'];
-
         foreach ($candidates as $candidate) {
             $redirect = $manager->lookup($home_path . $candidate);
-
             if (null !== $redirect) {
                 return $redirect;
             }

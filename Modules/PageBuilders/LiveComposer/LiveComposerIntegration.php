@@ -33,7 +33,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\PageBuilders\LiveComposer;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\PageBuilders\BuilderDetector;
@@ -130,7 +130,11 @@ class LiveComposerIntegration
             true,
         );
 
-        wp_set_script_translations('seopulse-page-builder-live-composer', 'seopulse', SEOPULSE_PLUGIN_DIR . 'languages');
+        wp_set_script_translations(
+            'seopulse-page-builder-live-composer',
+            'seopulse',
+            SEOPULSE_PLUGIN_DIR . 'languages',
+        );
 
         if (!wp_style_is('seopulse-admin-global', 'enqueued')) {
             wp_enqueue_style(
@@ -150,16 +154,12 @@ class LiveComposerIntegration
             );
         }
 
-        wp_localize_script(
-            'seopulse-page-builder-live-composer',
-            'seopulseAdmin',
-            [
-                'restUrl'     => rest_url('seopulse/v1'),
-                'nonce'       => wp_create_nonce('wp_rest'),
-                'postId'      => $post_id,
-                'panelRootId' => self::PANEL_ROOT_ID,
-            ],
-        );
+        wp_localize_script('seopulse-page-builder-live-composer', 'seopulseAdmin', [
+            'restUrl' => rest_url('seopulse/v1'),
+            'nonce' => wp_create_nonce('wp_rest'),
+            'postId' => $post_id,
+            'panelRootId' => self::PANEL_ROOT_ID,
+        ]);
     }
 
     /**

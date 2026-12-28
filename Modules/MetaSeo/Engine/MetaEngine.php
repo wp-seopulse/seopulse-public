@@ -17,7 +17,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Engine;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class MetaEngine
@@ -47,12 +47,12 @@ final class MetaEngine
         $functionProcessor = new FunctionProcessor();
         $conditionalEngine = new ConditionalEngine();
 
-        $this->registry        = new VariableRegistry();
-        $this->parser          = new TemplateParser($functionProcessor, $conditionalEngine);
+        $this->registry = new VariableRegistry();
+        $this->parser = new TemplateParser($functionProcessor, $conditionalEngine);
         $this->contextResolver = new ContextResolver();
-        $this->templateStore   = new TemplateStore();
-        $this->cache           = new CacheLayer();
-        $this->security        = new SecurityLayer();
+        $this->templateStore = new TemplateStore();
+        $this->cache = new CacheLayer();
+        $this->security = new SecurityLayer();
 
         $this->registerCoreProviders();
     }
@@ -134,7 +134,7 @@ final class MetaEngine
         }
 
         // Parse (or use L0 AST cache)
-        $ast = $this->astCache[ $template ] ??= $this->parser->parse($template);
+        $ast = $this->astCache[$template] ??= $this->parser->parse($template);
 
         // Evaluate
         $result = $this->parser->evaluate($ast, $this->registry, $context);
@@ -164,18 +164,23 @@ final class MetaEngine
         $templates = $this->templateStore->getTemplatesForContext($context);
 
         $output = new MetaOutput(
-            title:              $this->resolveField($templates, 'title', $context),
-            description:        $this->resolveField($templates, 'description', $context),
-            ogTitle:            $this->resolveField($templates, 'og_title', $context, $templates['title'] ?? ''),
-            ogDescription:      $this->resolveField($templates, 'og_description', $context, $templates['description'] ?? ''),
-            ogImage:            $this->resolveField($templates, 'og_image', $context, '', 'url'),
-            ogType:             $templates['og_type'] ?? 'article',
-            twitterTitle:       $this->resolveField($templates, 'twitter_title', $context, $templates['title'] ?? ''),
-            twitterDescription: $this->resolveField($templates, 'twitter_description', $context, $templates['description'] ?? ''),
-            twitterImage:       $this->resolveField($templates, 'twitter_image', $context, '', 'url'),
-            twitterCard:        $templates['twitter_card'] ?? 'summary_large_image',
-            canonical:          $this->resolveField($templates, 'canonical', $context, '', 'url'),
-            robots:             $templates['robots'] ?? 'index,follow',
+            title: $this->resolveField($templates, 'title', $context),
+            description: $this->resolveField($templates, 'description', $context),
+            ogTitle: $this->resolveField($templates, 'og_title', $context, $templates['title'] ?? ''),
+            ogDescription: $this->resolveField($templates, 'og_description', $context, $templates['description'] ?? ''),
+            ogImage: $this->resolveField($templates, 'og_image', $context, '', 'url'),
+            ogType: $templates['og_type'] ?? 'article',
+            twitterTitle: $this->resolveField($templates, 'twitter_title', $context, $templates['title'] ?? ''),
+            twitterDescription: $this->resolveField(
+                $templates,
+                'twitter_description',
+                $context,
+                $templates['description'] ?? '',
+            ),
+            twitterImage: $this->resolveField($templates, 'twitter_image', $context, '', 'url'),
+            twitterCard: $templates['twitter_card'] ?? 'summary_large_image',
+            canonical: $this->resolveField($templates, 'canonical', $context, '', 'url'),
+            robots: $templates['robots'] ?? 'index,follow',
         );
 
         // Extension point: add-ons and themes may adjust the final values (validated, immutable).
@@ -198,7 +203,7 @@ final class MetaEngine
         $context = new ContextBag(
             type: 'singular',
             post: $post,
-            author: ($authorData instanceof \WP_User) ? $authorData : null,
+            author: $authorData instanceof \WP_User ? $authorData : null,
         );
 
         return $this->resolveAll($context);
@@ -285,7 +290,7 @@ final class MetaEngine
         string $fallback = '',
         string $escaping = 'attr',
     ): string {
-        $template = $templates[ $field ] ?? $fallback;
+        $template = $templates[$field] ?? $fallback;
 
         if ($template === '') {
             return '';
@@ -313,10 +318,18 @@ final class MetaEngine
         $this->registry->registerProvider('env', new Providers\EnvProvider());
         $this->registry->registerProvider('cpt', new Providers\CptProvider());
         $this->registry->registerProvider('global', new Providers\GlobalProvider());
-        $this->registry->registerProvider('acf', new Providers\AcfProvider());
         $this->registry->registerProvider('custom_field', new Providers\CustomFieldProvider());
 
-        // WooCommerce: registered only when the plugin is active
+        // Third-party data: each provider is registered only when its plugin is active.
+        if (function_exists('get_field')) {
+            $this->registry->registerProvider('acf', new Providers\AcfProvider());
+        }
+
+        if (Providers\ToolsetProvider::isActive()) {
+            $this->registry->registerProvider('toolset', new Providers\ToolsetProvider());
+        }
+
+        // WooCommerce
         if (class_exists(\WooCommerce::class)) {
             $this->registry->registerProvider('woo', new Providers\WooProvider());
         }

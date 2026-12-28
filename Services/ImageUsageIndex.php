@@ -22,7 +22,7 @@ declare(strict_types=1);
 namespace SEOPulse\Services;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -41,27 +41,48 @@ class ImageUsageIndex
     private const META_ID_KEYS = ['_thumbnail_id', '_product_image_gallery'];
 
     /** Custom fields that never point at content media. */
-    private const META_SKIP = ['_wp_attached_file', '_wp_attachment_metadata', '_wp_attachment_backup_sizes', '_wp_attachment_image_alt', '_edit_lock', '_edit_last', '_wp_old_slug', '_wp_old_date'];
+    private const META_SKIP = [
+        '_wp_attached_file',
+        '_wp_attachment_metadata',
+        '_wp_attachment_backup_sizes',
+        '_wp_attachment_image_alt',
+        '_edit_lock',
+        '_edit_last',
+        '_wp_old_slug',
+        '_wp_old_date',
+    ];
 
     /** Option keys, in serialized settings, that hold media IDs. */
-    private const OPTION_ID_KEYS = ['custom_logo', 'site_icon', 'site_logo', 'attachment_id', 'attachmentid', 'image_id', 'imageid', 'ids', 'media_id', 'mediaid'];
+    private const OPTION_ID_KEYS = [
+        'custom_logo',
+        'site_icon',
+        'site_logo',
+        'attachment_id',
+        'attachmentid',
+        'image_id',
+        'imageid',
+        'ids',
+        'media_id',
+        'mediaid',
+    ];
 
     /**
      * What is known about the last scan (the list of IDs is left out).
      *
-     * @return array{status: string, phase: string, cursor: int, scanned: int, started: int, finished: int, used_count: int}
+     * @return array{status: string, phase: string, cursor: int, scanned: int, started: int, finished: int,
+     *     used_count: int}
      */
     public function status(): array
     {
         $state = $this->load();
 
         return [
-            'status'     => (string) $state['status'],
-            'phase'      => (string) $state['phase'],
-            'cursor'     => (int) $state['cursor'],
-            'scanned'    => (int) $state['scanned'],
-            'started'    => (int) $state['started'],
-            'finished'   => (int) $state['finished'],
+            'status' => (string) $state['status'],
+            'phase' => (string) $state['phase'],
+            'cursor' => (int) $state['cursor'],
+            'scanned' => (int) $state['scanned'],
+            'started' => (int) $state['started'],
+            'finished' => (int) $state['finished'],
             'used_count' => count($state['used']),
         ];
     }
@@ -88,7 +109,7 @@ class ImageUsageIndex
     {
         $state = $this->load();
 
-        return $state['status'] === 'done' ? isset($state['used'][ $attachment_id ]) : null;
+        return $state['status'] === 'done' ? isset($state['used'][$attachment_id]) : null;
     }
 
     /**
@@ -102,7 +123,8 @@ class ImageUsageIndex
     /**
      * Runs one small step of the scan and returns its status.
      *
-     * @return array{status: string, phase: string, cursor: int, scanned: int, started: int, finished: int, used_count: int}
+     * @return array{status: string, phase: string, cursor: int, scanned: int, started: int, finished: int,
+     *     used_count: int}
      */
     public function step(): array
     {
@@ -113,7 +135,7 @@ class ImageUsageIndex
         }
 
         if ($state['status'] === 'idle') {
-            $state['status']  = 'running';
+            $state['status'] = 'running';
             $state['started'] = $this->now();
         }
 
@@ -124,10 +146,10 @@ class ImageUsageIndex
         }
 
         if ($state['phase'] === 'done') {
-            $state['status']   = 'done';
+            $state['status'] = 'done';
             $state['finished'] = $this->now();
             // Only real media count, whatever the scan met
-            $state['used']     = array_fill_keys($this->existing_attachment_ids(array_keys($state['used'])), true);
+            $state['used'] = array_fill_keys($this->existing_attachment_ids(array_keys($state['used'])), true);
         }
 
         $this->save($state);
@@ -145,28 +167,28 @@ class ImageUsageIndex
         $posts = $this->post_batch((int) $state['cursor'], $this->posts_per_step());
 
         if ($posts === []) {
-            $state['phase']  = 'options';
+            $state['phase'] = 'options';
             $state['cursor'] = 0;
 
             return $state;
         }
 
-        $base  = $this->uploads_base_url();
+        $base = $this->uploads_base_url();
         $files = [];
-        $ids   = [];
-        $last  = (int) $state['cursor'];
+        $ids = [];
+        $last = (int) $state['cursor'];
 
         foreach ($posts as $post) {
             $last = max($last, (int) $post['ID']);
 
             foreach ([(string) $post['post_content'], (string) $post['post_excerpt']] as $text) {
                 $found = ImageReferences::extract($text, $base);
-                $ids   = array_merge($ids, $found['ids']);
+                $ids = array_merge($ids, $found['ids']);
                 $files = array_merge($files, $found['files']);
             }
         }
 
-        $post_ids = array_map(static fn (array $post): int => (int) $post['ID'], $posts);
+        $post_ids = array_map(static fn(array $post): int => (int) $post['ID'], $posts);
 
         foreach ($this->meta_for_posts($post_ids) as $row) {
             $key = (string) $row['meta_key'];
@@ -182,7 +204,7 @@ class ImageUsageIndex
             }
 
             $found = ImageReferences::extract($value, $base);
-            $ids   = array_merge($ids, $found['ids']);
+            $ids = array_merge($ids, $found['ids']);
             $files = array_merge($files, $found['files']);
         }
 
@@ -191,10 +213,10 @@ class ImageUsageIndex
         }
 
         foreach ($ids as $id) {
-            $state['used'][ (int) $id ] = true;
+            $state['used'][(int) $id] = true;
         }
 
-        $state['cursor']   = $last;
+        $state['cursor'] = $last;
         $state['scanned'] += count($posts);
 
         return $state;
@@ -215,14 +237,14 @@ class ImageUsageIndex
             return $state;
         }
 
-        $base  = $this->uploads_base_url();
+        $base = $this->uploads_base_url();
         $files = [];
-        $ids   = [];
-        $last  = (int) $state['cursor'];
+        $ids = [];
+        $last = (int) $state['cursor'];
 
         foreach ($rows as $row) {
-            $last  = max($last, (int) $row['option_id']);
-            $name  = (string) $row['option_name'];
+            $last = max($last, (int) $row['option_id']);
+            $name = (string) $row['option_name'];
             $value = (string) $row['option_value'];
 
             if (in_array($name, ['site_icon', 'site_logo'], true)) {
@@ -231,11 +253,12 @@ class ImageUsageIndex
             }
 
             $found = ImageReferences::extract($value, $base);
-            $ids   = array_merge($ids, $found['ids']);
+            $ids = array_merge($ids, $found['ids']);
             $files = array_merge($files, $found['files']);
 
             if (preg_match('/^(?:a:\d+:\{|O:\d+:")/', $value)) {
-                $data = @unserialize($value, ['allowed_classes' => false]); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- stored option, no classes allowed
+                // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- stored option, no classes allowed
+                $data = @unserialize($value, ['allowed_classes' => false]);
 
                 if (is_array($data)) {
                     $this->walk_option($data, $ids);
@@ -248,10 +271,10 @@ class ImageUsageIndex
         }
 
         foreach ($ids as $id) {
-            $state['used'][ (int) $id ] = true;
+            $state['used'][(int) $id] = true;
         }
 
-        $state['cursor']   = $last;
+        $state['cursor'] = $last;
         $state['scanned'] += count($rows);
 
         return $state;
@@ -302,7 +325,15 @@ class ImageUsageIndex
      */
     private function blank(): array
     {
-        return ['status' => 'idle', 'phase' => 'posts', 'cursor' => 0, 'scanned' => 0, 'started' => 0, 'finished' => 0, 'used' => []];
+        return [
+            'status' => 'idle',
+            'phase' => 'posts',
+            'cursor' => 0,
+            'scanned' => 0,
+            'started' => 0,
+            'finished' => 0,
+            'used' => [],
+        ];
     }
 
     /**
@@ -378,10 +409,15 @@ class ImageUsageIndex
         $placeholders = implode(',', array_fill(0, count($post_ids), '%d'));
 
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- placeholders built above, table name
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- table names and fixed SQL fragments only; values go through prepare().
         $rows = $wpdb->get_results(
-            $wpdb->prepare("SELECT post_id, meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id IN ($placeholders)", ...$post_ids),
+            $wpdb->prepare(
+                "SELECT post_id, meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id IN ($placeholders)",
+                ...$post_ids,
+            ),
             ARRAY_A,
         );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 
         return is_array($rows) ? $rows : [];
     }
@@ -394,7 +430,7 @@ class ImageUsageIndex
         global $wpdb;
 
         $uploads = (string) parse_url($this->uploads_base_url(), PHP_URL_PATH);
-        $like    = '%' . $wpdb->esc_like(trim($uploads, '/') . '/') . '%';
+        $like = '%' . $wpdb->esc_like(trim($uploads, '/') . '/') . '%';
         $escaped = '%' . $wpdb->esc_like(str_replace('/', '\\/', trim($uploads, '/')) . '\\/') . '%';
 
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name
@@ -443,9 +479,14 @@ class ImageUsageIndex
             $placeholders = implode(',', array_fill(0, count($chunk), '%s'));
 
             // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- placeholders built above, table name
+            // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- table names and fixed SQL fragments only; values go through prepare().
             $found = $wpdb->get_col(
-                $wpdb->prepare("SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attached_file' AND meta_value IN ($placeholders)", ...$chunk),
+                $wpdb->prepare(
+                    "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attached_file' AND meta_value IN ($placeholders)",
+                    ...$chunk,
+                ),
             );
+            // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 
             foreach (is_array($found) ? $found : [] as $id) {
                 $ids[] = (int) $id;
@@ -473,9 +514,14 @@ class ImageUsageIndex
             $placeholders = implode(',', array_fill(0, count($chunk), '%d'));
 
             // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- placeholders built above, table name
+            // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- table names and fixed SQL fragments only; values go through prepare().
             $found = $wpdb->get_col(
-                $wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE post_type = 'attachment' AND ID IN ($placeholders)", ...$chunk),
+                $wpdb->prepare(
+                    "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'attachment' AND ID IN ($placeholders)",
+                    ...$chunk,
+                ),
             );
+            // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 
             foreach (is_array($found) ? $found : [] as $id) {
                 $out[] = (int) $id;

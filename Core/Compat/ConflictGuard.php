@@ -20,17 +20,17 @@ declare(strict_types=1);
 namespace SEOPulse\Core\Compat;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class ConflictGuard
 {
     public const MODE_OPTION = 'seopulse_conflict_mode';
-    public const MODE_DEFER  = 'defer';
-    public const MODE_FORCE  = 'force';
+    public const MODE_DEFER = 'defer';
+    public const MODE_FORCE = 'force';
 
     /** User meta holding the signature of the notice the user dismissed. */
-    public const DISMISS_META   = 'seopulse_conflict_notice_dismissed';
+    public const DISMISS_META = 'seopulse_conflict_notice_dismissed';
     public const DISMISS_ACTION = 'seopulse_dismiss_conflict';
 
     /** Tag families SEOPulse may print in the <head>. */
@@ -42,11 +42,11 @@ final class ConflictGuard
      * @var array<string, array{0:string,1:string,2:string}>
      */
     private const KNOWN = [
-        'yoast'     => ['Yoast SEO', 'WPSEO_VERSION', 'yoast_json_ld'],
+        'yoast' => ['Yoast SEO', 'WPSEO_VERSION', 'yoast_json_ld'],
         'rank_math' => ['Rank Math SEO', 'RANK_MATH_VERSION', 'rank_math'],
-        'seopress'  => ['SEOPress', 'SEOPRESS_VERSION', 'seopress_get_service'],
-        'aioseo'    => ['All in One SEO', 'AIOSEO_VERSION', 'aioseo'],
-        'tsf'       => ['The SEO Framework', 'THE_SEO_FRAMEWORK_VERSION', 'the_seo_framework'],
+        'seopress' => ['SEOPress', 'SEOPRESS_VERSION', 'seopress_get_service'],
+        'aioseo' => ['All in One SEO', 'AIOSEO_VERSION', 'aioseo'],
+        'tsf' => ['The SEO Framework', 'THE_SEO_FRAMEWORK_VERSION', 'the_seo_framework'],
     ];
 
     /** @var array<string,string>|null */
@@ -66,7 +66,7 @@ final class ConflictGuard
         $found = [];
         foreach (self::KNOWN as $slug => [$label, $constant, $function]) {
             if (defined($constant) || function_exists($function)) {
-                $found[ $slug ] = $label;
+                $found[$slug] = $label;
             }
         }
 
@@ -77,9 +77,7 @@ final class ConflictGuard
          */
         $filtered = apply_filters('seopulse_conflicting_plugins', $found);
 
-        self::$detected = is_array($filtered)
-            ? array_map('strval', array_filter($filtered, 'is_scalar'))
-            : $found;
+        self::$detected = is_array($filtered) ? array_map('strval', array_filter($filtered, 'is_scalar')) : $found;
 
         return self::$detected;
     }
@@ -106,9 +104,7 @@ final class ConflictGuard
      */
     public static function defers(string $family): bool
     {
-        return in_array($family, self::FAMILIES, true)
-            && self::hasConflict()
-            && self::MODE_DEFER === self::mode();
+        return in_array($family, self::FAMILIES, true) && self::hasConflict() && self::MODE_DEFER === self::mode();
     }
 
     /**
@@ -181,14 +177,20 @@ final class ConflictGuard
         if (self::MODE_FORCE === self::mode()) {
             return sprintf(
                 /* translators: %s: names of the other SEO plugins. */
-                esc_html__('%s is also active and SEOPulse is set to keep printing its own title, description, canonical, Open Graph, Twitter and robots tags. These tags may appear twice on your pages.', 'seopulse'),
+                esc_html__(
+                    '%s is also active and SEOPulse is set to keep printing its own title, description, canonical, Open Graph, Twitter and robots tags. These tags may appear twice on your pages.',
+                    'seopulse',
+                ),
                 '<strong>' . $names . '</strong>',
             );
         }
 
         return sprintf(
             /* translators: %s: names of the other SEO plugins. */
-            esc_html__('%s is active, so SEOPulse does not print the title, description, canonical, Open Graph, Twitter and robots tags, to avoid duplicates. Your SEOPulse settings are kept and apply again if you deactivate it. The Migration tool can import its data.', 'seopulse'),
+            esc_html__(
+                '%s is active, so SEOPulse does not print the title, description, canonical, Open Graph, Twitter and robots tags, to avoid duplicates. Your SEOPulse settings are kept and apply again if you deactivate it. The Migration tool can import its data.',
+                'seopulse',
+            ),
             '<strong>' . $names . '</strong>',
         );
     }
@@ -205,10 +207,7 @@ final class ConflictGuard
             return;
         }
 
-        $url = wp_nonce_url(
-            admin_url('admin-post.php?action=' . self::DISMISS_ACTION),
-            self::DISMISS_ACTION,
-        );
+        $url = wp_nonce_url(admin_url('admin-post.php?action=' . self::DISMISS_ACTION), self::DISMISS_ACTION);
 
         printf(
             '<div class="notice notice-warning"><p>%s</p><p><a href="%s">%s</a></p></div>',
@@ -229,7 +228,7 @@ final class ConflictGuard
         self::dismiss((int) get_current_user_id());
 
         wp_safe_redirect(wp_get_referer() ?: admin_url());
-        exit;
+        exit();
     }
 
     /**

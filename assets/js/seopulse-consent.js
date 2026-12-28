@@ -116,7 +116,7 @@
 			if ( parsed && parsed.categories ) {
 				return parsed;
 			}
-		} catch ( e ) {
+		} catch {
 			// Invalid cookie
 		}
 		return null;
@@ -153,7 +153,7 @@
 					credentials: 'omit',
 				} )
 				.catch( function () {} );
-		} catch ( e ) {
+		} catch {
 			// logging must never break the banner
 		}
 	}
@@ -173,7 +173,7 @@
 
 		try {
 			localStorage.setItem( COOKIE_NAME, JSON.stringify( consentData ) );
-		} catch ( e ) {
+		} catch {
 			// localStorage not available
 		}
 
@@ -411,7 +411,7 @@
 				detail: { categories },
 			} );
 			document.dispatchEvent( event );
-		} catch ( e ) {
+		} catch {
 			// IE11 fallback — not strictly needed for modern browsers
 		}
 	}
@@ -646,6 +646,7 @@
 		if ( e ) {
 			e.preventDefault();
 		}
+		// eslint-disable-next-line @wordpress/no-global-active-element -- front-end banner, never drawn inside an iframe.
 		previousFocusElement = document.activeElement;
 		hideBanner();
 		showModal();
@@ -829,11 +830,11 @@
 			const last = focusable[ focusable.length - 1 ];
 
 			if ( e.shiftKey ) {
-				if ( document.activeElement === first ) {
+				if ( first.ownerDocument.activeElement === first ) {
 					e.preventDefault();
 					last.focus();
 				}
-			} else if ( document.activeElement === last ) {
+			} else if ( last.ownerDocument.activeElement === last ) {
 				e.preventDefault();
 				first.focus();
 			}
@@ -889,7 +890,7 @@
 			setCookie( COOKIE_NAME, '', -1 );
 			try {
 				localStorage.removeItem( COOKIE_NAME );
-			} catch ( e ) {
+			} catch {
 				// Ignore
 			}
 			if ( GCM_V2 ) {

@@ -20,7 +20,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content\Checks;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\Content\CheckResult;
@@ -48,17 +48,17 @@ final class ProductSeoCheck implements ContentCheck
 
     /** Points taken off the content score when a line fails. */
     public const PENALTIES = [
-        'product_price'             => 4,
+        'product_price' => 4,
         'product_short_description' => 3,
-        'product_image_alt'         => 3,
-        'product_category'          => 2,
-        'product_sku'               => 1,
-        'product_gtin'              => 1,
-        'product_gallery'           => 1,
-        'product_attributes'        => 2,
-        'product_reviews'           => 1,
-        'product_upsells'           => 1,
-        'product_stock'             => 0,
+        'product_image_alt' => 3,
+        'product_category' => 2,
+        'product_sku' => 1,
+        'product_gtin' => 1,
+        'product_gallery' => 1,
+        'product_attributes' => 2,
+        'product_reviews' => 1,
+        'product_upsells' => 1,
+        'product_stock' => 0,
     ];
 
     public function getName(): string
@@ -85,7 +85,9 @@ final class ProductSeoCheck implements ContentCheck
         }
 
         $enabled = apply_filters('seopulse_product_checks', self::NAMES, $post);
-        $enabled = is_array($enabled) ? array_values(array_intersect(self::NAMES, array_map('strval', $enabled))) : self::NAMES;
+        $enabled = is_array($enabled)
+            ? array_values(array_intersect(self::NAMES, array_map('strval', $enabled)))
+            : self::NAMES;
 
         return self::evaluate($facts, $enabled);
     }
@@ -98,10 +100,10 @@ final class ProductSeoCheck implements ContentCheck
      */
     public static function evaluate(array $facts, array $enabled = self::NAMES): CheckResult
     {
-        $lines           = [];
-        $penalty         = 0;
+        $lines = [];
+        $penalty = 0;
         $recommendations = [];
-        $failed          = 0;
+        $failed = 0;
 
         foreach (self::NAMES as $name) {
             if (!in_array($name, $enabled, true)) {
@@ -114,20 +116,20 @@ final class ProductSeoCheck implements ContentCheck
             }
 
             $lines[] = [
-                'name'    => $name,
-                'status'  => $line['ok'] ? 'success' : 'warning',
+                'name' => $name,
+                'status' => $line['ok'] ? 'success' : 'warning',
                 'message' => $line['message'],
             ];
 
             if (!$line['ok']) {
                 ++$failed;
-                $penalty          += self::PENALTIES[ $name ];
+                $penalty += self::PENALTIES[$name];
                 $recommendations[] = [
-                    'type'             => $name,
-                    'priority'         => $line['priority'],
-                    'message'          => $line['message'],
-                    'action'           => $line['action'],
-                    'estimated_impact' => self::PENALTIES[ $name ],
+                    'type' => $name,
+                    'priority' => $line['priority'],
+                    'message' => $line['message'],
+                    'action' => $line['action'],
+                    'estimated_impact' => self::PENALTIES[$name],
                 ];
             }
         }
@@ -154,7 +156,7 @@ final class ProductSeoCheck implements ContentCheck
             sprintf(
                 /* translators: %d: number of product details to complete */
                 _n('%d product detail to complete', '%d product details to complete', $failed, 'seopulse'),
-                $failed
+                $failed,
             ),
             $penalty,
             [],
@@ -185,7 +187,7 @@ final class ProductSeoCheck implements ContentCheck
                     __('Price is set', 'seopulse'),
                     __('No price: the product cannot show an offer in its search result', 'seopulse'),
                     __('Set a price, so the product schema can carry an offer', 'seopulse'),
-                    'high'
+                    'high',
                 );
 
             case 'product_short_description':
@@ -193,8 +195,11 @@ final class ProductSeoCheck implements ContentCheck
                     (int) ($f['short_description_words'] ?? 0) > 0,
                     __('Short description is set', 'seopulse'),
                     __('No short description', 'seopulse'),
-                    __('Write a short description: it is read first on the product page and is a good source for the meta description', 'seopulse'),
-                    'medium'
+                    __(
+                        'Write a short description: it is read first on the product page and is a good source for the meta description',
+                        'seopulse',
+                    ),
+                    'medium',
                 );
 
             case 'product_image_alt':
@@ -207,11 +212,19 @@ final class ProductSeoCheck implements ContentCheck
                     __('Product images have a text alternative', 'seopulse'),
                     sprintf(
                         /* translators: %d: number of product images without alternative text */
-                        _n('%d product image has no alternative text', '%d product images have no alternative text', $missing, 'seopulse'),
-                        $missing
+                        _n(
+                            '%d product image has no alternative text',
+                            '%d product images have no alternative text',
+                            $missing,
+                            'seopulse',
+                        ),
+                        $missing,
                     ),
-                    __('Describe each product image in its alternative text, with the product name and what the image shows', 'seopulse'),
-                    'medium'
+                    __(
+                        'Describe each product image in its alternative text, with the product name and what the image shows',
+                        'seopulse',
+                    ),
+                    'medium',
                 );
 
             case 'product_category':
@@ -219,8 +232,11 @@ final class ProductSeoCheck implements ContentCheck
                     (int) ($f['category_count'] ?? 0) > 0,
                     __('Product is in a category', 'seopulse'),
                     __('Product is only in the default category', 'seopulse'),
-                    __('Put the product in a category that describes it: it gives the page its breadcrumb and a link to its parent', 'seopulse'),
-                    'medium'
+                    __(
+                        'Put the product in a category that describes it: it gives the page its breadcrumb and a link to its parent',
+                        'seopulse',
+                    ),
+                    'medium',
                 );
 
             case 'product_sku':
@@ -232,7 +248,7 @@ final class ProductSeoCheck implements ContentCheck
                     __('SKU is set', 'seopulse'),
                     __('No SKU', 'seopulse'),
                     __('Add a SKU: search engines use it to tell products apart', 'seopulse'),
-                    'low'
+                    'low',
                 );
 
             case 'product_gtin':
@@ -243,8 +259,11 @@ final class ProductSeoCheck implements ContentCheck
                     '' !== (string) ($f['gtin'] ?? ''),
                     __('GTIN is set', 'seopulse'),
                     __('No GTIN, UPC, EAN or ISBN', 'seopulse'),
-                    __('Add the GTIN, UPC, EAN or ISBN if the product has one: it helps shopping results match your product', 'seopulse'),
-                    'low'
+                    __(
+                        'Add the GTIN, UPC, EAN or ISBN if the product has one: it helps shopping results match your product',
+                        'seopulse',
+                    ),
+                    'low',
                 );
 
             case 'product_gallery':
@@ -253,7 +272,7 @@ final class ProductSeoCheck implements ContentCheck
                     __('Product has gallery images', 'seopulse'),
                     __('No gallery image', 'seopulse'),
                     __('Add more images of the product, seen from other sides or in use', 'seopulse'),
-                    'low'
+                    'low',
                 );
 
             case 'product_attributes':
@@ -261,8 +280,11 @@ final class ProductSeoCheck implements ContentCheck
                     (int) ($f['attributes_count'] ?? 0) > 0,
                     __('Product has attributes', 'seopulse'),
                     __('No attribute', 'seopulse'),
-                    __('Fill in the attributes (material, size, colour…): they add words buyers search for', 'seopulse'),
-                    'medium'
+                    __(
+                        'Fill in the attributes (material, size, colour…): they add words buyers search for',
+                        'seopulse',
+                    ),
+                    'medium',
                 );
 
             case 'product_reviews':
@@ -270,8 +292,11 @@ final class ProductSeoCheck implements ContentCheck
                     !empty($f['reviews_allowed']),
                     __('Customer reviews are allowed', 'seopulse'),
                     __('Customer reviews are turned off', 'seopulse'),
-                    __('Allow reviews on the product: they add fresh text and can show stars in search results', 'seopulse'),
-                    'low'
+                    __(
+                        'Allow reviews on the product: they add fresh text and can show stars in search results',
+                        'seopulse',
+                    ),
+                    'low',
                 );
 
             case 'product_upsells':
@@ -279,8 +304,11 @@ final class ProductSeoCheck implements ContentCheck
                     (int) ($f['upsell_count'] ?? 0) > 0,
                     __('Product has up-sells', 'seopulse'),
                     __('No up-sell', 'seopulse'),
-                    __('Link complementary or better products as up-sells: they are internal links from this page', 'seopulse'),
-                    'low'
+                    __(
+                        'Link complementary or better products as up-sells: they are internal links from this page',
+                        'seopulse',
+                    ),
+                    'low',
                 );
 
             case 'product_stock':
@@ -293,7 +321,7 @@ final class ProductSeoCheck implements ContentCheck
                     __('Product is available', 'seopulse'),
                     __('Product is out of stock: its schema says so', 'seopulse'),
                     __('Keep the page online and say when the product comes back, rather than removing it', 'seopulse'),
-                    'low'
+                    'low',
                 );
         }
 
@@ -303,12 +331,17 @@ final class ProductSeoCheck implements ContentCheck
     /**
      * @return array{ok: bool, message: string, action: string, priority: string}
      */
-    private static function make(bool $ok, string $passMessage, string $failMessage, string $action, string $priority): array
-    {
+    private static function make(
+        bool $ok,
+        string $passMessage,
+        string $failMessage,
+        string $action,
+        string $priority,
+    ): array {
         return [
-            'ok'       => $ok,
-            'message'  => $ok ? $passMessage : $failMessage,
-            'action'   => $action,
+            'ok' => $ok,
+            'message' => $ok ? $passMessage : $failMessage,
+            'action' => $action,
             'priority' => $priority,
         ];
     }

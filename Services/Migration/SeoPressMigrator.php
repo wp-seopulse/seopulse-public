@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace SEOPulse\Services\Migration;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Abstracts\AbstractMigrator;
@@ -32,40 +32,40 @@ use SEOPulse\Services\ImageSettings;
 class SeoPressMigrator extends AbstractMigrator
 {
     // ── SEOPress option keys ─────────────────────
-    private const SP_TITLES    = 'seopress_titles_option_name';
-    private const SP_SOCIAL    = 'seopress_social_option_name';
+    private const SP_TITLES = 'seopress_titles_option_name';
+    private const SP_SOCIAL = 'seopress_social_option_name';
     private const SP_ANALYTICS = 'seopress_google_analytics_option_name';
-    private const SP_ADVANCED  = 'seopress_advanced_option_name';
-    private const SP_SITEMAP   = 'seopress_xml_sitemap_option_name';
-    private const SP_TOGGLE    = 'seopress_toggle';
+    private const SP_ADVANCED = 'seopress_advanced_option_name';
+    private const SP_SITEMAP = 'seopress_xml_sitemap_option_name';
+    private const SP_TOGGLE = 'seopress_toggle';
 
     // ── SEOPress post meta keys ──────────────────
-    private const SP_META_TITLE         = '_seopress_titles_title';
-    private const SP_META_DESC          = '_seopress_titles_desc';
-    private const SP_META_CANONICAL     = '_seopress_robots_canonical';
-    private const SP_META_NOINDEX       = '_seopress_robots_index';
-    private const SP_META_NOFOLLOW      = '_seopress_robots_follow';
-    private const SP_META_OG_TITLE      = '_seopress_social_fb_title';
-    private const SP_META_OG_DESC       = '_seopress_social_fb_desc';
-    private const SP_META_OG_IMG        = '_seopress_social_fb_img';
-    private const SP_META_OG_IMG_ID     = '_seopress_social_fb_img_attachment_id';
-    private const SP_META_TW_TITLE      = '_seopress_social_twitter_title';
-    private const SP_META_TW_DESC       = '_seopress_social_twitter_desc';
-    private const SP_META_TW_IMG        = '_seopress_social_twitter_img';
-    private const SP_META_TW_IMG_ID     = '_seopress_social_twitter_img_attachment_id';
-    private const SP_META_FOCUS_KW      = '_seopress_analysis_target_kw';
-    private const SP_META_REDIRECT_ON   = '_seopress_redirections_enabled';
-    private const SP_META_REDIRECT_URL  = '_seopress_redirections_value';
+    private const SP_META_TITLE = '_seopress_titles_title';
+    private const SP_META_DESC = '_seopress_titles_desc';
+    private const SP_META_CANONICAL = '_seopress_robots_canonical';
+    private const SP_META_NOINDEX = '_seopress_robots_index';
+    private const SP_META_NOFOLLOW = '_seopress_robots_follow';
+    private const SP_META_OG_TITLE = '_seopress_social_fb_title';
+    private const SP_META_OG_DESC = '_seopress_social_fb_desc';
+    private const SP_META_OG_IMG = '_seopress_social_fb_img';
+    private const SP_META_OG_IMG_ID = '_seopress_social_fb_img_attachment_id';
+    private const SP_META_TW_TITLE = '_seopress_social_twitter_title';
+    private const SP_META_TW_DESC = '_seopress_social_twitter_desc';
+    private const SP_META_TW_IMG = '_seopress_social_twitter_img';
+    private const SP_META_TW_IMG_ID = '_seopress_social_twitter_img_attachment_id';
+    private const SP_META_FOCUS_KW = '_seopress_analysis_target_kw';
+    private const SP_META_REDIRECT_ON = '_seopress_redirections_enabled';
+    private const SP_META_REDIRECT_URL = '_seopress_redirections_value';
     private const SP_META_REDIRECT_TYPE = '_seopress_redirections_type';
-    private const SP_META_REDIRECT_REGEX  = '_seopress_redirections_enabled_regex';
+    private const SP_META_REDIRECT_REGEX = '_seopress_redirections_enabled_regex';
     private const SP_META_REDIRECT_LOGGED = '_seopress_redirections_logged_status';
 
     /** Post type of the entries of SEOPress's redirection manager. */
     private const SP_REDIRECT_MANAGER_TYPE = 'seopress_404';
-    private const SP_META_NOIMAGE       = '_seopress_robots_imageindex';
-    private const SP_META_NOSNIPPET     = '_seopress_robots_snippet';
-    private const SP_META_NOARCHIVE     = '_seopress_robots_archive';
-    private const SP_META_PRIMARY_CAT   = '_seopress_robots_primary_cat';
+    private const SP_META_NOIMAGE = '_seopress_robots_imageindex';
+    private const SP_META_NOSNIPPET = '_seopress_robots_snippet';
+    private const SP_META_NOARCHIVE = '_seopress_robots_archive';
+    private const SP_META_PRIMARY_CAT = '_seopress_robots_primary_cat';
 
     /**
      * Decoded seopress_*_option_name options — cached per request to avoid
@@ -106,10 +106,7 @@ class SeoPressMigrator extends AbstractMigrator
      */
     protected function getPluginSlugs(): array
     {
-        return [
-            'wp-seopress/seopress.php',
-            'wp-seopress-pro/seopress-pro.php',
-        ];
+        return ['wp-seopress/seopress.php', 'wp-seopress-pro/seopress-pro.php'];
     }
 
     /**
@@ -197,15 +194,17 @@ class SeoPressMigrator extends AbstractMigrator
 
         $advanced = $this->getAdvanced();
         if (!empty($advanced)) {
-            $verif_count = count(array_filter(
-                [
-                    'seopress_advanced_advanced_google',
-                    'seopress_advanced_advanced_bing',
-                    'seopress_advanced_advanced_baidu',
-                    'seopress_advanced_advanced_yandex',
-                ],
-                static fn (string $k): bool => !empty($advanced[ $k ]),
-            ));
+            $verif_count = count(
+                array_filter(
+                    [
+                        'seopress_advanced_advanced_google',
+                        'seopress_advanced_advanced_bing',
+                        'seopress_advanced_advanced_baidu',
+                        'seopress_advanced_advanced_yandex',
+                    ],
+                    static fn(string $k): bool => !empty($advanced[$k]),
+                ),
+            );
 
             if ($verif_count > 0) {
                 $modules['verification'] = $verif_count;
@@ -250,17 +249,22 @@ class SeoPressMigrator extends AbstractMigrator
     {
         $flags = [];
 
-        foreach (
-            [
-                'attachments', 'attachments_file', 'clean_filename',
-                'image_auto_alt_editor', 'image_auto_title_editor', 'image_auto_caption_editor',
-                'image_auto_desc_editor', 'image_auto_alt_target_kw', 'image_auto_alt_txt',
-            ] as $name
-        ) {
-            $value = $advanced[ 'seopress_advanced_advanced_' . $name ] ?? '';
+        $loopItems = [
+            'attachments',
+            'attachments_file',
+            'clean_filename',
+            'image_auto_alt_editor',
+            'image_auto_title_editor',
+            'image_auto_caption_editor',
+            'image_auto_desc_editor',
+            'image_auto_alt_target_kw',
+            'image_auto_alt_txt',
+        ];
+        foreach ($loopItems as $name) {
+            $value = $advanced['seopress_advanced_advanced_' . $name] ?? '';
 
             if (!empty($value) && (string) $value !== '0') {
-                $flags[ $name ] = true;
+                $flags[$name] = true;
             }
         }
 
@@ -284,28 +288,27 @@ class SeoPressMigrator extends AbstractMigrator
             return;
         }
 
-        $flags   = $this->imageFlags($advanced);
+        $flags = $this->imageFlags($advanced);
         $changed = false;
-        $sp_on   = static fn (string $name): bool => isset($flags[ $name ]);
+        $sp_on = static fn(string $name): bool => isset($flags[$name]);
 
         // Upload automation (seopulse_image_alt_settings)
-        $filler  = new ImageAltFiller();
+        $filler = new ImageAltFiller();
         $current = $filler->get_settings();
         $updated = $current;
 
-        foreach (
-            [
-                'image_auto_alt_editor'     => 'enabled',
-                'image_auto_title_editor'   => 'auto_title',
-                'image_auto_caption_editor' => 'auto_caption',
-                'image_auto_desc_editor'    => 'auto_description',
-                'clean_filename'            => 'clean_filename',
-            ] as $source => $target
-        ) {
-            if ($sp_on($source) && empty($current[ $target ])) {
-                $updated[ $target ] = true;
+        $loopItems = [
+            'image_auto_alt_editor' => 'enabled',
+            'image_auto_title_editor' => 'auto_title',
+            'image_auto_caption_editor' => 'auto_caption',
+            'image_auto_desc_editor' => 'auto_description',
+            'clean_filename' => 'clean_filename',
+        ];
+        foreach ($loopItems as $source => $target) {
+            if ($sp_on($source) && empty($current[$target])) {
+                $updated[$target] = true;
             } elseif ($overwrite && !$sp_on($source)) {
-                $updated[ $target ] = false;
+                $updated[$target] = false;
             }
         }
 
@@ -315,14 +318,15 @@ class SeoPressMigrator extends AbstractMigrator
         }
 
         // Attachment page redirects (Tools > Preferences)
-        $prefs   = \SEOPulse\Core\Settings\Preferences::get();
+        $prefs = \SEOPulse\Core\Settings\Preferences::get();
         $changes = [];
 
-        foreach (['attachments' => 'redirect_attachment_pages', 'attachments_file' => 'redirect_attachment_to_file'] as $source => $target) {
-            if ($sp_on($source) && empty($prefs[ $target ])) {
-                $changes[ $target ] = true;
-            } elseif ($overwrite && !$sp_on($source) && !empty($prefs[ $target ])) {
-                $changes[ $target ] = false;
+        $loopItems = ['attachments' => 'redirect_attachment_pages', 'attachments_file' => 'redirect_attachment_to_file'];
+        foreach ($loopItems as $source => $target) {
+            if ($sp_on($source) && empty($prefs[$target])) {
+                $changes[$target] = true;
+            } elseif ($overwrite && !$sp_on($source) && !empty($prefs[$target])) {
+                $changes[$target] = false;
             }
         }
 
@@ -361,7 +365,10 @@ class SeoPressMigrator extends AbstractMigrator
         $current = get_option(Options::SITEMAP, []);
 
         if (!empty($current) && !$overwrite) {
-            $result['warnings'][] = __('Sitemap settings already configured — skipped (overwrite disabled).', 'seopulse');
+            $result['warnings'][] = __(
+                'Sitemap settings already configured — skipped (overwrite disabled).',
+                'seopulse',
+            );
 
             return;
         }
@@ -373,14 +380,14 @@ class SeoPressMigrator extends AbstractMigrator
         $post_types_list = $sp_sitemap['seopress_xml_sitemap_post_types_list'] ?? [];
         if (is_array($post_types_list)) {
             foreach ($post_types_list as $cpt_key => $cpt_data) {
-                $mapped[ 'enable_' . $cpt_key ] = (isset($cpt_data['include']) && $cpt_data['include'] === '1') ? 1 : 0;
+                $mapped['enable_' . $cpt_key] = isset($cpt_data['include']) && $cpt_data['include'] === '1' ? 1 : 0;
             }
         }
 
         $tax_list = $sp_sitemap['seopress_xml_sitemap_taxonomies_list'] ?? [];
         if (is_array($tax_list)) {
             foreach ($tax_list as $tax_key => $tax_data) {
-                $mapped[ 'enable_' . $tax_key ] = (isset($tax_data['include']) && $tax_data['include'] === '1') ? 1 : 0;
+                $mapped['enable_' . $tax_key] = isset($tax_data['include']) && $tax_data['include'] === '1' ? 1 : 0;
             }
         }
 
@@ -412,8 +419,8 @@ class SeoPressMigrator extends AbstractMigrator
         $sp_kw = $this->extractMeta($all_meta, self::SP_META_FOCUS_KW);
         if ($sp_kw !== '') {
             // SEOPress may store comma-separated keywords
-            $keywords  = array_map('trim', explode(',', $sp_kw));
-            $primary   = $keywords[0] ?? '';
+            $keywords = array_map('trim', explode(',', $sp_kw));
+            $primary = $keywords[0] ?? '';
             $imported += $this->importFocusKeyword($post_id, $primary, $overwrite);
 
             $secondary = array_slice($keywords, 1);
@@ -423,7 +430,7 @@ class SeoPressMigrator extends AbstractMigrator
         }
 
         // ── Meta SEO (title, desc, OG, Twitter, canonical, robots) ──
-        $seo_data  = $this->buildSeoData($all_meta);
+        $seo_data = $this->buildSeoData($all_meta);
         $imported += $this->importSeoMetaData($post_id, $seo_data, $overwrite);
 
         // ── Primary category ──
@@ -434,9 +441,9 @@ class SeoPressMigrator extends AbstractMigrator
 
         // ── Redirections ──
         if ($this->extractMeta($all_meta, self::SP_META_REDIRECT_ON) === 'yes') {
-            $redir_url  = $this->extractMeta($all_meta, self::SP_META_REDIRECT_URL);
+            $redir_url = $this->extractMeta($all_meta, self::SP_META_REDIRECT_URL);
             $redir_type = $this->extractMeta($all_meta, self::SP_META_REDIRECT_TYPE);
-            $imported  += $this->importRedirection($post_id, $redir_url, $redir_type, $overwrite);
+            $imported += $this->importRedirection($post_id, $redir_url, $redir_type, $overwrite);
         }
 
         return $imported;
@@ -478,7 +485,7 @@ class SeoPressMigrator extends AbstractMigrator
     {
         $post = get_post($post_id);
 
-        if (!$post instanceof \WP_Post) {
+        if (!($post instanceof \WP_Post)) {
             return 0;
         }
 
@@ -492,7 +499,7 @@ class SeoPressMigrator extends AbstractMigrator
         );
 
         if (null === $converted['rule']) {
-            $this->managerSkipped[ $converted['skipped'] ] = ($this->managerSkipped[ $converted['skipped'] ] ?? 0) + 1;
+            $this->managerSkipped[$converted['skipped']] = ($this->managerSkipped[$converted['skipped']] ?? 0) + 1;
 
             return 0;
         }
@@ -505,7 +512,7 @@ class SeoPressMigrator extends AbstractMigrator
             return 0;
         }
 
-        $rule     = $converted['rule'];
+        $rule = $converted['rule'];
         $existing = $repository->findBySource((string) $rule['source_url']);
 
         if ([] !== $existing) {
@@ -602,40 +609,39 @@ class SeoPressMigrator extends AbstractMigrator
 
         // Titles & description
         if (!empty($sp_titles)) {
-            $mapped['title']       = (string) ($sp_titles['seopress_titles_home_site_title'] ?? '');
+            $mapped['title'] = (string) ($sp_titles['seopress_titles_home_site_title'] ?? '');
             $mapped['description'] = (string) ($sp_titles['seopress_titles_home_site_desc'] ?? '');
         }
 
         // Open Graph & Twitter
         if (!empty($sp_social)) {
-            $mapped['og_title']       = (string) ($sp_social['seopress_social_facebook_og_title'] ?? '');
+            $mapped['og_title'] = (string) ($sp_social['seopress_social_facebook_og_title'] ?? '');
             $mapped['og_description'] = (string) ($sp_social['seopress_social_facebook_og_desc'] ?? '');
-            $mapped['og_url']         = (string) ($sp_social['seopress_social_facebook_og_url'] ?? '');
-            $mapped['og_image']       = (string) ($sp_social['seopress_social_facebook_og_img'] ?? '');
-            $mapped['og_type']        = 'website';
-            $mapped['og_site_name']   = (string) ($sp_social['seopress_social_knowledge_name'] ?? get_bloginfo('name'));
+            $mapped['og_url'] = (string) ($sp_social['seopress_social_facebook_og_url'] ?? '');
+            $mapped['og_image'] = (string) ($sp_social['seopress_social_facebook_og_img'] ?? '');
+            $mapped['og_type'] = 'website';
+            $mapped['og_site_name'] = (string) ($sp_social['seopress_social_knowledge_name'] ?? get_bloginfo('name'));
 
             if (($sp_social['seopress_social_facebook_og'] ?? '') !== '1') {
                 $result['warnings'][] = __('Open Graph was disabled in SEOPress.', 'seopulse');
             }
 
-            $mapped['twitter_card']        = $this->mapTwitterCardType((string) ($sp_social['seopress_social_twitter_card'] ?? ''));
-            $mapped['twitter_title']       = (string) ($sp_social['seopress_social_twitter_card_title'] ?? '');
+            $mapped['twitter_card'] = $this->mapTwitterCardType(
+                (string) ($sp_social['seopress_social_twitter_card'] ?? ''),
+            );
+            $mapped['twitter_title'] = (string) ($sp_social['seopress_social_twitter_card_title'] ?? '');
             $mapped['twitter_description'] = (string) ($sp_social['seopress_social_twitter_card_desc'] ?? '');
-            $mapped['twitter_image']       = (string) ($sp_social['seopress_social_twitter_card_img'] ?? '');
-            $mapped['twitter_site']        = (string) ($sp_social['seopress_social_accounts_twitter'] ?? '');
+            $mapped['twitter_image'] = (string) ($sp_social['seopress_social_twitter_card_img'] ?? '');
+            $mapped['twitter_site'] = (string) ($sp_social['seopress_social_accounts_twitter'] ?? '');
         }
 
         // Robots — only write when at least one directive is explicitly set
         if (!empty($sp_titles)) {
-            $noindex  = !empty($sp_titles['seopress_titles_noindex']);
+            $noindex = !empty($sp_titles['seopress_titles_noindex']);
             $nofollow = !empty($sp_titles['seopress_titles_nofollow']);
 
             if ($noindex || $nofollow) {
-                $mapped['robots'] = implode(',', [
-                    $noindex ? 'noindex' : 'index',
-                    $nofollow ? 'nofollow' : 'follow',
-                ]);
+                $mapped['robots'] = implode(',', [$noindex ? 'noindex' : 'index', $nofollow ? 'nofollow' : 'follow']);
             }
 
             $sep = (string) ($sp_titles['seopress_titles_sep'] ?? '');
@@ -649,7 +655,7 @@ class SeoPressMigrator extends AbstractMigrator
         }
 
         // Drop empty strings to avoid overwriting existing data with blank values
-        $mapped = array_filter($mapped, static fn ($v): bool => $v !== '');
+        $mapped = array_filter($mapped, static fn($v): bool => $v !== '');
 
         $this->mergeIntoOption(
             Options::META_SEO_GLOBAL,
@@ -689,7 +695,7 @@ class SeoPressMigrator extends AbstractMigrator
             return;
         }
 
-        $current['ga4_id']      = sanitize_text_field($ga4_id);
+        $current['ga4_id'] = sanitize_text_field($ga4_id);
         $current['ga4_enabled'] = true;
 
         update_option(Options::ANALYTICS, $current);
@@ -728,14 +734,20 @@ class SeoPressMigrator extends AbstractMigrator
         }
 
         // Robots — SEOPress uses 'yes' string values
-        $sp_noindex  = $this->extractMeta($all_meta, self::SP_META_NOINDEX);
+        $sp_noindex = $this->extractMeta($all_meta, self::SP_META_NOINDEX);
         $sp_nofollow = $this->extractMeta($all_meta, self::SP_META_NOFOLLOW);
-        $sp_noimage  = $this->extractMeta($all_meta, self::SP_META_NOIMAGE);
-        $sp_nosnip   = $this->extractMeta($all_meta, self::SP_META_NOSNIPPET);
-        $sp_noarch   = $this->extractMeta($all_meta, self::SP_META_NOARCHIVE);
+        $sp_noimage = $this->extractMeta($all_meta, self::SP_META_NOIMAGE);
+        $sp_nosnip = $this->extractMeta($all_meta, self::SP_META_NOSNIPPET);
+        $sp_noarch = $this->extractMeta($all_meta, self::SP_META_NOARCHIVE);
 
-        if ($sp_noindex === 'yes' || $sp_nofollow === 'yes' || $sp_noimage === 'yes' || $sp_nosnip === 'yes' || $sp_noarch === 'yes') {
-            $parts   = [];
+        if (
+            $sp_noindex === 'yes' ||
+            $sp_nofollow === 'yes' ||
+            $sp_noimage === 'yes' ||
+            $sp_nosnip === 'yes' ||
+            $sp_noarch === 'yes'
+        ) {
+            $parts = [];
             $parts[] = $sp_noindex === 'yes' ? 'noindex' : 'index';
             $parts[] = $sp_nofollow === 'yes' ? 'nofollow' : 'follow';
 
@@ -796,15 +808,15 @@ class SeoPressMigrator extends AbstractMigrator
     private function mapTwitterCardType(string $sp_type): string
     {
         $map = [
-            '1'                   => 'summary_large_image',
-            '0'                   => 'summary',
-            'summary'             => 'summary',
+            '1' => 'summary_large_image',
+            '0' => 'summary',
+            'summary' => 'summary',
             'summary_large_image' => 'summary_large_image',
-            'app'                 => 'app',
-            'player'              => 'player',
+            'app' => 'app',
+            'player' => 'player',
         ];
 
-        return $map[ $sp_type ] ?? 'summary_large_image';
+        return $map[$sp_type] ?? 'summary_large_image';
     }
 
     /**
@@ -818,7 +830,7 @@ class SeoPressMigrator extends AbstractMigrator
      */
     private function extractMeta(array $all_meta, string $key): string
     {
-        return isset($all_meta[ $key ][0]) ? (string) $all_meta[ $key ][0] : '';
+        return isset($all_meta[$key][0]) ? (string) $all_meta[$key][0] : '';
     }
 
     /**
@@ -853,7 +865,7 @@ class SeoPressMigrator extends AbstractMigrator
     private function getTitles(): array
     {
         if ($this->cachedTitles === null) {
-            $titles             = get_option(self::SP_TITLES, []);
+            $titles = get_option(self::SP_TITLES, []);
             $this->cachedTitles = is_array($titles) ? $titles : [];
         }
 
@@ -868,7 +880,7 @@ class SeoPressMigrator extends AbstractMigrator
     private function getSocial(): array
     {
         if ($this->cachedSocial === null) {
-            $social             = get_option(self::SP_SOCIAL, []);
+            $social = get_option(self::SP_SOCIAL, []);
             $this->cachedSocial = is_array($social) ? $social : [];
         }
 
@@ -883,7 +895,7 @@ class SeoPressMigrator extends AbstractMigrator
     private function getAnalytics(): array
     {
         if ($this->cachedAnalytics === null) {
-            $analytics             = get_option(self::SP_ANALYTICS, []);
+            $analytics = get_option(self::SP_ANALYTICS, []);
             $this->cachedAnalytics = is_array($analytics) ? $analytics : [];
         }
 
@@ -898,7 +910,7 @@ class SeoPressMigrator extends AbstractMigrator
     private function getSitemap(): array
     {
         if ($this->cachedSitemap === null) {
-            $sitemap             = get_option(self::SP_SITEMAP, []);
+            $sitemap = get_option(self::SP_SITEMAP, []);
             $this->cachedSitemap = is_array($sitemap) ? $sitemap : [];
         }
 
@@ -913,7 +925,7 @@ class SeoPressMigrator extends AbstractMigrator
     private function getAdvanced(): array
     {
         if ($this->cachedAdvanced === null) {
-            $advanced             = get_option(self::SP_ADVANCED, []);
+            $advanced = get_option(self::SP_ADVANCED, []);
             $this->cachedAdvanced = is_array($advanced) ? $advanced : [];
         }
 
@@ -940,8 +952,8 @@ class SeoPressMigrator extends AbstractMigrator
 
         $codes_map = [
             'seopress_advanced_advanced_google' => 'google_verification',
-            'seopress_advanced_advanced_bing'   => 'bing_verification',
-            'seopress_advanced_advanced_baidu'  => 'baidu_verification',
+            'seopress_advanced_advanced_bing' => 'bing_verification',
+            'seopress_advanced_advanced_baidu' => 'baidu_verification',
             'seopress_advanced_advanced_yandex' => 'yandex_verification',
         ];
 
@@ -999,7 +1011,7 @@ class SeoPressMigrator extends AbstractMigrator
         foreach ($term_ids as $term_id) {
             $term_id = (int) $term_id;
 
-            if (!get_term($term_id) instanceof \WP_Term) {
+            if (!(get_term($term_id) instanceof \WP_Term)) {
                 continue;
             }
 
@@ -1012,7 +1024,7 @@ class SeoPressMigrator extends AbstractMigrator
 
         if ($imported_count > 0) {
             $result['options_imported'][] = 'term_meta';
-            $result['warnings'][]         = sprintf(
+            $result['warnings'][] = sprintf(
                 /* translators: %d: number of term meta fields imported */
                 __('%d taxonomy term meta fields imported.', 'seopulse'),
                 $imported_count,
@@ -1052,7 +1064,7 @@ class SeoPressMigrator extends AbstractMigrator
         }
 
         // Robots
-        $noindex  = $this->extractMeta($all_meta, self::SP_META_NOINDEX);
+        $noindex = $this->extractMeta($all_meta, self::SP_META_NOINDEX);
         $nofollow = $this->extractMeta($all_meta, self::SP_META_NOFOLLOW);
         if ($noindex === 'yes' || $nofollow === 'yes') {
             $data['robots'] = implode(',', [

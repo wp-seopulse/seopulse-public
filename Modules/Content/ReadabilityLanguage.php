@@ -22,7 +22,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Text\Readability\Profile;
@@ -59,7 +59,8 @@ final class ReadabilityLanguage
          * `seopulse_readability_profiles` filter to add one).
          *
          * @since 1.9.5
-         * @param string        $language Two-letter code, from the post language (Polylang, WPML), the setting or the site locale.
+         * @param string        $language Two-letter code, from the post language (Polylang, WPML), the setting or
+         *     the site locale.
          * @param \WP_Post|null $post     The post.
          */
         $filtered = apply_filters('seopulse_readability_language', $language, $post);
@@ -112,7 +113,7 @@ final class ReadabilityLanguage
         $choices = [];
 
         foreach (Profiles::supported() as $code) {
-            $choices[ $code ] = self::NAMES[ $code ] ?? strtoupper($code);
+            $choices[$code] = self::NAMES[$code] ?? strtoupper($code);
         }
 
         return $choices;
@@ -126,13 +127,13 @@ final class ReadabilityLanguage
     public static function export(?\WP_Post $post): array
     {
         $language = self::forPost($post);
-        $profile  = Profiles::get($language);
+        $profile = Profiles::get($language);
 
         return [
-            'language'  => $language,
+            'language' => $language,
             'available' => null !== $profile,
-            'profile'   => $profile?->export(),
-            'target'    => $profile?->target() ?? 0,
+            'profile' => $profile?->export(),
+            'target' => $profile?->target() ?? 0,
         ];
     }
 

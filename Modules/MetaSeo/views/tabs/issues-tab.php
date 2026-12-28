@@ -38,36 +38,36 @@ foreach ($seopulse_severity_config as $seopulse_severity => $seopulse_config) {
         $seopulse_has_issues = true;
         ?>
 <div class="seopulse-issues-group">
-	<h5
-		class="seopulse-issues-title seopulse-issues-title--<?php echo esc_attr($seopulse_severity); ?>">
-		<span
-			class="dashicons <?php echo esc_attr($seopulse_config['icon']); ?>"></span>
-		<?php echo esc_html($seopulse_config['label']); ?>
-		<span
-			class="seopulse-badge seopulse-badge--<?php echo esc_attr($seopulse_severity); ?>">
-			<?php echo count($seopulse_issues[ $seopulse_severity ]); ?>
-		</span>
-	</h5>
-	<ul class="seopulse-issues-list">
-		<?php foreach ($seopulse_issues[ $seopulse_severity ] as $seopulse_issue) : ?>
-		<li
-			class="seopulse-issue-item seopulse-issue-item--<?php echo esc_attr($seopulse_severity); ?>">
-			<?php echo esc_html($seopulse_issue['message'] ?? ''); ?>
-		</li>
-		<?php endforeach; ?>
-	</ul>
+    <h5
+        class="seopulse-issues-title seopulse-issues-title--<?php echo esc_attr($seopulse_severity); ?>">
+        <span
+            class="dashicons <?php echo esc_attr($seopulse_config['icon']); ?>"></span>
+        <?php echo esc_html($seopulse_config['label']); ?>
+        <span
+            class="seopulse-badge seopulse-badge--<?php echo esc_attr($seopulse_severity); ?>">
+            <?php echo count($seopulse_issues[ $seopulse_severity ]); ?>
+        </span>
+    </h5>
+    <ul class="seopulse-issues-list">
+        <?php foreach ($seopulse_issues[ $seopulse_severity ] as $seopulse_issue) : ?>
+        <li
+            class="seopulse-issue-item seopulse-issue-item--<?php echo esc_attr($seopulse_severity); ?>">
+            <?php echo esc_html($seopulse_issue['message'] ?? ''); ?>
+        </li>
+        <?php endforeach; ?>
+    </ul>
 </div>
-<?php
+        <?php
     }
 }
 
 if (!$seopulse_has_issues) {
     ?>
 <div class="seopulse-no-issues">
-	<span class="dashicons dashicons-yes-alt"></span>
-	<p><?php esc_html_e('No issues found — great job!', 'seopulse'); ?>
-	</p>
+    <span class="dashicons dashicons-yes-alt"></span>
+    <p><?php esc_html_e('No issues found — great job!', 'seopulse'); ?>
+    </p>
 </div>
-<?php
+    <?php
 }
 ?>

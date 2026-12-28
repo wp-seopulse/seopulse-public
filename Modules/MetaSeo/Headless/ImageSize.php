@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Dimensions of images that are not in the media library.
  *
@@ -13,7 +14,7 @@ namespace SEOPulse\Modules\MetaSeo\Headless;
 use SEOPulse\Core\Cache\ObjectCache;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -45,17 +46,22 @@ class ImageSize
             return [null, null];
         }
 
-        $key    = 'head_img_' . md5($url);
+        $key = 'head_img_' . md5($url);
         $cached = ObjectCache::get($key, 'images');
 
         if (is_array($cached)) {
-            return [($cached[0] ?? 0) ?: null, ($cached[1] ?? 0) ?: null];
+            return [$cached[0] ?? 0 ?: null, $cached[1] ?? 0 ?: null];
         }
 
         $size = $this->fetch($url);
 
         // Failures are retried after an hour, successes kept for a week.
-        ObjectCache::set($key, [(int) $size[0], (int) $size[1]], 'images', null === $size[0] ? HOUR_IN_SECONDS : WEEK_IN_SECONDS);
+        ObjectCache::set(
+            $key,
+            [(int) $size[0], (int) $size[1]],
+            'images',
+            null === $size[0] ? HOUR_IN_SECONDS : WEEK_IN_SECONDS,
+        );
 
         return $size;
     }
@@ -70,9 +76,7 @@ class ImageSize
     {
         $cached = ObjectCache::get('head_img_' . md5($url), 'images');
 
-        return is_array($cached)
-            ? [($cached[0] ?? 0) ?: null, ($cached[1] ?? 0) ?: null]
-            : [null, null];
+        return is_array($cached) ? [$cached[0] ?? 0 ?: null, $cached[1] ?? 0 ?: null] : [null, null];
     }
 
     /**
@@ -102,15 +106,12 @@ class ImageSize
      */
     private function fetch(string $url): array
     {
-        $response = wp_safe_remote_get(
-            $url,
-            [
-                'timeout'             => 3,
-                'redirection'         => 2,
-                'limit_response_size' => self::MAX_BYTES,
-                'headers'             => ['Range' => 'bytes=0-' . (self::MAX_BYTES - 1)],
-            ],
-        );
+        $response = wp_safe_remote_get($url, [
+            'timeout' => 3,
+            'redirection' => 2,
+            'limit_response_size' => self::MAX_BYTES,
+            'headers' => ['Range' => 'bytes=0-' . (self::MAX_BYTES - 1)],
+        ]);
 
         if (is_wp_error($response) || !in_array(wp_remote_retrieve_response_code($response), [200, 206], true)) {
             return [null, null];

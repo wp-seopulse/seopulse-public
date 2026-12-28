@@ -73,29 +73,35 @@ final class UrlHashSchema
             }
 
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Prefixed table name.
+            // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
             $has_column = (bool) $wpdb->get_var(
                 $wpdb->prepare("SHOW COLUMNS FROM `{$table}` LIKE %s", UrlHash::COLUMN),
             );
+            // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
             if (!$has_column) {
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Prefixed table name, constant DDL.
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Prefixed table name, constant DDL. table names and fixed SQL fragments only; values go through prepare().
                 $wpdb->query("ALTER TABLE `{$table}` ADD COLUMN `url_hash` char(32) NOT NULL DEFAULT ''");
             }
 
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Prefixed table name.
+            // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
             $has_index = (bool) $wpdb->get_var(
                 $wpdb->prepare("SHOW INDEX FROM `{$table}` WHERE Key_name = %s", UrlHash::COLUMN),
             );
+            // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
             if (!$has_index) {
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Prefixed table name, constant DDL.
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Prefixed table name, constant DDL. table names and fixed SQL fragments only; values go through prepare().
                 $wpdb->query("ALTER TABLE `{$table}` ADD KEY `url_hash` (`url_hash`)");
             }
 
             // Both must exist now, otherwise the ALTER failed (permissions, ...).
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Prefixed table name.
+            // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
             $ok = $wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM `{$table}` LIKE %s", UrlHash::COLUMN))
                 && $wpdb->get_var($wpdb->prepare("SHOW INDEX FROM `{$table}` WHERE Key_name = %s", UrlHash::COLUMN));
+            // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
             if (!$ok) {
                 $complete = false;
@@ -124,6 +130,7 @@ final class UrlHashSchema
 
             do {
                 // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Prefixed table name, constant column.
+                // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
                 $rows = $wpdb->get_results(
                     $wpdb->prepare(
                         "SELECT id, `{$column}` AS url FROM `{$table}` WHERE `url_hash` = '' ORDER BY id ASC LIMIT %d",
@@ -131,6 +138,7 @@ final class UrlHashSchema
                     ),
                     ARRAY_A,
                 );
+                // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
                 if (empty($rows)) {
                     break;

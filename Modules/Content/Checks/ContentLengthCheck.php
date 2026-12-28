@@ -16,7 +16,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content\Checks;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\Content\AnalysisRules;
@@ -39,35 +39,44 @@ class ContentLengthCheck implements ContentCheck
         $scale = ContentLengthScale::fromConfig($context->config);
         $tiers = $scale['tiers'];
 
-        $tier      = ContentLengthScale::tierReached($words, $tiers);
-        $next      = ContentLengthScale::nextTier($words, $tiers);
+        $tier = ContentLengthScale::tierReached($words, $tiers);
+        $next = ContentLengthScale::nextTier($words, $tiers);
         $remaining = $next !== null ? $next - $words : 0;
-        $penalty   = ContentLengthScale::penalty($words, $tiers, $scale['penalties']);
+        $penalty = ContentLengthScale::penalty($words, $tiers, $scale['penalties']);
 
         $data = [
-            'length_tier'   => $tier,
-            'tier_count'    => count($tiers),
-            'next_tier'     => $next,
+            'length_tier' => $tier,
+            'tier_count' => count($tiers),
+            'next_tier' => $next,
             'words_to_next' => $remaining,
         ];
 
         // Outcome of the rules table: the level reached, or "top" past the last level.
         $code = $next === null ? 'top' : 'tier' . min($tier, 4);
-        $vars = $next === null
-            ? [$words]
-            : [$words, AnalysisRules::fill(AnalysisRules::plurals()['more_words'], [$remaining, $next])];
+        $vars =
+            $next === null
+                ? [$words]
+                : [$words, AnalysisRules::fill(AnalysisRules::plurals()['more_words'], [$remaining, $next])];
 
         // Post types where length means little (media pages…): shown for information, never penalised.
         if ($this->isLengthIrrelevant($context->post)) {
             $data['tier'] = 'secondary';
 
-            return new CheckResult($this->getName(), 'success', AnalysisRules::line($this->getName(), $code, $vars)['message'], 0, [], [], $data);
+            return new CheckResult(
+                $this->getName(),
+                'success',
+                AnalysisRules::line($this->getName(), $code, $vars)['message'],
+                0,
+                [],
+                [],
+                $data,
+            );
         }
 
         // The recommendation's impact is what the next level would win back.
         $nextPenalty = $next !== null ? ContentLengthScale::penalty($next, $tiers, $scale['penalties']) : $penalty;
         $data['penalty'] = $penalty;
-        $data['impact']  = max(1, $penalty - $nextPenalty);
+        $data['impact'] = max(1, $penalty - $nextPenalty);
 
         return AnalysisRules::result($this->getName(), $code, $vars, $data, [$words, $remaining, (int) $next]);
     }

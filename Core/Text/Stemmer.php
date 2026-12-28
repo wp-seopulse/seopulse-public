@@ -8,7 +8,8 @@
  * unchanged. It is deliberately cautious: every rule has a minimum length for what is left, so that
  * different words stay different ("vent" and "vente", "port" and "porte", "station" and "stat").
  *
- * French:  plurals (x, s, aux→al, eaux→eau; a final s stays after ais/ois: français, chinois), feminine endings (e, ée, euse→eur, trice→teur, ive→if, ère→er,
+ * French:  plurals (x, s, aux→al, eaux→eau; a final s stays after ais/ois: français, chinois), feminine endings
+ * (e, ée, euse→eur, trice→teur, ive→if, ère→er,
  *          ienne→ien, enne→en), then one of: ation, ateur, ement, ez, er, ant, ent.
  * English: Porter's steps 1a, 1b, 1c and 5a (plurals, -ed, -ing, final y and e), without the derivational steps;
  *          a final y after a consonant becomes i even without a vowel before it (try/tries).
@@ -25,13 +26,29 @@ declare(strict_types=1);
 namespace SEOPulse\Core\Text;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class Stemmer
 {
     /** English words the plural rule must leave alone. */
-    private const EN_INVARIANT = ['news', 'series', 'species', 'means', 'lens', 'gas', 'bus', 'always', 'perhaps', 'its', 'this', 'has', 'was', 'does', 'yes'];
+    private const EN_INVARIANT = [
+        'news',
+        'series',
+        'species',
+        'means',
+        'lens',
+        'gas',
+        'bus',
+        'always',
+        'perhaps',
+        'its',
+        'this',
+        'has',
+        'was',
+        'does',
+        'yes',
+    ];
 
     /** French feminine / verb endings tried in this order: [suffix, replacement, minimum length of the result]. */
     private const FR_FEMININE = [
@@ -63,7 +80,9 @@ final class Stemmer
     {
         $lang = strtolower(substr($locale, 0, 2));
 
-        return in_array($lang, ['fr', 'en'], true) && (strlen($locale) === 2 || in_array($locale[2], ['_', '-'], true)) ? $lang : '';
+        return in_array($lang, ['fr', 'en'], true) && (strlen($locale) === 2 || in_array($locale[2], ['_', '-'], true))
+            ? $lang
+            : '';
     }
 
     /**
@@ -75,7 +94,10 @@ final class Stemmer
             return $normPhrase;
         }
 
-        return implode(' ', array_map(static fn (string $w): string => self::stem($w, $lang), explode(' ', $normPhrase)));
+        return implode(
+            ' ',
+            array_map(static fn(string $w): string => self::stem($w, $lang), explode(' ', $normPhrase)),
+        );
     }
 
     /**
@@ -89,8 +111,8 @@ final class Stemmer
         }
 
         return match ($lang) {
-            'fr'    => self::french($word),
-            'en'    => self::english($word),
+            'fr' => self::french($word),
+            'en' => self::english($word),
             default => $word,
         };
     }
@@ -113,7 +135,11 @@ final class Stemmer
             $w = substr($w, 0, -1);
         } elseif (self::endsWith($w, 'eux') && $n <= 5) {
             $w = substr($w, 0, -1);
-        } elseif (self::endsWith($w, 's') && !self::endsWith($w, 'ss') && !($n >= 6 && (self::endsWith($w, 'ais') || self::endsWith($w, 'ois')))) {
+        } elseif (
+            self::endsWith($w, 's') &&
+            !self::endsWith($w, 'ss') &&
+            !($n >= 6 && (self::endsWith($w, 'ais') || self::endsWith($w, 'ois')))
+        ) {
             // ("francais", "chinois" are the same in the singular and the plural: they keep their s, like "francaise")
             $w = substr($w, 0, -1);
         }
@@ -138,7 +164,7 @@ final class Stemmer
 
     private static function isConsonant(string $w, int $i): bool
     {
-        $c = $w[ $i ];
+        $c = $w[$i];
         if ($c === 'a' || $c === 'e' || $c === 'i' || $c === 'o' || $c === 'u') {
             return false;
         }
@@ -152,7 +178,7 @@ final class Stemmer
     /** Porter's measure: the number of vowel-consonant sequences. */
     private static function measure(string $stem): int
     {
-        $m    = 0;
+        $m = 0;
         $prev = null;
         for ($i = 0, $len = strlen($stem); $i < $len; $i++) {
             $cons = self::isConsonant($stem, $i);
@@ -180,7 +206,7 @@ final class Stemmer
     {
         $len = strlen($w);
 
-        return $len >= 2 && $w[ $len - 1 ] === $w[ $len - 2 ] && self::isConsonant($w, $len - 1);
+        return $len >= 2 && $w[$len - 1] === $w[$len - 2] && self::isConsonant($w, $len - 1);
     }
 
     /** Consonant, vowel, consonant, the last one not w, x or y. */
@@ -191,8 +217,10 @@ final class Stemmer
             return false;
         }
 
-        return self::isConsonant($w, $len - 3) && !self::isConsonant($w, $len - 2) && self::isConsonant($w, $len - 1)
-            && !in_array($w[ $len - 1 ], ['w', 'x', 'y'], true);
+        return self::isConsonant($w, $len - 3) &&
+            !self::isConsonant($w, $len - 2) &&
+            self::isConsonant($w, $len - 1) &&
+            !in_array($w[$len - 1], ['w', 'x', 'y'], true);
     }
 
     private static function english(string $w): string
@@ -219,23 +247,24 @@ final class Stemmer
                 $w = substr($w, 0, -1);
             }
         } elseif (self::endsWith($w, 'ed') && self::hasVowel(substr($w, 0, -2))) {
-            $w        = substr($w, 0, -2);
+            $w = substr($w, 0, -2);
             $stripped = true;
         } elseif (self::endsWith($w, 'ing') && self::hasVowel(substr($w, 0, -3))) {
-            $w        = substr($w, 0, -3);
+            $w = substr($w, 0, -3);
             $stripped = true;
         }
         if ($stripped) {
             if (self::endsWith($w, 'at') || self::endsWith($w, 'bl') || self::endsWith($w, 'iz')) {
                 $w .= 'e';
-            } elseif (self::endsDoubleConsonant($w) && !in_array($w[ strlen($w) - 1 ], ['l', 's', 'z'], true)) {
+            } elseif (self::endsDoubleConsonant($w) && !in_array($w[strlen($w) - 1], ['l', 's', 'z'], true)) {
                 $w = substr($w, 0, -1);
             } elseif (self::measure($w) === 1 && self::endsCvc($w)) {
                 $w .= 'e';
             }
         }
 
-        // Step 1c: a final y after a consonant becomes i (study/studies, try/tries; Porter also asks for a vowel before).
+        // Step 1c: a final y after a consonant becomes i (study/studies, try/tries; Porter also asks for a vowel
+        // before).
         if (self::endsWith($w, 'y') && strlen($w) >= 3 && self::isConsonant($w, strlen($w) - 2)) {
             $w = substr($w, 0, -1) . 'i';
         }
@@ -243,7 +272,7 @@ final class Stemmer
         // Step 5a: final e.
         if (self::endsWith($w, 'e')) {
             $stem = substr($w, 0, -1);
-            $m    = self::measure($stem);
+            $m = self::measure($stem);
             if ($m > 1 || ($m === 1 && !self::endsCvc($stem))) {
                 $w = $stem;
             }

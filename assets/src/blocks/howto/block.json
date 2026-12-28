@@ -5,8 +5,8 @@
 	"version": "3.0.0",
 	"title": "SEOPulse HowTo",
 	"category": "text",
-	"description": "HowTo block with automatic HowTo structured data (JSON-LD).",
-	"keywords": [ "howto", "schema", "structured data", "seo", "steps" ],
+	"description": "Step-by-step instructions. Prints no structured data.",
+	"keywords": [ "howto", "steps" ],
 	"textdomain": "seopulse",
 	"attributes": {
 		"name": {

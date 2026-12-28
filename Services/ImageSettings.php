@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace SEOPulse\Services;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -46,56 +46,63 @@ final class ImageSettings
 
     /** @var array<string, string> Display / diagnostic key => key in the Meta SEO option */
     private const LEGACY_DISPLAY_KEYS = [
-        'enabled'        => 'enable_image_seo',
-        'alt_format'     => 'image_alt_format',
-        'title_format'   => 'image_title_format',
-        'auto_rename'    => 'image_auto_rename',
+        'enabled' => 'enable_image_seo',
+        'alt_format' => 'image_alt_format',
+        'title_format' => 'image_title_format',
+        'auto_rename' => 'image_auto_rename',
         'alt_from_keyword' => 'image_alt_from_keyword',
     ];
 
     /** @var array<string, string> */
     private const LEGACY_DIAGNOSTIC_KEYS = [
-        'enabled'        => 'enable_image_diagnostic',
+        'enabled' => 'enable_image_diagnostic',
         'size_threshold' => 'image_diagnostic_size_threshold',
     ];
 
     /** @var array<int, string> Boolean settings of the upload automation */
     private const UPLOAD_FLAGS = [
-        'enabled', 'overwrite', 'rename_enabled', 'bulk_rename_enabled',
-        'auto_title', 'auto_caption', 'auto_description', 'clean_filename',
+        'enabled',
+        'overwrite',
+        'rename_enabled',
+        'bulk_rename_enabled',
+        'auto_title',
+        'auto_caption',
+        'auto_description',
+        'clean_filename',
     ];
 
     /**
      * Settings with their defaults.
      *
-     * @return array{schema_version: int, upload: array<string, mixed>, display: array<string, mixed>, diagnostic: array<string, mixed>}
+     * @return array{schema_version: int, upload: array<string, mixed>, display: array<string, mixed>, diagnostic:
+     *     array<string, mixed>}
      */
     public static function defaults(): array
     {
         return [
             'schema_version' => self::SCHEMA_VERSION,
-            'upload'         => [
-                'enabled'             => false,
-                'strategy'            => 'filename',
-                'overwrite'           => false,
-                'rename_enabled'      => false,
+            'upload' => [
+                'enabled' => false,
+                'strategy' => 'filename',
+                'overwrite' => false,
+                'rename_enabled' => false,
                 'bulk_rename_enabled' => false,
-                'auto_title'          => false,
-                'auto_caption'        => false,
-                'auto_description'    => false,
-                'clean_filename'      => false,
+                'auto_title' => false,
+                'auto_caption' => false,
+                'auto_description' => false,
+                'clean_filename' => false,
             ],
-            'display'        => [
-                'enabled'          => false,
-                'alt_format'       => '',
-                'title_format'     => '',
-                'auto_rename'      => false,
+            'display' => [
+                'enabled' => false,
+                'alt_format' => '',
+                'title_format' => '',
+                'auto_rename' => false,
                 'alt_from_keyword' => false,
             ],
-            'diagnostic'     => [
-                'enabled'        => false,
+            'diagnostic' => [
+                'enabled' => false,
                 'size_threshold' => '',
-                'batch_size'     => '',
+                'batch_size' => '',
             ],
         ];
     }
@@ -103,7 +110,8 @@ final class ImageSettings
     /**
      * Current settings.
      *
-     * @return array{schema_version: int, upload: array<string, mixed>, display: array<string, mixed>, diagnostic: array<string, mixed>}
+     * @return array{schema_version: int, upload: array<string, mixed>, display: array<string, mixed>, diagnostic:
+     *     array<string, mixed>}
      */
     public static function get(): array
     {
@@ -135,8 +143,8 @@ final class ImageSettings
 
     /** Images handled by one step of Batch Fill, and its limits. */
     public const DEFAULT_BATCH_SIZE = 100;
-    public const MIN_BATCH_SIZE     = 10;
-    public const MAX_BATCH_SIZE     = 500;
+    public const MIN_BATCH_SIZE = 10;
+    public const MAX_BATCH_SIZE = 500;
 
     /**
      * Images handled by one step of Batch Fill. An empty or unusable setting gives the default; the value is
@@ -179,14 +187,14 @@ final class ImageSettings
     public static function display_flat(): array
     {
         $settings = self::get();
-        $flat     = [];
+        $flat = [];
 
         foreach (self::LEGACY_DISPLAY_KEYS as $key => $legacy) {
-            $flat[ $legacy ] = $settings['display'][ $key ];
+            $flat[$legacy] = $settings['display'][$key];
         }
 
         foreach (self::LEGACY_DIAGNOSTIC_KEYS as $key => $legacy) {
-            $flat[ $legacy ] = $settings['diagnostic'][ $key ];
+            $flat[$legacy] = $settings['diagnostic'][$key];
         }
 
         return $flat;
@@ -199,15 +207,19 @@ final class ImageSettings
      *
      * @param array<string, mixed> $changes Groups "upload", "display", "diagnostic"
      *
-     * @return array{schema_version: int, upload: array<string, mixed>, display: array<string, mixed>, diagnostic: array<string, mixed>}
+     * @return array{schema_version: int, upload: array<string, mixed>, display: array<string, mixed>, diagnostic:
+     *     array<string, mixed>}
      */
     public static function save(array $changes): array
     {
         $current = self::get();
 
         foreach (['upload', 'display', 'diagnostic'] as $group) {
-            if (isset($changes[ $group ]) && is_array($changes[ $group ])) {
-                $current[ $group ] = array_merge($current[ $group ], array_intersect_key($changes[ $group ], $current[ $group ]));
+            if (isset($changes[$group]) && is_array($changes[$group])) {
+                $current[$group] = array_merge(
+                    $current[$group],
+                    array_intersect_key($changes[$group], $current[$group]),
+                );
             }
         }
 
@@ -226,7 +238,8 @@ final class ImageSettings
      *
      * @param array<string, mixed> $flat enable_image_seo, image_alt_format...
      *
-     * @return array{schema_version: int, upload: array<string, mixed>, display: array<string, mixed>, diagnostic: array<string, mixed>}
+     * @return array{schema_version: int, upload: array<string, mixed>, display: array<string, mixed>, diagnostic:
+     *     array<string, mixed>}
      */
     public static function save_flat(array $flat): array
     {
@@ -234,13 +247,13 @@ final class ImageSettings
 
         foreach (self::LEGACY_DISPLAY_KEYS as $key => $legacy) {
             if (array_key_exists($legacy, $flat)) {
-                $changes['display'][ $key ] = $flat[ $legacy ];
+                $changes['display'][$key] = $flat[$legacy];
             }
         }
 
         foreach (self::LEGACY_DIAGNOSTIC_KEYS as $key => $legacy) {
             if (array_key_exists($legacy, $flat)) {
-                $changes['diagnostic'][ $key ] = $flat[ $legacy ];
+                $changes['diagnostic'][$key] = $flat[$legacy];
             }
         }
 
@@ -276,7 +289,8 @@ final class ImageSettings
     /**
      * Settings built from the old options.
      *
-     * @return array{schema_version: int, upload: array<string, mixed>, display: array<string, mixed>, diagnostic: array<string, mixed>}
+     * @return array{schema_version: int, upload: array<string, mixed>, display: array<string, mixed>, diagnostic:
+     *     array<string, mixed>}
      */
     private static function from_legacy(): array
     {
@@ -291,13 +305,13 @@ final class ImageSettings
         if (is_array($global)) {
             foreach (self::LEGACY_DISPLAY_KEYS as $key => $legacy) {
                 if (array_key_exists($legacy, $global)) {
-                    $settings['display'][ $key ] = $global[ $legacy ];
+                    $settings['display'][$key] = $global[$legacy];
                 }
             }
 
             foreach (self::LEGACY_DIAGNOSTIC_KEYS as $key => $legacy) {
                 if (array_key_exists($legacy, $global)) {
-                    $settings['diagnostic'][ $key ] = $global[ $legacy ];
+                    $settings['diagnostic'][$key] = $global[$legacy];
                 }
             }
         }
@@ -310,37 +324,46 @@ final class ImageSettings
      *
      * @param array<string, mixed> $settings Settings, possibly incomplete or with loose types
      *
-     * @return array{schema_version: int, upload: array<string, mixed>, display: array<string, mixed>, diagnostic: array<string, mixed>}
+     * @return array{schema_version: int, upload: array<string, mixed>, display: array<string, mixed>, diagnostic:
+     *     array<string, mixed>}
      */
     private static function normalize(array $settings): array
     {
         $defaults = self::defaults();
-        $upload   = array_merge($defaults['upload'], is_array($settings['upload'] ?? null) ? $settings['upload'] : []);
-        $display  = array_merge($defaults['display'], is_array($settings['display'] ?? null) ? $settings['display'] : []);
-        $diag     = array_merge($defaults['diagnostic'], is_array($settings['diagnostic'] ?? null) ? $settings['diagnostic'] : []);
+        $upload = array_merge($defaults['upload'], is_array($settings['upload'] ?? null) ? $settings['upload'] : []);
+        $display = array_merge(
+            $defaults['display'],
+            is_array($settings['display'] ?? null) ? $settings['display'] : [],
+        );
+        $diag = array_merge(
+            $defaults['diagnostic'],
+            is_array($settings['diagnostic'] ?? null) ? $settings['diagnostic'] : [],
+        );
 
         $clean_upload = [];
 
         foreach (self::UPLOAD_FLAGS as $flag) {
-            $clean_upload[ $flag ] = !empty($upload[ $flag ]) && $upload[ $flag ] !== 'false';
+            $clean_upload[$flag] = !empty($upload[$flag]) && $upload[$flag] !== 'false';
         }
 
-        $clean_upload['strategy'] = in_array($upload['strategy'] ?? '', self::STRATEGIES, true) ? (string) $upload['strategy'] : 'filename';
+        $clean_upload['strategy'] = in_array($upload['strategy'] ?? '', self::STRATEGIES, true)
+            ? (string) $upload['strategy']
+            : 'filename';
 
         return [
             'schema_version' => self::SCHEMA_VERSION,
-            'upload'         => array_merge($defaults['upload'], $clean_upload),
-            'display'        => [
-                'enabled'          => self::flag($display['enabled']),
-                'alt_format'       => sanitize_text_field((string) $display['alt_format']),
-                'title_format'     => sanitize_text_field((string) $display['title_format']),
-                'auto_rename'      => self::flag($display['auto_rename']),
+            'upload' => array_merge($defaults['upload'], $clean_upload),
+            'display' => [
+                'enabled' => self::flag($display['enabled']),
+                'alt_format' => sanitize_text_field((string) $display['alt_format']),
+                'title_format' => sanitize_text_field((string) $display['title_format']),
+                'auto_rename' => self::flag($display['auto_rename']),
                 'alt_from_keyword' => self::flag($display['alt_from_keyword']),
             ],
-            'diagnostic'     => [
-                'enabled'        => self::flag($diag['enabled']),
+            'diagnostic' => [
+                'enabled' => self::flag($diag['enabled']),
                 'size_threshold' => sanitize_text_field((string) $diag['size_threshold']),
-                'batch_size'     => sanitize_text_field((string) $diag['batch_size']),
+                'batch_size' => sanitize_text_field((string) $diag['batch_size']),
             ],
         ];
     }
@@ -363,11 +386,11 @@ final class ImageSettings
         $global = is_array($global) ? $global : [];
 
         foreach (self::LEGACY_DISPLAY_KEYS as $key => $legacy) {
-            $global[ $legacy ] = $settings['display'][ $key ];
+            $global[$legacy] = $settings['display'][$key];
         }
 
         foreach (self::LEGACY_DIAGNOSTIC_KEYS as $key => $legacy) {
-            $global[ $legacy ] = $settings['diagnostic'][ $key ];
+            $global[$legacy] = $settings['diagnostic'][$key];
         }
 
         update_option(self::LEGACY_DISPLAY_OPTION, $global, false);

@@ -8,7 +8,8 @@
  *
  *     $register = static function (\SEOPulse\Core\Addon\AddonRegistry $registry): void {
  *         $registry->register(
- *             new \SEOPulse\Core\Addon\AddonDescriptor('my-addon', 'My add-on', '1.0.0', contract: 1, minCore: '1.9.5'),
+ *             new \SEOPulse\Core\Addon\AddonDescriptor('my-addon', 'My add-on', '1.0.0', contract: 1, minCore:
+ * '1.9.5'),
  *             static function (\SEOPulse\Core\Addon\AddonApi $api): void { ... },
  *         );
  *     };
@@ -34,7 +35,7 @@ use SEOPulse\Core\Kernel;
 use SEOPulse\Core\Module\ModuleManager;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class AddonRegistry
@@ -80,12 +81,12 @@ final class AddonRegistry
             return false;
         }
 
-        $this->addons[ $descriptor->slug ] = $descriptor;
+        $this->addons[$descriptor->slug] = $descriptor;
 
         try {
             $boot(new AddonApi($descriptor, Kernel::getContainer(), ModuleManager::instance()));
         } catch (\Throwable $e) {
-            unset($this->addons[ $descriptor->slug ]);
+            unset($this->addons[$descriptor->slug]);
             $this->reject($descriptor, sprintf('boot failed: %s', $e->getMessage()));
             Kernel::reportThrowable('Add-on boot failed', $e, ['addon' => $descriptor->slug]);
 
@@ -105,12 +106,12 @@ final class AddonRegistry
 
     public function has(string $slug): bool
     {
-        return isset($this->addons[ $slug ]);
+        return isset($this->addons[$slug]);
     }
 
     public function get(string $slug): ?AddonDescriptor
     {
-        return $this->addons[ $slug ] ?? null;
+        return $this->addons[$slug] ?? null;
     }
 
     /** @return array<string, AddonDescriptor> */
@@ -134,7 +135,7 @@ final class AddonRegistry
             return 'invalid slug';
         }
 
-        if (isset($this->addons[ $d->slug ])) {
+        if (isset($this->addons[$d->slug])) {
             return 'already registered';
         }
 
@@ -142,7 +143,11 @@ final class AddonRegistry
             return sprintf('needs add-on contract %d, this SEOPulse provides %d', $d->contract, self::CONTRACT);
         }
 
-        if ('' !== $d->minCore && defined('SEOPULSE_VERSION') && version_compare((string) SEOPULSE_VERSION, $d->minCore, '<')) {
+        if (
+            '' !== $d->minCore &&
+            defined('SEOPULSE_VERSION') &&
+            version_compare((string) SEOPULSE_VERSION, $d->minCore, '<')
+        ) {
             return sprintf('needs SEOPulse %s or later', $d->minCore);
         }
 
@@ -155,7 +160,7 @@ final class AddonRegistry
 
     private function reject(AddonDescriptor $d, string $reason): void
     {
-        $this->rejected[ $d->slug ] = $reason;
+        $this->rejected[$d->slug] = $reason;
 
         /**
          * Fires when an add-on is refused.
@@ -182,12 +187,14 @@ final class AddonRegistry
         foreach ($this->rejected as $slug => $reason) {
             printf(
                 '<div class="notice notice-error"><p><strong>SEOPulse</strong> — %s</p></div>',
-                esc_html(sprintf(
-                    /* translators: 1: add-on slug, 2: reason */
-                    __('The add-on "%1$s" was not loaded: %2$s.', 'seopulse'),
-                    $slug,
-                    $reason,
-                )),
+                esc_html(
+                    sprintf(
+                        /* translators: 1: add-on slug, 2: reason */
+                        __('The add-on "%1$s" was not loaded: %2$s.', 'seopulse'),
+                        $slug,
+                        $reason,
+                    ),
+                ),
             );
         }
     }

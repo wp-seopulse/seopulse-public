@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Engine\Providers;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Services\FAQParser;
@@ -62,7 +62,7 @@ final class FAQProvider implements SchemaProvider
         }
 
         global $post;
-        if (!$post instanceof \WP_Post) {
+        if (!($post instanceof \WP_Post)) {
             return false;
         }
 
@@ -73,6 +73,15 @@ final class FAQProvider implements SchemaProvider
 
         // A seopulse/schema block already prints an FAQPage: it wins over the automatic provider
         if (SchemaBlockDetector::has_type((string) $post->post_content, 'FAQPage')) {
+            return false;
+        }
+
+        // A block set to Q&A page prints a QAPage: a QAPage of the editor panel or of a Schema block wins over it
+        if (
+            self::type_for($post) === 'QAPage' &&
+            (SchemaCatalog::overrides('QAPage') ||
+                SchemaBlockDetector::has_type((string) $post->post_content, 'QAPage'))
+        ) {
             return false;
         }
 
@@ -99,7 +108,7 @@ final class FAQProvider implements SchemaProvider
     {
         global $post;
 
-        if (!$post instanceof \WP_Post) {
+        if (!($post instanceof \WP_Post)) {
             return [];
         }
 
@@ -110,14 +119,37 @@ final class FAQProvider implements SchemaProvider
             return [];
         }
 
-        // Build the FAQPage schema
-        $schema = [
-            '@context'   => 'https://schema.org',
-            '@type'      => 'FAQPage',
-            'mainEntity' => $this->build_main_entity($faqs),
-        ];
+        $entities = $this->build_main_entity($faqs);
 
-        return $schema;
+        // A Q&A page holds one question: the block's "QAPage" choice is kept for a single item only
+        if (self::type_for($post) === 'QAPage' && count($entities) === 1) {
+            return [
+                '@context' => 'https://schema.org',
+                '@type' => 'QAPage',
+                'mainEntity' => $entities[0],
+            ];
+        }
+
+        return [
+            '@context' => 'https://schema.org',
+            '@type' => 'FAQPage',
+            'mainEntity' => $entities,
+        ];
+    }
+
+    /**
+     * The type the post's FAQ block asks for, as printed: QAPage only when its block is set to it and it
+     * holds a single question (a Q&A page has one question), FAQPage otherwise.
+     */
+    private static function type_for(\WP_Post $post): string
+    {
+        if (empty($post->post_content) || !BlockFAQProvider::has_faq_blocks($post->post_content)) {
+            return 'FAQPage';
+        }
+
+        $extracted = BlockFAQProvider::extract($post->post_content);
+
+        return $extracted['schema_type'] === 'QAPage' && count($extracted['items']) === 1 ? 'QAPage' : 'FAQPage';
     }
 
     /**
@@ -141,7 +173,9 @@ final class FAQProvider implements SchemaProvider
             return false;
         }
 
-        if (empty($schema['mainEntity'][0]['@type']) || $schema['mainEntity'][0]['@type'] !== 'Question') {
+        $first = $schema['@type'] === 'QAPage' ? $schema['mainEntity'] : $schema['mainEntity'][0] ?? [];
+
+        if (empty($first['@type']) || $first['@type'] !== 'Question') {
             $this->error = 'mainEntity must contain Question items';
 
             return false;
@@ -212,11 +246,11 @@ final class FAQProvider implements SchemaProvider
             }
 
             $questions[] = [
-                '@type'          => 'Question',
-                'name'           => $faq['question'],
+                '@type' => 'Question',
+                'name' => $faq['question'],
                 'acceptedAnswer' => [
                     '@type' => 'Answer',
-                    'text'  => $this->strip_tags_preserve_formatting($faq['answer']),
+                    'text' => $this->strip_tags_preserve_formatting($faq['answer']),
                 ],
             ];
         }

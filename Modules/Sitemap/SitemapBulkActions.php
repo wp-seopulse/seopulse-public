@@ -269,20 +269,20 @@ class SitemapBulkActions
             $current = isset($_GET['seopulse_sitemap_filter']) ? sanitize_text_field(wp_unslash($_GET['seopulse_sitemap_filter'])) : '';
             ?>
 <select name="seopulse_sitemap_filter" id="seopulse_sitemap_filter">
-	<option value="">
-		<?php esc_html_e('All sitemap statuses', 'seopulse'); ?>
-	</option>
-	<option value="included" <?php selected($current, 'included'); ?>>
-		<?php echo '✓ ' . esc_html__('Included in sitemap', 'seopulse'); ?>
-	</option>
-	<option value="excluded" <?php selected($current, 'excluded'); ?>>
-		<?php echo '✗ ' . esc_html__('Excluded from sitemap', 'seopulse'); ?>
-	</option>
-	<option value="custom_priority" <?php selected($current, 'custom_priority'); ?>>
-		<?php echo '⭐ ' . esc_html__('With custom priority', 'seopulse'); ?>
-	</option>
+    <option value="">
+            <?php esc_html_e('All sitemap statuses', 'seopulse'); ?>
+    </option>
+    <option value="included" <?php selected($current, 'included'); ?>>
+            <?php echo '✓ ' . esc_html__('Included in sitemap', 'seopulse'); ?>
+    </option>
+    <option value="excluded" <?php selected($current, 'excluded'); ?>>
+            <?php echo '✗ ' . esc_html__('Excluded from sitemap', 'seopulse'); ?>
+    </option>
+    <option value="custom_priority" <?php selected($current, 'custom_priority'); ?>>
+            <?php echo '⭐ ' . esc_html__('With custom priority', 'seopulse'); ?>
+    </option>
 </select>
-<?php
+            <?php
         }
     }
 
@@ -320,10 +320,8 @@ class SitemapBulkActions
                     'compare' => '=',
                 ],
             ];
-        }
-
-        // Filter: Included in sitemap
-        elseif ($filter === 'included') {
+        } elseif ($filter === 'included') {
+            // Filter: Included in sitemap
             // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
             $query->query_vars['meta_query'] = [
                 'relation' => 'OR',
@@ -337,10 +335,8 @@ class SitemapBulkActions
                     'compare' => '!=',
                 ],
             ];
-        }
-
-        // Filter: With custom priority
-        elseif ($filter === 'custom_priority') {
+        } elseif ($filter === 'custom_priority') {
+            // Filter: With custom priority
             // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
             $query->query_vars['meta_query'] = [
                 [

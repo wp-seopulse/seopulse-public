@@ -40,6 +40,11 @@ final class CustomFieldProvider implements VariableProviderInterface
             return null;
         }
 
+        // Protected meta (keys starting with an underscore) stays private in a text printed on the public page.
+        if ($context->getExtra('public_output') === true && is_protected_meta($variable, 'post')) {
+            return null;
+        }
+
         $value = get_post_meta($postId, $variable, true);
 
         if (is_string($value)) {
@@ -50,8 +55,16 @@ final class CustomFieldProvider implements VariableProviderInterface
             return (string) $value;
         }
 
+        // Nested arrays are flattened; objects and other types give nothing (never the word "Array").
         if (is_array($value)) {
-            return implode(', ', array_map('strval', $value));
+            $parts = [];
+            array_walk_recursive($value, static function ($item) use (&$parts): void {
+                if (is_scalar($item) && !is_bool($item) && '' !== (string) $item) {
+                    $parts[] = (string) $item;
+                }
+            });
+
+            return implode(', ', $parts);
         }
 
         return null;

@@ -16,15 +16,24 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class MediaInventory
 {
     /** Hosts whose iframes are videos. */
     private const VIDEO_HOSTS = [
-        'youtube.com', 'youtube-nocookie.com', 'youtu.be', 'vimeo.com', 'dailymotion.com', 'wistia.com',
-        'wistia.net', 'loom.com', 'twitch.tv', 'videopress.com', 'player.vimeo.com',
+        'youtube.com',
+        'youtube-nocookie.com',
+        'youtu.be',
+        'vimeo.com',
+        'dailymotion.com',
+        'wistia.com',
+        'wistia.net',
+        'loom.com',
+        'twitch.tv',
+        'videopress.com',
+        'player.vimeo.com',
     ];
 
     /**
@@ -46,7 +55,7 @@ final class MediaInventory
         }
 
         $videos = (int) preg_match_all('/<video\b/i', $html);
-        $audio  = (int) preg_match_all('/<audio\b/i', $html);
+        $audio = (int) preg_match_all('/<audio\b/i', $html);
         $embeds = 0;
 
         if (preg_match_all('/<iframe\b[^>]*>/i', $html, $m)) {
@@ -63,17 +72,23 @@ final class MediaInventory
         }
 
         $embeds += (int) preg_match_all('/<(?:embed|object)\b/i', $html);
-        $embeds += (int) preg_match_all('/<blockquote\b[^>]*class=["\'][^"\']*\b(?:twitter-tweet|instagram-media|tiktok-embed|bluesky-embed)\b/i', $html);
+        $embeds += (int) preg_match_all(
+            '/<blockquote\b[^>]*class=["\'][^"\']*\b(?:twitter-tweet|instagram-media|tiktok-embed|bluesky-embed)\b/i',
+            $html,
+        );
 
-        $galleries = (int) preg_match_all('/class=["\'][^"\']*(?<![\w-])(?:wp-block-gallery|gallery)(?![\w-])/i', $html);
+        $galleries = (int) preg_match_all(
+            '/class=["\'][^"\']*(?<![\w-])(?:wp-block-gallery|gallery)(?![\w-])/i',
+            $html,
+        );
 
         return [
-            'images'    => $images,
-            'videos'    => $videos,
-            'audio'     => $audio,
-            'embeds'    => $embeds,
+            'images' => $images,
+            'videos' => $videos,
+            'audio' => $audio,
+            'embeds' => $embeds,
             'galleries' => $galleries,
-            'total'     => $images + $videos + $audio + $embeds,
+            'total' => $images + $videos + $audio + $embeds,
         ];
     }
 
@@ -93,7 +108,9 @@ final class MediaInventory
             return false;
         }
 
-        $host = strtolower((string) wp_parse_url(str_starts_with($m[1], '//') ? 'https:' . $m[1] : $m[1], PHP_URL_HOST));
+        $host = strtolower(
+            (string) wp_parse_url(str_starts_with($m[1], '//') ? 'https:' . $m[1] : $m[1], PHP_URL_HOST),
+        );
         foreach (self::VIDEO_HOSTS as $videoHost) {
             if ($host === $videoHost || str_ends_with($host, '.' . $videoHost)) {
                 return true;

@@ -18,7 +18,7 @@ declare(strict_types=1);
 namespace SEOPulse\Services;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -36,18 +36,20 @@ class ImageReferenceStore
     /**
      * Looks for the old addresses and, when asked, replaces them.
      *
-     * @param array<string, string> $map Old path => new path (paths start with the uploads folder, "/wp-content/uploads/2024/05/pic.jpg")
+     * @param array<string, string> $map Old path => new path (paths start with the uploads folder,
+     *     "/wp-content/uploads/2024/05/pic.jpg")
      * @param bool $apply False only counts what would change
      *
-     * @return array{posts: array{rows: int, replacements: int}, postmeta: array{rows: int, replacements: int}, options: array{rows: int, replacements: int}, items: array<int, array{type: string, id: int, title: string}>}
+     * @return array{posts: array{rows: int, replacements: int}, postmeta: array{rows: int, replacements: int},
+     *     options: array{rows: int, replacements: int}, items: array<int, array{type: string, id: int, title: string}>}
      */
     public function rewrite(array $map, bool $apply): array
     {
         $result = [
-            'posts'    => ['rows' => 0, 'replacements' => 0],
+            'posts' => ['rows' => 0, 'replacements' => 0],
             'postmeta' => ['rows' => 0, 'replacements' => 0],
-            'options'  => ['rows' => 0, 'replacements' => 0],
-            'items'    => [],
+            'options' => ['rows' => 0, 'replacements' => 0],
+            'items' => [],
         ];
 
         $needles = self::needles($map);
@@ -79,7 +81,7 @@ class ImageReferenceStore
             $root = (string) preg_replace('/-scaled$/', '', $root);
 
             if ($root !== '') {
-                $needles[ $root ] = $root;
+                $needles[$root] = $root;
             }
         }
 
@@ -97,13 +99,13 @@ class ImageReferenceStore
     {
         global $wpdb;
 
-        $parts  = [];
+        $parts = [];
         $values = [];
 
         foreach ($needles as $needle) {
-            $parts[]  = "$column LIKE %s";
+            $parts[] = "$column LIKE %s";
             $values[] = '%' . $wpdb->esc_like($needle) . '%';
-            $parts[]  = "$column LIKE %s";
+            $parts[] = "$column LIKE %s";
             $values[] = '%' . $wpdb->esc_like(str_replace('/', '\\/', $needle)) . '%';
         }
 
@@ -126,6 +128,7 @@ class ImageReferenceStore
 
         do {
             // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- fragments built from fixed strings, values prepared
+            // phpcs:disable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
             $rows = $wpdb->get_results(
                 $wpdb->prepare(
                     "SELECT ID, post_title, post_content, post_excerpt FROM {$wpdb->posts}
@@ -135,6 +138,7 @@ class ImageReferenceStore
                     ...array_merge([$after], $content_values, $excerpt_values, [self::CHUNK]),
                 ),
             );
+            // phpcs:enable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
             $rows = is_array($rows) ? $rows : [];
 
@@ -152,11 +156,19 @@ class ImageReferenceStore
                 $result['posts']['replacements'] += $n1 + $n2;
 
                 if (count($result['items']) < self::ITEMS_SHOWN) {
-                    $result['items'][] = ['type' => 'post', 'id' => (int) $row->ID, 'title' => (string) $row->post_title];
+                    $result['items'][] = [
+                        'type' => 'post',
+                        'id' => (int) $row->ID,
+                        'title' => (string) $row->post_title,
+                    ];
                 }
 
                 if ($apply) {
-                    $wpdb->update($wpdb->posts, ['post_content' => $content, 'post_excerpt' => $excerpt], ['ID' => (int) $row->ID]);
+                    $wpdb->update(
+                        $wpdb->posts,
+                        ['post_content' => $content, 'post_excerpt' => $excerpt],
+                        ['ID' => (int) $row->ID],
+                    );
 
                     if (function_exists('clean_post_cache')) {
                         clean_post_cache((int) $row->ID);
@@ -181,6 +193,7 @@ class ImageReferenceStore
 
         do {
             // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- fragments built from fixed strings, values prepared
+            // phpcs:disable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
             $rows = $wpdb->get_results(
                 $wpdb->prepare(
                     "SELECT meta_id, post_id, meta_key, meta_value FROM {$wpdb->postmeta}
@@ -188,6 +201,7 @@ class ImageReferenceStore
                     ...array_merge([$after], $values, [self::CHUNK]),
                 ),
             );
+            // phpcs:enable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
             $rows = is_array($rows) ? $rows : [];
 
@@ -230,18 +244,25 @@ class ImageReferenceStore
 
         do {
             // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- fragments built from fixed strings, values prepared
+            // phpcs:disable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
             $rows = $wpdb->get_results(
                 $wpdb->prepare(
                     "SELECT option_id, option_name, option_value FROM {$wpdb->options}
                      WHERE option_id > %d AND option_name NOT LIKE %s AND option_name NOT LIKE %s AND option_name NOT LIKE %s
                        AND $sql ORDER BY option_id ASC LIMIT %d",
                     ...array_merge(
-                        [$after, $wpdb->esc_like('_transient_') . '%', $wpdb->esc_like('_site_transient_') . '%', $wpdb->esc_like('seopulse_image_') . '%'],
+                        [
+                            $after,
+                            $wpdb->esc_like('_transient_') . '%',
+                            $wpdb->esc_like('_site_transient_') . '%',
+                            $wpdb->esc_like('seopulse_image_') . '%',
+                        ],
                         $values,
                         [self::CHUNK],
                     ),
                 ),
             );
+            // phpcs:enable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
             $rows = is_array($rows) ? $rows : [];
 

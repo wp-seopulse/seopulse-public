@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Editor-driven Schema.org provider (Article, FAQPage, HowTo, Recipe, Event, Course, VideoObject, SoftwareApplication)
+ * Editor-driven Schema.org provider (Article, FAQPage, Recipe, Event, Course, VideoObject, SoftwareApplication)
  *
  * @package SEOPulse\Modules\MetaSeo\Engine\Providers
  * @since 1.0.0
@@ -11,8 +11,11 @@ declare(strict_types=1);
 
 namespace SEOPulse\Modules\MetaSeo\Engine\Providers;
 
+use SEOPulse\Modules\MetaSeo\Engine\ContextBag;
+use SEOPulse\Modules\MetaSeo\Engine\MetaEngine;
+
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -33,47 +36,65 @@ final class AdvancedSchemaProvider implements SchemaProvider
     }
 
     /**
-     * Inject only when an editor configuration exists and no schema block already prints the same type
+     * Inject only when the post has an editor configuration
      *
      * @return bool
      */
     public function should_inject(): bool
     {
-        $type = SchemaCatalog::current_type();
-
-        if ($type === null) {
-            return false;
-        }
-
-        $post = get_queried_object();
-
-        if (!$post instanceof \WP_Post) {
-            return false;
-        }
-
-        return !SchemaBlockDetector::has_type((string) $post->post_content, $type);
+        return SchemaCatalog::current_types() !== [] && get_queried_object() instanceof \WP_Post;
     }
 
     /**
-     * Build the schema of the current post
+     * Build the first schema of the current post
+     *
+     * Kept for callers written when a post held one schema; the factory uses build_nodes().
      *
      * @return array<string, mixed>
      */
     public function build(): array
     {
+        return $this->build_nodes()[0] ?? [];
+    }
+
+    /**
+     * Build every schema of the current post
+     *
+     * A schema is skipped when a schema block of the post already prints the same type, and a Product is
+     * skipped on a WooCommerce product page, which gets the richer Product built from the product itself.
+     *
+     * @return list<array<string, mixed>>
+     * @since 2.2.0
+     */
+    public function build_nodes(): array
+    {
         $post = get_queried_object();
 
-        if (!$post instanceof \WP_Post) {
+        if (!($post instanceof \WP_Post)) {
             return [];
         }
 
-        $config = SchemaCatalog::get($post->ID);
+        $nodes = [];
 
-        if ($config === null) {
-            return [];
+        foreach (SchemaCatalog::all($post->ID) as $entry) {
+            $type = $entry['type'];
+
+            if ($type === 'Product' && function_exists('is_product') && is_product()) {
+                continue;
+            }
+
+            if (SchemaBlockDetector::has_type((string) $post->post_content, $type)) {
+                continue;
+            }
+
+            $node = $this->build_for($post, $type, $entry['data']);
+
+            if ($node !== []) {
+                $nodes[] = $node;
+            }
         }
 
-        return $this->build_for($post, $config['type'], $config['data']);
+        return $nodes;
     }
 
     /**
@@ -88,17 +109,18 @@ final class AdvancedSchemaProvider implements SchemaProvider
     public function build_for(\WP_Post $post, string $type, array $data): array
     {
         $this->error = null;
+        $data = $this->resolve_variables($post, $type, $data);
 
         $node = match ($type) {
-            'Article'             => $this->article($post, $data),
-            'FAQPage'             => $this->faq($data),
-            'HowTo'               => $this->howto($post, $data),
-            'Recipe'              => $this->recipe($post, $data),
-            'Event'               => $this->event($post, $data),
-            'Course'              => $this->course($post, $data),
-            'VideoObject'         => $this->video($post, $data),
+            'Article' => $this->article($post, $data),
+            'FAQPage' => $this->faq($data),
+            'Recipe' => $this->recipe($post, $data),
+            'Event' => $this->event($post, $data),
+            'Course' => $this->course($post, $data),
+            'VideoObject' => $this->video($post, $data),
             'SoftwareApplication' => $this->software($post, $data),
-            default               => [],
+            'Product' => $this->product($post, $data),
+            default => $this->extension_node($post, $type, $data),
         };
 
         if ($node === []) {
@@ -119,6 +141,77 @@ final class AdvancedSchemaProvider implements SchemaProvider
         $filtered = apply_filters('seopulse_advanced_schema', $schema, $type, $post);
 
         return is_array($filtered) ? $filtered : [];
+    }
+
+    /**
+     * Node of a type added by an add-on (see the `seopulse_schema_catalog` filter)
+     *
+     * @param \WP_Post $post Post.
+     * @param string $type Schema.org type.
+     * @param array<string, mixed> $data Sanitized and resolved field values.
+     *
+     * @return array<string, mixed> Empty when nothing is built.
+     */
+    private function extension_node(\WP_Post $post, string $type, array $data): array
+    {
+        /**
+         * Builds the JSON-LD node of a type an add-on added to the editor panel.
+         *
+         * @param array<string, mixed> $node Empty node: return the node (without `@context`) or an empty array.
+         * @param string $type Schema.org type.
+         * @param array<string, mixed> $data Field values, with their %%variables%% resolved.
+         * @param \WP_Post $post Post.
+         *
+         * @since 2.2.0
+         */
+        $node = apply_filters('seopulse_schema_build_node', [], $type, $data, $post);
+
+        return is_array($node) ? $node : [];
+    }
+
+    /**
+     * Resolve the %%variables%% of the values for a post, then sanitize them again
+     *
+     * Nothing to do (and no engine call) when no value holds a variable. The result is plain text and never
+     * holds the author's e-mail or a protected custom field (the `public_output` context flag).
+     *
+     * @param \WP_Post $post Post.
+     * @param string $type Schema.org type.
+     * @param array<string, mixed> $data Sanitized field values.
+     *
+     * @return array<string, mixed>
+     */
+    private function resolve_variables(\WP_Post $post, string $type, array $data): array
+    {
+        $found = false;
+
+        array_walk_recursive($data, static function ($value) use (&$found): void {
+            if (is_string($value) && SchemaCatalog::has_variable($value)) {
+                $found = true;
+            }
+        });
+
+        if (!$found) {
+            return $data;
+        }
+
+        $context = ContextBag::fromArray(['type' => 'singular', 'post_id' => $post->ID])->withExtra(
+            'public_output',
+            true,
+        );
+        $engine = MetaEngine::shared();
+
+        $resolve = static function ($value) use (&$resolve, $engine, $context) {
+            if (is_array($value)) {
+                return array_map($resolve, $value);
+            }
+
+            return is_string($value) && SchemaCatalog::has_variable($value)
+                ? $engine->resolve($value, $context, 'raw', false)
+                : $value;
+        };
+
+        return SchemaCatalog::sanitize($type, array_map($resolve, $data));
     }
 
     /**
@@ -157,8 +250,9 @@ final class AdvancedSchemaProvider implements SchemaProvider
             return [];
         }
 
-        $author_name = $this->str($d, 'author_name') ?: (string) get_the_author_meta('display_name', (int) $post->post_author);
-        $author_url  = $this->str($d, 'author_url') ?: (string) get_author_posts_url((int) $post->post_author);
+        $author_name =
+            $this->str($d, 'author_name') ?: (string) get_the_author_meta('display_name', (int) $post->post_author);
+        $author_url = $this->str($d, 'author_url') ?: (string) get_author_posts_url((int) $post->post_author);
 
         $author = ['@type' => 'Person', 'name' => $author_name];
         if ($author_url !== '') {
@@ -166,17 +260,27 @@ final class AdvancedSchemaProvider implements SchemaProvider
         }
 
         $node = [
-            '@type'            => $this->str($d, 'subtype') ?: 'Article',
-            'headline'         => mb_substr($headline, 0, 110),
-            'description'      => $this->str($d, 'description') ?: $this->excerpt($post),
-            'datePublished'    => wp_date('c', (int) strtotime($post->post_date_gmt . ' UTC')),
-            'dateModified'     => wp_date('c', (int) strtotime($post->post_modified_gmt . ' UTC')),
-            'author'           => $author,
+            '@type' => $this->str($d, 'subtype') ?: 'Article',
+            'headline' => mb_substr($headline, 0, 110),
+            'description' => $this->str($d, 'description') ?: $this->excerpt($post),
+            'datePublished' => wp_date('c', (int) strtotime($post->post_date_gmt . ' UTC')),
+            'dateModified' => wp_date('c', (int) strtotime($post->post_modified_gmt . ' UTC')),
+            'author' => $author,
             'mainEntityOfPage' => ['@type' => 'WebPage', '@id' => get_permalink($post)],
         ];
 
-        $image = $this->str($d, 'image') ?: $this->featured_image($post);
-        if ($image !== '') {
+        $image = $this->str($d, 'image');
+        if ($image === '') {
+            // Google's ratios (16x9, 4x3, 1x1) when the media library has them, else the large size.
+            $urls = array_map(
+                static fn(array $v): string => $v[0],
+                ArticleProvider::image_ratio_variants((int) get_post_thumbnail_id($post)),
+            );
+            $node['image'] = $urls ? (count($urls) === 1 ? $urls[0] : $urls) : $this->featured_image($post);
+            if ($node['image'] === '') {
+                unset($node['image']);
+            }
+        } else {
             $node['image'] = $image;
         }
 
@@ -198,15 +302,15 @@ final class AdvancedSchemaProvider implements SchemaProvider
 
         foreach ($this->rows($d, 'items') as $row) {
             $question = $this->str($row, 'question');
-            $answer   = $this->str($row, 'answer');
+            $answer = $this->str($row, 'answer');
 
             if ($question === '' || $answer === '') {
                 continue;
             }
 
             $entities[] = [
-                '@type'          => 'Question',
-                'name'           => $question,
+                '@type' => 'Question',
+                'name' => $question,
                 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $answer],
             ];
         }
@@ -222,53 +326,9 @@ final class AdvancedSchemaProvider implements SchemaProvider
      * @param array<string, mixed> $d Data.
      * @return array<string, mixed>
      */
-    private function howto(\WP_Post $post, array $d): array
-    {
-        $steps = [];
-
-        foreach ($this->rows($d, 'steps') as $row) {
-            $text = $this->str($row, 'text');
-
-            if ($text === '') {
-                continue;
-            }
-
-            $step = [
-                '@type' => 'HowToStep',
-                'name'  => $this->str($row, 'name') ?: $text,
-                'text'  => $text,
-            ];
-
-            $image = $this->str($row, 'image');
-            if ($image !== '') {
-                $step['image'] = $image;
-            }
-
-            $steps[] = $step;
-        }
-
-        $name = $this->str($d, 'name') ?: get_the_title($post);
-
-        if ($steps === [] || $name === '') {
-            return [];
-        }
-
-        $node = ['@type' => 'HowTo', 'name' => $name, 'step' => $steps];
-
-        $this->put($node, 'description', $this->str($d, 'description'));
-        $this->put($node, 'image', $this->str($d, 'image'));
-        $this->put($node, 'totalTime', $this->minutes($this->str($d, 'total_time')));
-
-        return $node;
-    }
-
-    /**
-     * @param array<string, mixed> $d Data.
-     * @return array<string, mixed>
-     */
     private function recipe(\WP_Post $post, array $d): array
     {
-        $name        = $this->str($d, 'name') ?: get_the_title($post);
+        $name = $this->str($d, 'name') ?: get_the_title($post);
         $ingredients = $this->lines($d, 'ingredients');
 
         if ($name === '' || $ingredients === []) {
@@ -276,10 +336,10 @@ final class AdvancedSchemaProvider implements SchemaProvider
         }
 
         $node = [
-            '@type'            => 'Recipe',
-            'name'             => $name,
+            '@type' => 'Recipe',
+            'name' => $name,
             'recipeIngredient' => $ingredients,
-            'datePublished'    => wp_date('c', (int) strtotime($post->post_date_gmt . ' UTC')),
+            'datePublished' => wp_date('c', (int) strtotime($post->post_date_gmt . ' UTC')),
         ];
 
         $this->put($node, 'description', $this->str($d, 'description') ?: $this->excerpt($post));
@@ -325,7 +385,7 @@ final class AdvancedSchemaProvider implements SchemaProvider
      */
     private function event(\WP_Post $post, array $d): array
     {
-        $name  = $this->str($d, 'name') ?: get_the_title($post);
+        $name = $this->str($d, 'name') ?: get_the_title($post);
         $start = $this->datetime($this->str($d, 'start_date'));
 
         if ($name === '' || $start === '') {
@@ -335,12 +395,12 @@ final class AdvancedSchemaProvider implements SchemaProvider
         $mode = $this->str($d, 'attendance_mode') ?: 'OfflineEventAttendanceMode';
 
         $node = [
-            '@type'               => 'Event',
-            'name'                => $name,
-            'startDate'           => $start,
-            'eventStatus'         => 'https://schema.org/' . ($this->str($d, 'status') ?: 'EventScheduled'),
+            '@type' => 'Event',
+            'name' => $name,
+            'startDate' => $start,
+            'eventStatus' => 'https://schema.org/' . ($this->str($d, 'status') ?: 'EventScheduled'),
             'eventAttendanceMode' => 'https://schema.org/' . $mode,
-            'url'                 => get_permalink($post),
+            'url' => get_permalink($post),
         ];
 
         $this->put($node, 'description', $this->str($d, 'description') ?: $this->excerpt($post));
@@ -380,9 +440,9 @@ final class AdvancedSchemaProvider implements SchemaProvider
      */
     private function course(\WP_Post $post, array $d): array
     {
-        $name        = $this->str($d, 'name') ?: get_the_title($post);
+        $name = $this->str($d, 'name') ?: get_the_title($post);
         $description = $this->str($d, 'description');
-        $provider    = $this->str($d, 'provider_name');
+        $provider = $this->str($d, 'provider_name');
 
         if ($name === '' || $description === '' || $provider === '') {
             return [];
@@ -392,11 +452,11 @@ final class AdvancedSchemaProvider implements SchemaProvider
         $this->put($organization, 'sameAs', $this->str($d, 'provider_url'));
 
         $node = [
-            '@type'       => 'Course',
-            'name'        => $name,
+            '@type' => 'Course',
+            'name' => $name,
             'description' => $description,
-            'provider'    => $organization,
-            'url'         => get_permalink($post),
+            'provider' => $organization,
+            'url' => get_permalink($post),
         ];
 
         $this->put($node, 'courseCode', $this->str($d, 'course_code'));
@@ -416,20 +476,20 @@ final class AdvancedSchemaProvider implements SchemaProvider
      */
     private function video(\WP_Post $post, array $d): array
     {
-        $name      = $this->str($d, 'name') ?: get_the_title($post);
+        $name = $this->str($d, 'name') ?: get_the_title($post);
         $thumbnail = $this->str($d, 'thumbnail_url');
-        $uploaded  = $this->str($d, 'upload_date');
+        $uploaded = $this->str($d, 'upload_date');
 
         if ($name === '' || $thumbnail === '' || $uploaded === '') {
             return [];
         }
 
         $node = [
-            '@type'        => 'VideoObject',
-            'name'         => $name,
-            'description'  => $this->str($d, 'description') ?: ($this->excerpt($post) ?: $name),
+            '@type' => 'VideoObject',
+            'name' => $name,
+            'description' => $this->str($d, 'description') ?: ($this->excerpt($post) ?: $name),
             'thumbnailUrl' => [$thumbnail],
-            'uploadDate'   => $uploaded,
+            'uploadDate' => $uploaded,
         ];
 
         $this->put($node, 'contentUrl', $this->str($d, 'content_url'));
@@ -437,7 +497,12 @@ final class AdvancedSchemaProvider implements SchemaProvider
 
         $seconds = (int) round((float) $this->str($d, 'duration'));
         if ($seconds > 0) {
-            $node['duration'] = sprintf('PT%dH%dM%dS', intdiv($seconds, 3600), intdiv($seconds % 3600, 60), $seconds % 60);
+            $node['duration'] = sprintf(
+                'PT%dH%dM%dS',
+                intdiv($seconds, 3600),
+                intdiv($seconds % 3600, 60),
+                $seconds % 60,
+            );
         }
 
         return $node;
@@ -473,6 +538,54 @@ final class AdvancedSchemaProvider implements SchemaProvider
         return $node;
     }
 
+    /**
+     * Product of an ordinary post or page (WooCommerce products get their own provider).
+     * Google needs an offer or a rating: without either the node is not printed.
+     *
+     * @param array<string, mixed> $d Data.
+     * @return array<string, mixed>
+     */
+    private function product(\WP_Post $post, array $d): array
+    {
+        $name = $this->str($d, 'name') ?: get_the_title($post);
+
+        if ($name === '') {
+            return [];
+        }
+
+        $node = ['@type' => 'Product', 'name' => $name];
+
+        $this->put($node, 'description', $this->str($d, 'description') ?: $this->excerpt($post));
+        $this->put($node, 'image', $this->str($d, 'image') ?: $this->featured_image($post));
+        $this->put($node, 'sku', $this->str($d, 'sku'));
+        $this->put($node, 'mpn', $this->str($d, 'mpn'));
+
+        $brand = $this->str($d, 'brand');
+        if ($brand !== '') {
+            $node['brand'] = ['@type' => 'Brand', 'name' => $brand];
+        }
+
+        $gtin = preg_replace('/\D+/', '', $this->str($d, 'gtin'));
+        if (in_array(strlen((string) $gtin), [8, 12, 13, 14], true)) {
+            $node['gtin' . strlen((string) $gtin)] = $gtin;
+        }
+
+        $offer = $this->offer($d, (string) get_permalink($post));
+        if ($offer !== []) {
+            $offer['availability'] = 'https://schema.org/' . ($this->str($d, 'availability') ?: 'InStock');
+            $this->put($offer, 'priceValidUntil', $this->str($d, 'price_valid_until'));
+            $node['offers'] = $offer;
+        }
+
+        $this->rating($node, $d);
+
+        if (!isset($node['offers']) && !isset($node['aggregateRating'])) {
+            return [];
+        }
+
+        return $node;
+    }
+
     // ──────────────────────────────────────────────
     // HELPERS
     // ──────────────────────────────────────────────
@@ -482,7 +595,7 @@ final class AdvancedSchemaProvider implements SchemaProvider
      */
     private function str(array $data, string $key): string
     {
-        $value = $data[ $key ] ?? '';
+        $value = $data[$key] ?? '';
 
         return is_string($value) ? $value : '';
     }
@@ -493,7 +606,7 @@ final class AdvancedSchemaProvider implements SchemaProvider
      */
     private function lines(array $data, string $key): array
     {
-        $value = $data[ $key ] ?? [];
+        $value = $data[$key] ?? [];
 
         return is_array($value) ? array_values(array_filter($value, 'is_string')) : [];
     }
@@ -504,7 +617,7 @@ final class AdvancedSchemaProvider implements SchemaProvider
      */
     private function rows(array $data, string $key): array
     {
-        $value = $data[ $key ] ?? [];
+        $value = $data[$key] ?? [];
 
         return is_array($value) ? array_values(array_filter($value, 'is_array')) : [];
     }
@@ -517,7 +630,7 @@ final class AdvancedSchemaProvider implements SchemaProvider
     private function put(array &$node, string $key, string $value): void
     {
         if ($value !== '') {
-            $node[ $key ] = $value;
+            $node[$key] = $value;
         }
     }
 
@@ -591,8 +704,8 @@ final class AdvancedSchemaProvider implements SchemaProvider
         }
 
         $offer = [
-            '@type'         => 'Offer',
-            'price'         => $price,
+            '@type' => 'Offer',
+            'price' => $price,
             'priceCurrency' => strtoupper($this->str($d, 'currency') ?: 'EUR'),
         ];
         $this->put($offer, 'url', $url);
@@ -614,7 +727,7 @@ final class AdvancedSchemaProvider implements SchemaProvider
         }
 
         $node['aggregateRating'] = [
-            '@type'       => 'AggregateRating',
+            '@type' => 'AggregateRating',
             'ratingValue' => $value,
             'ratingCount' => (int) $count,
         ];

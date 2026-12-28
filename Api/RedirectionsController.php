@@ -56,11 +56,9 @@ class RedirectionsController extends RestController
     /** ADM-01: delegable with seopulse_manage_redirects. */
 
     protected function capabilityArea(): string
-
     {
 
         return 'redirects';
-
     }
 
 

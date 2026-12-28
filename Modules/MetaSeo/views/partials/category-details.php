@@ -23,7 +23,7 @@ if (isset($analysis['detailed_checks'][ $seopulse_category ])) {
 }
 ?>
 <div class="seopulse-data-grid">
-	<?php
+    <?php
     // Display detailed checks if available
     if (!empty($seopulse_checks)) {
         include SEOPULSE_PLUGIN_DIR . 'Modules/MetaSeo/views/partials/checks-list.php';
@@ -31,19 +31,19 @@ if (isset($analysis['detailed_checks'][ $seopulse_category ])) {
 
 // Then display data according to the category type
 // Content and readability: the checks list above already shows these figures.
-switch ($seopulse_category) {
-    case 'content':
-    case 'content_analyzer':
-    case 'readability':
-    case 'readability_analyzer':
-        break;
-    case 'meta':
-    case 'meta_analyzer':
-        include SEOPULSE_PLUGIN_DIR . 'Modules/MetaSeo/views/partials/meta-details.php';
-        break;
-    default:
-        include SEOPULSE_PLUGIN_DIR . 'Modules/MetaSeo/views/partials/generic-details.php';
-        break;
-}
-?>
+    switch ($seopulse_category) {
+        case 'content':
+        case 'content_analyzer':
+        case 'readability':
+        case 'readability_analyzer':
+            break;
+        case 'meta':
+        case 'meta_analyzer':
+            include SEOPULSE_PLUGIN_DIR . 'Modules/MetaSeo/views/partials/meta-details.php';
+            break;
+        default:
+            include SEOPULSE_PLUGIN_DIR . 'Modules/MetaSeo/views/partials/generic-details.php';
+            break;
+    }
+    ?>
 </div>

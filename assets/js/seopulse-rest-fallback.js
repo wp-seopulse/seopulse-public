@@ -103,7 +103,7 @@
 		if ( typeof options.body === 'string' && options.body !== '' ) {
 			try {
 				return JSON.parse( options.body );
-			} catch ( e ) {
+			} catch {
 				return null;
 			}
 		}
@@ -117,7 +117,7 @@
 		try {
 			const at = parseInt( win.sessionStorage.getItem( STICKY_KEY ), 10 );
 			return !! at && Date.now() - at < STICKY_MS;
-		} catch ( e ) {
+		} catch {
 			return false;
 		}
 	}
@@ -130,7 +130,7 @@
 			} else {
 				win.sessionStorage.removeItem( STICKY_KEY );
 			}
-		} catch ( e ) {
+		} catch {
 			// Storage unavailable: the flag lives for this page only.
 		}
 	}
@@ -181,7 +181,7 @@
 						let data;
 						try {
 							data = text === '' ? null : JSON.parse( text );
-						} catch ( e ) {
+						} catch {
 							return Promise.reject( {
 								code: 'invalid_json',
 								message:

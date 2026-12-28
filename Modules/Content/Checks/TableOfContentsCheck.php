@@ -16,7 +16,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content\Checks;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\Content\AnalysisRules;
@@ -37,7 +37,7 @@ class TableOfContentsCheck implements ContentCheck
         }
 
         $minWords = (int) ($context->config['toc_min_words'] ?? 1000);
-        $minH2    = (int) ($context->config['toc_min_h2'] ?? 3);
+        $minH2 = (int) ($context->config['toc_min_h2'] ?? 3);
 
         if ($context->wordCount < $minWords || (int) $context->headings['h2']['count'] < $minH2) {
             return CheckResult::pass($this->getName(), '');
@@ -49,6 +49,9 @@ class TableOfContentsCheck implements ContentCheck
             return AnalysisRules::result($this->getName(), 'found');
         }
 
-        return AnalysisRules::result($this->getName(), 'missing', [$context->wordCount, (int) $context->headings['h2']['count']]);
+        return AnalysisRules::result($this->getName(), 'missing', [
+            $context->wordCount,
+            (int) $context->headings['h2']['count'],
+        ]);
     }
 }

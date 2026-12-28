@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Redirections;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Database\UrlHash;
@@ -58,13 +58,8 @@ class RedirectionsManager
         }
 
         // Extract path only (strip query string) — consistent with the SQL path.
-        $current_path = '/' . ltrim(
-            (string) strtok(
-                sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'] ?? '/')),
-                '?',
-            ),
-            '/',
-        );
+        $current_path =
+            '/' . ltrim((string) strtok(sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'] ?? '/')), '?'), '/');
 
         foreach ($redirects as $redirect) {
             if (!$this->is_redirect_active($redirect)) {
@@ -72,11 +67,8 @@ class RedirectionsManager
             }
 
             if ($this->url_matches($current_path, $redirect['source'])) {
-                $this->execute_redirect(
-                    $redirect['destination'],
-                    (int) ($redirect['type'] ?? 301),
-                );
-                exit;
+                $this->execute_redirect($redirect['destination'], (int) ($redirect['type'] ?? 301));
+                exit();
             }
         }
     }
@@ -100,7 +92,7 @@ class RedirectionsManager
         }
 
         $request_uri = $this->getRequestUri();
-        $match       = $this->find_sql_match($request_uri);
+        $match = $this->find_sql_match($request_uri);
         $lang_prefix = '';
 
         // A rule written without the language directory ("/old") also applies to "/fr/old".
@@ -121,7 +113,8 @@ class RedirectionsManager
      * Finds the SQL rule matching a path, without executing it.
      *
      * @param string $request_uri Path without query string, with leading slash.
-     * @return array{rule: object, target: string|null}|null Target is set for pattern rules (regex back-references applied).
+     * @return array{rule: object, target: string|null}|null Target is set for pattern rules (regex back-references
+     *     applied).
      */
     private function find_sql_match(string $request_uri): ?array
     {
@@ -173,19 +166,19 @@ class RedirectionsManager
         $path = '/' . ltrim($path, '/');
 
         if ($this->has_redirect_table()) {
-            $match       = $this->find_sql_match($path);
+            $match = $this->find_sql_match($path);
             $lang_prefix = '';
 
             if (null === $match) {
                 [$stripped, $lang_prefix] = Multilingual::split_path($path);
-                $match                    = '' !== $lang_prefix ? $this->find_sql_match($stripped) : null;
+                $match = '' !== $lang_prefix ? $this->find_sql_match($stripped) : null;
             }
 
             if (null === $match) {
                 return null;
             }
 
-            $rule        = $match['rule'];
+            $rule = $match['rule'];
             $maintenance = (int) ($rule->maintenance_code ?? 0);
 
             if (in_array($maintenance, RedirectionsModule::MAINTENANCE_CODES, true)) {
@@ -193,7 +186,7 @@ class RedirectionsManager
             }
 
             return [
-                'to'     => $this->prefix_target((string) ($match['target'] ?? $rule->target_url), $lang_prefix),
+                'to' => $this->prefix_target((string) ($match['target'] ?? $rule->target_url), $lang_prefix),
                 'status' => $this->resolveStatusCode($rule),
             ];
         }
@@ -201,7 +194,7 @@ class RedirectionsManager
         foreach ($this->get_all_redirects() as $redirect) {
             if ($this->is_redirect_active($redirect) && $this->url_matches($path, $redirect['source'])) {
                 return [
-                    'to'     => (string) $redirect['destination'],
+                    'to' => (string) $redirect['destination'],
                     'status' => (int) ($redirect['type'] ?? 301),
                 ];
             }
@@ -216,22 +209,18 @@ class RedirectionsManager
     private function matchesPattern(object $rule, string $uri): bool
     {
         $source = $rule->source_url;
-        $ci     = !empty($rule->ignore_case);
+        $ci = !empty($rule->ignore_case);
 
         return match ($rule->match_type) {
-            'contains'    => $ci
-                ? str_contains(strtolower($uri), strtolower($source))
-                : str_contains($uri, $source),
+            'contains' => $ci ? str_contains(strtolower($uri), strtolower($source)) : str_contains($uri, $source),
 
             'starts_with' => $ci
                 ? str_starts_with(strtolower($uri), strtolower($source))
                 : str_starts_with($uri, $source),
 
-            'ends_with'   => $ci
-                ? str_ends_with(strtolower($uri), strtolower($source))
-                : str_ends_with($uri, $source),
+            'ends_with' => $ci ? str_ends_with(strtolower($uri), strtolower($source)) : str_ends_with($uri, $source),
 
-            default       => false,
+            default => false,
         };
     }
 
@@ -243,8 +232,12 @@ class RedirectionsManager
      * @param string|null $target_override Override target (regex back-refs).
      * @param string $lang_prefix Language directory the request came in on ("/fr"), empty when none.
      */
-    private function resolveRedirect(object $redirect, string $request_uri_full, ?string $target_override = null, string $lang_prefix = ''): void
-    {
+    private function resolveRedirect(
+        object $redirect,
+        string $request_uri_full,
+        ?string $target_override = null,
+        string $lang_prefix = '',
+    ): void {
         $mc = (int) ($redirect->maintenance_code ?? 0);
         if (in_array($mc, RedirectionsModule::MAINTENANCE_CODES, true)) {
             $this->serveMaintenance($redirect, $mc);
@@ -258,7 +251,7 @@ class RedirectionsManager
         if (!empty($redirect->pass_query_string)) {
             $qs = wp_parse_url($request_uri_full, PHP_URL_QUERY);
             if ($qs) {
-                $sep    = str_contains($target, '?') ? '&' : '?';
+                $sep = str_contains($target, '?') ? '&' : '?';
                 $target = $target . $sep . $qs;
             }
         }
@@ -292,14 +285,12 @@ class RedirectionsManager
                 451 => __('This content is unavailable for legal reasons.', 'seopulse'),
             ];
 
-            wp_die(
-                esc_html($messages[ $code ] ?? __('Content unavailable.', 'seopulse')),
-                esc_html((string) $code),
-                ['response' => (int) $code],
-            );
+            wp_die(esc_html($messages[$code] ?? __('Content unavailable.', 'seopulse')), esc_html((string) $code), [
+                'response' => (int) $code,
+            ]);
         }
 
-        exit;
+        exit();
     }
 
     /**
@@ -310,8 +301,8 @@ class RedirectionsManager
     {
         $this->incrementSqlHits($redirect);
 
-        $code        = $this->resolveStatusCode($redirect);
-        $edit_url    = admin_url('admin.php?page=seopulse-redirections');
+        $code = $this->resolveStatusCode($redirect);
+        $edit_url = admin_url('admin.php?page=seopulse-redirections');
         $safe_target = esc_url($target);
 
         nocache_headers();
@@ -334,19 +325,59 @@ class RedirectionsManager
         echo '</head><body>';
         echo '<h1>&#128269; SEOPulse — Redirect Debugger</h1>';
         echo '<div class="card">';
-        echo '<div class="row"><span class="label">' . esc_html__('Source URL', 'seopulse') . '</span><span class="value">' . esc_html($redirect->source_url) . '</span></div>';
-        echo '<div class="row"><span class="label">' . esc_html__('Target URL', 'seopulse') . '</span><span class="value"><a href="' . esc_url($safe_target) . '">' . esc_html($target) . '</a></span></div>';
-        echo '<div class="row"><span class="label">' . esc_html__('HTTP Code', 'seopulse') . '</span><span class="value"><span class="badge badge-blue">' . (int) $code . '</span></span></div>';
-        echo '<div class="row"><span class="label">' . esc_html__('Match Type', 'seopulse') . '</span><span class="value">' . esc_html($redirect->match_type ?? 'exact') . '</span></div>';
-        echo '<div class="row"><span class="label">' . esc_html__('Ignore Case', 'seopulse') . '</span><span class="value">' . (($redirect->ignore_case ?? 1) ? esc_html__('Yes', 'seopulse') : esc_html__('No', 'seopulse')) . '</span></div>';
-        echo '<div class="row"><span class="label">' . esc_html__('Group', 'seopulse') . '</span><span class="value">' . esc_html($redirect->group_name ?: '—') . '</span></div>';
-        echo '<div class="row"><span class="label">' . esc_html__('Hits', 'seopulse') . '</span><span class="value">' . esc_html(number_format_i18n((int) $redirect->hits)) . '</span></div>';
-        echo '<div class="row"><span class="label">' . esc_html__('Rule ID', 'seopulse') . '</span><span class="value">#' . (int) $redirect->id . '</span></div>';
+        echo '<div class="row"><span class="label">' .
+            esc_html__('Source URL', 'seopulse') .
+            '</span><span class="value">' .
+            esc_html($redirect->source_url) .
+            '</span></div>';
+        echo '<div class="row"><span class="label">' .
+            esc_html__('Target URL', 'seopulse') .
+            '</span><span class="value"><a href="' .
+            esc_url($safe_target) .
+            '">' .
+            esc_html($target) .
+            '</a></span></div>';
+        echo '<div class="row"><span class="label">' .
+            esc_html__('HTTP Code', 'seopulse') .
+            '</span><span class="value"><span class="badge badge-blue">' .
+            (int) $code .
+            '</span></span></div>';
+        echo '<div class="row"><span class="label">' .
+            esc_html__('Match Type', 'seopulse') .
+            '</span><span class="value">' .
+            esc_html($redirect->match_type ?? 'exact') .
+            '</span></div>';
+        echo '<div class="row"><span class="label">' .
+            esc_html__('Ignore Case', 'seopulse') .
+            '</span><span class="value">' .
+            ($redirect->ignore_case ?? 1 ? esc_html__('Yes', 'seopulse') : esc_html__('No', 'seopulse')) .
+            '</span></div>';
+        echo '<div class="row"><span class="label">' .
+            esc_html__('Group', 'seopulse') .
+            '</span><span class="value">' .
+            esc_html($redirect->group_name ?: '—') .
+            '</span></div>';
+        echo '<div class="row"><span class="label">' .
+            esc_html__('Hits', 'seopulse') .
+            '</span><span class="value">' .
+            esc_html(number_format_i18n((int) $redirect->hits)) .
+            '</span></div>';
+        echo '<div class="row"><span class="label">' .
+            esc_html__('Rule ID', 'seopulse') .
+            '</span><span class="value">#' .
+            (int) $redirect->id .
+            '</span></div>';
         echo '</div>';
-        echo '<p style="text-align:center"><a href="' . esc_url($edit_url) . '">&#9881; ' . esc_html__('Manage Redirects', 'seopulse') . '</a></p>';
-        echo '<p class="footer">' . esc_html__('Redirecting in 5 seconds… This page is only visible to administrators.', 'seopulse') . '</p>';
+        echo '<p style="text-align:center"><a href="' .
+            esc_url($edit_url) .
+            '">&#9881; ' .
+            esc_html__('Manage Redirects', 'seopulse') .
+            '</a></p>';
+        echo '<p class="footer">' .
+            esc_html__('Redirecting in 5 seconds… This page is only visible to administrators.', 'seopulse') .
+            '</p>';
         echo '</body></html>';
-        exit;
+        exit();
     }
 
     /**
@@ -369,7 +400,7 @@ class RedirectionsManager
         $target = esc_url_raw($target_url);
         $this->allow_redirect_host($target);
         wp_safe_redirect($target, $status_code, 'SEOPulse');
-        exit;
+        exit();
     }
 
     /**
@@ -426,9 +457,7 @@ class RedirectionsManager
      */
     private function getRequestUri(): string
     {
-        $uri = isset($_SERVER['REQUEST_URI'])
-            ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI']))
-            : '/';
+        $uri = isset($_SERVER['REQUEST_URI']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])) : '/';
 
         $uri = strtok($uri, '?');
 
@@ -440,9 +469,7 @@ class RedirectionsManager
      */
     private function getRequestUriFull(): string
     {
-        return isset($_SERVER['REQUEST_URI'])
-            ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI']))
-            : '/';
+        return isset($_SERVER['REQUEST_URI']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])) : '/';
     }
 
     /**
@@ -467,9 +494,9 @@ class RedirectionsManager
     {
         $redirects = $this->get_all_redirects();
 
-        $redirect['id']         = $this->generate_id();
+        $redirect['id'] = $this->generate_id();
         $redirect['created_at'] = current_time('mysql');
-        $redirect['hits']       = 0;
+        $redirect['hits'] = 0;
 
         $redirects[] = $redirect;
 
@@ -496,14 +523,14 @@ class RedirectionsManager
 
         foreach ($redirects as $index => $existing) {
             if ($existing['id'] === $id) {
-                $old_source                        = $existing['source'];
-                $redirects[ $index ]               = array_merge($existing, $redirect);
-                $redirects[ $index ]['updated_at'] = current_time('mysql');
+                $old_source = $existing['source'];
+                $redirects[$index] = array_merge($existing, $redirect);
+                $redirects[$index]['updated_at'] = current_time('mysql');
 
                 $result = update_option($this->option_name, $redirects);
 
                 if ($result) {
-                    $this->sql_update($old_source, $redirects[ $index ]);
+                    $this->sql_update($old_source, $redirects[$index]);
                 }
 
                 return $result;
@@ -521,7 +548,7 @@ class RedirectionsManager
      */
     public function delete_redirect(string $id): bool
     {
-        $redirects  = $this->get_all_redirects();
+        $redirects = $this->get_all_redirects();
         $source_url = null;
 
         foreach ($redirects as $r) {
@@ -531,12 +558,9 @@ class RedirectionsManager
             }
         }
 
-        $redirects = array_filter(
-            $redirects,
-            function ($redirect) use ($id) {
-                return $redirect['id'] !== $id;
-            },
-        );
+        $redirects = array_filter($redirects, function ($redirect) use ($id) {
+            return $redirect['id'] !== $id;
+        });
 
         $result = update_option($this->option_name, array_values($redirects));
 
@@ -573,7 +597,7 @@ class RedirectionsManager
     private function url_matches(string $url, string $pattern): bool
     {
         // Normalize both to path-only for consistent comparison.
-        $url     = untrailingslashit($this->to_path($url));
+        $url = untrailingslashit($this->to_path($url));
         $pattern = untrailingslashit($this->to_path($pattern));
 
         // Wildcard support
@@ -631,7 +655,7 @@ class RedirectionsManager
         $target = esc_url_raw($destination);
         $this->allow_redirect_host($target);
         wp_safe_redirect($target, $type, 'SEOPulse');
-        exit;
+        exit();
     }
 
     /**
@@ -644,14 +668,11 @@ class RedirectionsManager
         $host = wp_parse_url($url, PHP_URL_HOST);
 
         if ($host) {
-            add_filter(
-                'allowed_redirect_hosts',
-                static function (array $hosts) use ($host): array {
-                    $hosts[] = $host;
+            add_filter('allowed_redirect_hosts', static function (array $hosts) use ($host): array {
+                $hosts[] = $host;
 
-                    return $hosts;
-                },
-            );
+                return $hosts;
+            });
         }
     }
 
@@ -667,8 +688,8 @@ class RedirectionsManager
 
         foreach ($redirects as $index => $redirect) {
             if ($redirect['destination'] === $destination) {
-                $redirects[ $index ]['hits']     = ($redirect['hits'] ?? 0) + 1;
-                $redirects[ $index ]['last_hit'] = current_time('mysql');
+                $redirects[$index]['hits'] = ($redirect['hits'] ?? 0) + 1;
+                $redirects[$index]['last_hit'] = current_time('mysql');
                 update_option($this->option_name, $redirects);
                 break;
             }
@@ -714,8 +735,8 @@ class RedirectionsManager
 
         global $wpdb;
 
-        $source      = $this->to_path(sanitize_text_field($redirect['source'] ?? ''));
-        $target      = esc_url_raw($redirect['destination'] ?? '');
+        $source = $this->to_path(sanitize_text_field($redirect['source'] ?? ''));
+        $target = esc_url_raw($redirect['destination'] ?? '');
         $is_wildcard = strpos($source, '*') !== false;
 
         if ($source === '/' || $target === '') {
@@ -723,31 +744,23 @@ class RedirectionsManager
         }
 
         // Convert Free wildcard (*) → regex compatible with Pro's @ delimiter.
-        $sql_source = $is_wildcard
-            ? str_replace('\*', '.*', preg_quote($source, '@'))
-            : $source;
+        $sql_source = $is_wildcard ? str_replace('\*', '.*', preg_quote($source, '@')) : $source;
 
         $row = [
-            'source_url'    => $sql_source,
-            'target_url'    => $target,
+            'source_url' => $sql_source,
+            'target_url' => $target,
             'redirect_type' => (int) ($redirect['type'] ?? 301),
-            'regex'         => $is_wildcard ? 1 : 0,
-            'group_name'    => 'free_import',
-            'hits'          => (int) ($redirect['hits'] ?? 0),
-            'last_accessed' => !empty($redirect['last_hit'])
-                ? sanitize_text_field($redirect['last_hit'])
-                : null,
-            'status'        => sanitize_text_field($redirect['status'] ?? 'active'),
-            'created_at'    => !empty($redirect['created_at'])
+            'regex' => $is_wildcard ? 1 : 0,
+            'group_name' => 'free_import',
+            'hits' => (int) ($redirect['hits'] ?? 0),
+            'last_accessed' => !empty($redirect['last_hit']) ? sanitize_text_field($redirect['last_hit']) : null,
+            'status' => sanitize_text_field($redirect['status'] ?? 'active'),
+            'created_at' => !empty($redirect['created_at'])
                 ? sanitize_text_field($redirect['created_at'])
                 : current_time('mysql'),
         ];
 
-        [$row, $formats] = UrlHash::withHash(
-            $row,
-            ['%s', '%s', '%d', '%d', '%s', '%d', '%s', '%s', '%s'],
-            $sql_source,
-        );
+        [$row, $formats] = UrlHash::withHash($row, ['%s', '%s', '%d', '%d', '%s', '%d', '%s', '%s', '%s'], $sql_source);
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         $wpdb->insert($wpdb->prefix . 'seopulse_redirects', $row, $formats);
@@ -769,26 +782,23 @@ class RedirectionsManager
 
         global $wpdb;
 
-        $table       = $wpdb->prefix . 'seopulse_redirects';
-        $new_source  = $this->to_path(sanitize_text_field($redirect['source'] ?? $old_source));
+        $table = $wpdb->prefix . 'seopulse_redirects';
+        $new_source = $this->to_path(sanitize_text_field($redirect['source'] ?? $old_source));
         $is_wildcard = strpos($new_source, '*') !== false;
-        $sql_source  = $is_wildcard
-            ? str_replace('\*', '.*', preg_quote($new_source, '@'))
-            : $new_source;
+        $sql_source = $is_wildcard ? str_replace('\*', '.*', preg_quote($new_source, '@')) : $new_source;
 
         // Find existing row by old source (try both raw and regex-converted variants).
-        $old_path       = $this->to_path($old_source);
-        $old_sql_source = strpos($old_path, '*') !== false
-            ? str_replace('\*', '.*', preg_quote($old_path, '@'))
-            : $old_path;
+        $old_path = $this->to_path($old_source);
+        $old_sql_source =
+            strpos($old_path, '*') !== false ? str_replace('\*', '.*', preg_quote($old_path, '@')) : $old_path;
 
         [$row, $formats] = UrlHash::withHash(
             [
-                'source_url'    => $sql_source,
-                'target_url'    => esc_url_raw($redirect['destination'] ?? ''),
+                'source_url' => $sql_source,
+                'target_url' => esc_url_raw($redirect['destination'] ?? ''),
                 'redirect_type' => (int) ($redirect['type'] ?? 301),
-                'regex'         => $is_wildcard ? 1 : 0,
-                'status'        => sanitize_text_field($redirect['status'] ?? 'active'),
+                'regex' => $is_wildcard ? 1 : 0,
+                'status' => sanitize_text_field($redirect['status'] ?? 'active'),
             ],
             ['%s', '%s', '%d', '%d', '%s'],
             $sql_source,
@@ -824,9 +834,7 @@ class RedirectionsManager
 
         $source_path = $this->to_path($source_url);
         $is_wildcard = strpos($source_path, '*') !== false;
-        $sql_source  = $is_wildcard
-            ? str_replace('\*', '.*', preg_quote($source_path, '@'))
-            : $source_path;
+        $sql_source = $is_wildcard ? str_replace('\*', '.*', preg_quote($source_path, '@')) : $source_path;
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         $wpdb->delete(
@@ -854,11 +862,7 @@ class RedirectionsManager
         global $wpdb;
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        $wpdb->delete(
-            $wpdb->prefix . 'seopulse_redirects',
-            ['group_name' => 'free_import'],
-            ['%s'],
-        );
+        $wpdb->delete($wpdb->prefix . 'seopulse_redirects', ['group_name' => 'free_import'], ['%s']);
         RedirectState::invalidate();
     }
 
@@ -911,14 +915,12 @@ class RedirectionsManager
             $data = str_getcsv($line);
 
             if (count($data) >= 2) {
-                $this->add_redirect(
-                    [
-                        'source'      => $data[0],
-                        'destination' => $data[1],
-                        'type'        => $data[2] ?? '301',
-                        'status'      => $data[3] ?? 'active',
-                    ],
-                );
+                $this->add_redirect([
+                    'source' => $data[0],
+                    'destination' => $data[1],
+                    'type' => $data[2] ?? '301',
+                    'status' => $data[3] ?? 'active',
+                ]);
                 ++$count;
             }
         }

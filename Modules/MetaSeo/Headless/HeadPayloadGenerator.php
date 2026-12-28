@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Headless head payload generator.
  *
@@ -11,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Headless;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Constants\Options;
@@ -102,10 +103,10 @@ final class HeadPayloadGenerator
      */
     public function __construct(?HeadCache $cache = null, ?UrlResolver $resolver = null)
     {
-        $this->cache      = $cache ?? new HeadCache();
-        $this->resolver   = $resolver ?? new UrlResolver();
-        $this->frontend   = new FrontendUrl();
-        $this->redirects  = new RedirectLookup();
+        $this->cache = $cache ?? new HeadCache();
+        $this->resolver = $resolver ?? new UrlResolver();
+        $this->frontend = new FrontendUrl();
+        $this->redirects = new RedirectLookup();
         $this->alternates = new AlternatesProvider($this->resolver);
         $this->image_size = new ImageSize();
     }
@@ -114,18 +115,17 @@ final class HeadPayloadGenerator
      * Returns the payload for a public URL of this site.
      *
      * @param string $url Absolute URL or site-relative path.
-     * @return array<string, mixed>|WP_Error Payload (or a redirect payload), or an error (400 foreign URL, 404 not public or unknown).
+     * @return array<string, mixed>|WP_Error Payload (or a redirect payload), or an error (400 foreign URL, 404 not
+     *     public or unknown).
      */
     public function for_url(string $url): array|WP_Error
     {
         $normalized = $this->resolver->normalize($url);
 
         if (null === $normalized) {
-            return new WP_Error(
-                'seopulse_head_invalid_url',
-                __('The URL does not belong to this site.', 'seopulse'),
-                ['status' => 400],
-            );
+            return new WP_Error('seopulse_head_invalid_url', __('The URL does not belong to this site.', 'seopulse'), [
+                'status' => 400,
+            ]);
         }
 
         $key = 'url:' . $normalized;
@@ -144,8 +144,8 @@ final class HeadPayloadGenerator
 
         // Captured before generating so a concurrent change invalidates the stored entry.
         $content_dependency = $this->cache->content_dependency();
-        $dependency         = $content_dependency;
-        $query              = $this->resolver->resolve($normalized);
+        $dependency = $content_dependency;
+        $query = $this->resolver->resolve($normalized);
 
         if (null === $query) {
             $redirect = $this->redirects->find($normalized);
@@ -192,9 +192,9 @@ final class HeadPayloadGenerator
         }
 
         return $this->frontend->rewrite([
-            'version'  => self::VERSION,
+            'version' => self::VERSION,
             'redirect' => [
-                'to'     => $redirect['to'],
+                'to' => $redirect['to'],
                 'status' => $redirect['status'],
             ],
         ]);
@@ -225,12 +225,12 @@ final class HeadPayloadGenerator
      */
     private function not_found_head(): array
     {
-        $key     = 'not-found';
+        $key = 'not-found';
         $payload = $this->cache->get($key);
 
         if (null === $payload) {
             $dependency = $this->cache->content_dependency();
-            $payload    = self::as_not_found($this->generate($this->resolver->not_found_query()));
+            $payload = self::as_not_found($this->generate($this->resolver->not_found_query()));
             $this->cache->set($key, $payload, $dependency);
         }
 
@@ -245,15 +245,15 @@ final class HeadPayloadGenerator
      */
     public static function as_not_found(array $payload): array
     {
-        $payload['status']      = 404;
-        $payload['robots']      = 'noindex, follow';
-        $payload['canonical']   = '';
-        $payload['og']['url']   = '';
-        $payload['article']     = null;
-        $payload['product']     = null;
-        $payload['pagination']  = ['prev' => null, 'next' => null];
+        $payload['status'] = 404;
+        $payload['robots'] = 'noindex, follow';
+        $payload['canonical'] = '';
+        $payload['og']['url'] = '';
+        $payload['article'] = null;
+        $payload['product'] = null;
+        $payload['pagination'] = ['prev' => null, 'next' => null];
         $payload['breadcrumbs'] = [];
-        $payload['alternates']  = [];
+        $payload['alternates'] = [];
 
         return $payload;
     }
@@ -265,11 +265,9 @@ final class HeadPayloadGenerator
      */
     private function not_found(): WP_Error
     {
-        return new WP_Error(
-            'seopulse_head_not_found',
-            __('No public content was found for this URL.', 'seopulse'),
-            ['status' => 404],
-        );
+        return new WP_Error('seopulse_head_not_found', __('No public content was found for this URL.', 'seopulse'), [
+            'status' => 404,
+        ]);
     }
 
     /**
@@ -312,16 +310,16 @@ final class HeadPayloadGenerator
             return null;
         }
 
-        $key    = 'post:' . $post->ID;
+        $key = 'post:' . $post->ID;
         $cached = $this->cache->get($key);
 
         if (null !== $cached) {
             return $this->frontend->rewrite($cached);
         }
 
-        $dependency         = $this->cache->post_dependency($post->ID);
+        $dependency = $this->cache->post_dependency($post->ID);
         $content_dependency = $this->cache->content_dependency();
-        $query              = $this->resolver->for_post($post);
+        $query = $this->resolver->for_post($post);
 
         if (null === $query) {
             return null;
@@ -343,15 +341,15 @@ final class HeadPayloadGenerator
     {
         // The main query is swapped for the duration of the call and restored in "finally".
         // phpcs:disable WordPress.WP.GlobalVariablesOverride.Prohibited
-        $previous_query     = $GLOBALS['wp_query'] ?? null;
+        $previous_query = $GLOBALS['wp_query'] ?? null;
         $previous_the_query = $GLOBALS['wp_the_query'] ?? null;
-        $previous_post      = $GLOBALS['post'] ?? null;
+        $previous_post = $GLOBALS['post'] ?? null;
 
         $current_post = $query->is_singular && $query->post instanceof WP_Post ? $query->post : null;
 
-        $GLOBALS['wp_query']     = $query;
+        $GLOBALS['wp_query'] = $query;
         $GLOBALS['wp_the_query'] = $query;
-        $GLOBALS['post']         = $current_post;
+        $GLOBALS['post'] = $current_post;
 
         if ($current_post instanceof WP_Post) {
             setup_postdata($current_post);
@@ -360,9 +358,9 @@ final class HeadPayloadGenerator
         try {
             return $this->build();
         } finally {
-            $GLOBALS['wp_query']     = $previous_query;
+            $GLOBALS['wp_query'] = $previous_query;
             $GLOBALS['wp_the_query'] = $previous_the_query;
-            $GLOBALS['post']         = $previous_post;
+            $GLOBALS['post'] = $previous_post;
 
             if ($previous_post instanceof WP_Post) {
                 setup_postdata($previous_post);
@@ -386,22 +384,22 @@ final class HeadPayloadGenerator
         $head = $this->model()->build();
 
         return [
-            'version'      => self::VERSION,
-            'title'        => $head['title'],
-            'description'  => $head['description'],
-            'robots'       => $head['robots'],
-            'canonical'    => $head['canonical'],
-            'og'           => $head['og'],
-            'twitter'      => $head['twitter'],
-            'article'      => $head['article'],
-            'product'      => $head['product'],
+            'version' => self::VERSION,
+            'title' => $head['title'],
+            'description' => $head['description'],
+            'robots' => $head['robots'],
+            'canonical' => $head['canonical'],
+            'og' => $head['og'],
+            'twitter' => $head['twitter'],
+            'article' => $head['article'],
+            'product' => $head['product'],
             'verification' => $head['verification'],
-            'pagination'   => $this->pagination($head['canonical']),
-            'breadcrumbs'  => $this->breadcrumbs(),
-            'alternates'   => $this->alternates->for_current_query(),
-            'schema'       => [
+            'pagination' => $this->pagination($head['canonical']),
+            'breadcrumbs' => $this->breadcrumbs(),
+            'alternates' => $this->alternates->for_current_query(),
+            'schema' => [
                 '@context' => 'https://schema.org',
-                '@graph'   => $this->schema_graph(),
+                '@graph' => $this->schema_graph(),
             ],
         ];
     }
@@ -416,7 +414,7 @@ final class HeadPayloadGenerator
     {
         global $wp_query, $wp_rewrite;
 
-        if (!$wp_query instanceof WP_Query || $wp_query->is_singular()) {
+        if (!($wp_query instanceof WP_Query) || $wp_query->is_singular()) {
             return ['prev' => null, 'next' => null];
         }
 
@@ -446,7 +444,7 @@ final class HeadPayloadGenerator
         }
 
         $root = trailingslashit((string) preg_replace('#/' . preg_quote($base, '#') . '/\d+/?$#', '', $canonical));
-        $link = static fn (int $page): string => 1 === $page ? $root : $root . $base . '/' . $page . '/';
+        $link = static fn(int $page): string => 1 === $page ? $root : $root . $base . '/' . $page . '/';
 
         return [
             'prev' => $paged > 1 ? $link($paged - 1) : null,
@@ -457,7 +455,8 @@ final class HeadPayloadGenerator
     /**
      * Builds the breadcrumb trail as a plain list.
      *
-     * @return array<int, array{name: string, url: string}> Empty when breadcrumbs are disabled or the trail has fewer than two items.
+     * @return array<int, array{name: string, url: string}> Empty when breadcrumbs are disabled or the trail has
+     *     fewer than two items.
      */
     private function breadcrumbs(): array
     {
@@ -497,11 +496,16 @@ final class HeadPayloadGenerator
             $schemas[] = $schema;
         }
 
-        // Schema-block FAQPage/HowTo nodes are printed inside the content on the classic frontend; headless has no content, so add them here.
+        // Schema-block nodes (FAQPage…) are printed inside the content on the classic frontend; headless has no
+        // content, so add them here.
         global $post;
 
         if (is_singular() && $post instanceof WP_Post) {
-            foreach (\SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaBlockDetector::nodes((string) $post->post_content, ['FAQPage', 'HowTo']) as $node) {
+            $items = \SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaBlockDetector::nodes((string) $post->post_content, [
+                'FAQPage',
+                'HowTo',
+            ]);
+            foreach ($items as $node) {
                 $schemas[] = $node;
             }
         }
@@ -520,7 +524,7 @@ final class HeadPayloadGenerator
         }
 
         $graph = [];
-        $seen  = [];
+        $seen = [];
 
         foreach ($schemas as $schema) {
             $nodes = isset($schema['@graph']) && is_array($schema['@graph']) ? $schema['@graph'] : [$schema];
@@ -531,18 +535,19 @@ final class HeadPayloadGenerator
                 $id = isset($node['@id']) && is_string($node['@id']) ? $node['@id'] : null;
 
                 if (null !== $id) {
-                    if (isset($seen[ $id ])) {
+                    if (isset($seen[$id])) {
                         continue;
                     }
 
-                    $seen[ $id ] = true;
+                    $seen[$id] = true;
                 }
 
                 $graph[] = $node;
             }
         }
 
-        return $graph;
+        // Same @id and links as the graph the classic frontend prints.
+        return \SEOPulse\Modules\MetaSeo\Engine\Providers\SchemaInjector::link_graph($graph);
     }
 
     /**
@@ -555,7 +560,7 @@ final class HeadPayloadGenerator
     {
         $settings = get_option(Options::META_SEO_GLOBAL, []);
 
-        return !is_array($settings) || !isset($settings[ $setting ]) || (bool) $settings[ $setting ];
+        return !is_array($settings) || !isset($settings[$setting]) || (bool) $settings[$setting];
     }
 
     /**

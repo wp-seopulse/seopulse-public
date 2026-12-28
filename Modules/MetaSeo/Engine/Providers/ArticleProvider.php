@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Engine\Providers;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Constants\Options;
@@ -54,7 +54,20 @@ final class ArticleProvider implements SchemaProvider
         }
 
         // Only inject for single posts (not pages)
-        return is_singular('post') && !is_page();
+        if (!is_singular('post') || is_page()) {
+            return false;
+        }
+
+        /**
+         * Lets an add-on that prints its own Article-family node (NewsArticle,
+         * TechArticle…) for this post replace the automatic BlogPosting,
+         * so the page never carries two Article nodes.
+         *
+         * @since 2.2.0
+         * @param bool $external Whether an add-on already prints the Article node.
+         * @param int  $post_id  Current post ID.
+         */
+        return !apply_filters('seopulse_schema_article_external', false, (int) get_queried_object_id());
     }
 
     /**
@@ -66,28 +79,28 @@ final class ArticleProvider implements SchemaProvider
     {
         global $post;
 
-        if (!$post instanceof \WP_Post) {
+        if (!($post instanceof \WP_Post)) {
             return [];
         }
 
-        $headline       = html_entity_decode(get_the_title($post), ENT_QUOTES, 'UTF-8');
-        $description    = $this->get_description($post);
-        $image          = $this->get_featured_image($post);
-        $author         = $this->get_author_schema($post);
+        $headline = html_entity_decode(get_the_title($post), ENT_QUOTES, 'UTF-8');
+        $description = $this->get_description($post);
+        $image = $this->get_featured_image($post);
+        $author = $this->get_author_schema($post);
         $date_published = $this->get_date_published($post);
-        $date_modified  = $this->get_date_modified($post);
+        $date_modified = $this->get_date_modified($post);
 
         $schema = [
-            '@context'         => 'https://schema.org',
-            '@type'            => 'BlogPosting',
-            'headline'         => $headline,
-            'description'      => $description,
-            'datePublished'    => $date_published,
-            'dateModified'     => $date_modified,
-            'author'           => $author,
+            '@context' => 'https://schema.org',
+            '@type' => 'BlogPosting',
+            'headline' => $headline,
+            'description' => $description,
+            'datePublished' => $date_published,
+            'dateModified' => $date_modified,
+            'author' => $author,
             'mainEntityOfPage' => [
                 '@type' => 'WebPage',
-                '@id'   => get_permalink($post),
+                '@id' => get_permalink($post),
             ],
         ];
 
@@ -177,10 +190,51 @@ final class ArticleProvider implements SchemaProvider
     }
 
     /**
+     * Featured image sizes matching Google's recommended ratios (16x9, 4x3, 1x1).
+     * Each ratio gets the largest WordPress size of at least 50,000 pixels.
+     *
+     * @return array<int, array{0: string, 1: int, 2: int}> [url, width, height], 16x9 first
+     */
+    public static function image_ratio_variants(int $thumb_id): array
+    {
+        $meta = wp_get_attachment_metadata($thumb_id);
+        if (!is_array($meta)) {
+            return [];
+        }
+
+        $candidates = [];
+        $names = array_merge(['full'], array_keys((array) ($meta['sizes'] ?? [])));
+        foreach ($names as $name) {
+            $src = wp_get_attachment_image_src($thumb_id, (string) $name);
+            if (is_array($src) && !empty($src[0]) && !empty($src[1]) && !empty($src[2])) {
+                $candidates[] = [(string) $src[0], (int) $src[1], (int) $src[2]];
+            }
+        }
+
+        $picked = [];
+        foreach ([16 / 9, 4 / 3, 1.0] as $ratio) {
+            $best = null;
+            foreach ($candidates as $c) {
+                if ($c[1] * $c[2] < 50000 || abs($c[1] / $c[2] - $ratio) / $ratio > 0.02) {
+                    continue;
+                }
+                if ($best === null || $c[1] * $c[2] > $best[1] * $best[2]) {
+                    $best = $c;
+                }
+            }
+            if ($best !== null) {
+                $picked[$best[0]] = $best;
+            }
+        }
+
+        return array_values($picked);
+    }
+
+    /**
      * Get featured image as schema
      *
      * @param \WP_Post $post
-     * @return array<string, mixed>|string
+     * @return array<string, mixed>|array<int, array<string, mixed>>|string
      */
     private function get_featured_image(\WP_Post $post)
     {
@@ -188,6 +242,22 @@ final class ArticleProvider implements SchemaProvider
 
         if (!$thumb_id) {
             return '';
+        }
+
+        // One ImageObject per Google ratio when WordPress has the sizes.
+        $variants = self::image_ratio_variants((int) $thumb_id);
+        if ($variants) {
+            $objects = array_map(
+                static fn(array $v): array => [
+                    '@type' => 'ImageObject',
+                    'url' => $v[0],
+                    'width' => $v[1],
+                    'height' => $v[2],
+                ],
+                $variants,
+            );
+
+            return count($objects) === 1 ? $objects[0] : $objects;
         }
 
         // URL and dimensions must describe the same image size.
@@ -198,11 +268,11 @@ final class ArticleProvider implements SchemaProvider
 
         $image = [
             '@type' => 'ImageObject',
-            'url'   => $src[0],
+            'url' => $src[0],
         ];
 
         if (!empty($src[1]) && !empty($src[2])) {
-            $image['width']  = (int) $src[1];
+            $image['width'] = (int) $src[1];
             $image['height'] = (int) $src[2];
         }
 
@@ -217,13 +287,13 @@ final class ArticleProvider implements SchemaProvider
      */
     private function get_author_schema(\WP_Post $post): array
     {
-        $author_id   = (int) $post->post_author;
+        $author_id = (int) $post->post_author;
         $author_name = get_the_author_meta('display_name', $author_id);
 
         return [
             '@type' => 'Person',
-            'name'  => $author_name,
-            'url'   => get_author_posts_url($author_id),
+            'name' => $author_name,
+            'url' => get_author_posts_url($author_id),
         ];
     }
 
@@ -271,13 +341,13 @@ final class ArticleProvider implements SchemaProvider
 
         $publisher = [
             '@type' => 'Organization',
-            'name'  => $org_name,
+            'name' => $org_name,
         ];
 
         if (!empty($org_logo)) {
             $publisher['logo'] = [
                 '@type' => 'ImageObject',
-                'url'   => $org_logo,
+                'url' => $org_logo,
             ];
         }
 
@@ -293,7 +363,7 @@ final class ArticleProvider implements SchemaProvider
     {
         // Try custom logo
         if (has_custom_logo()) {
-            $logo_id  = (int) get_theme_mod('custom_logo');
+            $logo_id = (int) get_theme_mod('custom_logo');
             $logo_url = wp_get_attachment_image_url($logo_id, 'full');
             if ($logo_url) {
                 return $logo_url;

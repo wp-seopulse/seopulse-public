@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace SEOPulse\Admin\Columns;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\Content\ScoreCap;
@@ -39,8 +39,9 @@ final class ColumnRenderer
         $score = ColumnQuery::get_score($post_id);
 
         if ($score === null) {
-            echo '<span class="seopulse-col-score seopulse-col-score--na" aria-label="'
-                . esc_attr__('Not analyzed', 'seopulse') . '">&mdash;</span>';
+            echo '<span class="seopulse-col-score seopulse-col-score--na" aria-label="' .
+                esc_attr__('Not analyzed', 'seopulse') .
+                '">&mdash;</span>';
 
             return;
         }
@@ -72,7 +73,11 @@ final class ColumnRenderer
             esc_attr($color_class),
             esc_attr($title),
             (int) $score,
-            $cap === null ? '' : wp_kses('<span class="seopulse-col-score__cap">' . esc_html__('Limited', 'seopulse') . '</span>', ['span' => ['class' => []]]),
+            $cap === null
+                ? ''
+                : wp_kses('<span class="seopulse-col-score__cap">' . esc_html__('Limited', 'seopulse') . '</span>', [
+                    'span' => ['class' => []],
+                ]),
         );
     }
 
@@ -86,11 +91,12 @@ final class ColumnRenderer
     public static function meta(int $post_id): void
     {
         $title = ColumnQuery::get_meta_title($post_id);
-        $desc  = ColumnQuery::get_meta_description($post_id);
+        $desc = ColumnQuery::get_meta_description($post_id);
 
         if ($title === '' && $desc === '') {
-            echo '<span class="seopulse-col-meta seopulse-col-meta--empty">'
-                . esc_html__('No meta data', 'seopulse') . '</span>';
+            echo '<span class="seopulse-col-meta seopulse-col-meta--empty">' .
+                esc_html__('No meta data', 'seopulse') .
+                '</span>';
 
             return;
         }
@@ -128,12 +134,12 @@ final class ColumnRenderer
         $status = ColumnQuery::get_status($post_id);
 
         $labels = [
-            'up-to-date'     => __('Up to date', 'seopulse'),
+            'up-to-date' => __('Up to date', 'seopulse'),
             'needs-analysis' => __('Needs analysis', 'seopulse'),
-            'not-analyzed'   => __('Not analyzed', 'seopulse'),
+            'not-analyzed' => __('Not analyzed', 'seopulse'),
         ];
 
-        $label = $labels[ $status ] ?? $labels['not-analyzed'];
+        $label = $labels[$status] ?? $labels['not-analyzed'];
 
         printf(
             '<span class="seopulse-col-status seopulse-col-status--%s">%s</span>',

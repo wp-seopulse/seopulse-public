@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Engine\Providers;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\MetaSeo\Engine\ContextBag;
@@ -46,7 +46,12 @@ final class SearchProvider implements VariableProviderInterface
         return [
             new VariableDefinition('query', __('Search query string', 'seopulse'), 'wordpress seo', 'search'),
             new VariableDefinition('count', __('Number of search results', 'seopulse'), '42', 'search'),
-            new VariableDefinition('label', __('Formatted label: "X results for Y"', 'seopulse'), '42 results for "wordpress seo"', 'search'),
+            new VariableDefinition(
+                'label',
+                __('Formatted label: "X results for Y"', 'seopulse'),
+                '42 results for "wordpress seo"',
+                'search',
+            ),
         ];
     }
 
@@ -54,7 +59,7 @@ final class SearchProvider implements VariableProviderInterface
     {
         global $wp_query;
 
-        return ($wp_query instanceof \WP_Query) ? (string) $wp_query->found_posts : '0';
+        return $wp_query instanceof \WP_Query ? (string) $wp_query->found_posts : '0';
     }
 
     private function getLabel(ContextBag $context): string
@@ -64,12 +69,7 @@ final class SearchProvider implements VariableProviderInterface
 
         return sprintf(
             /* translators: 1: result count, 2: search query */
-            _n(
-                '%1$s result for "%2$s"',
-                '%1$s results for "%2$s"',
-                (int) $count,
-                'seopulse',
-            ),
+            _n('%1$s result for "%2$s"', '%1$s results for "%2$s"', (int) $count, 'seopulse'),
             $count,
             $query,
         );

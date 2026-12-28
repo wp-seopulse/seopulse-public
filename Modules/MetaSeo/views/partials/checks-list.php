@@ -46,10 +46,10 @@ $seopulse_icons = [
         </h5>
         <div class="seopulse-checks-list">
                 <?php
-        foreach ($seopulse_core as $seopulse_check) :
-            $seopulse_check_status = $seopulse_check['status'] ?? 'info';
-            $seopulse_icon         = $seopulse_icons[ $seopulse_check_status ] ?? 'info';
-            ?>
+                foreach ($seopulse_core as $seopulse_check) :
+                    $seopulse_check_status = $seopulse_check['status'] ?? 'info';
+                    $seopulse_icon         = $seopulse_icons[ $seopulse_check_status ] ?? 'info';
+                    ?>
                 <div class="seopulse-check-item seopulse-check-item--<?php echo esc_attr($seopulse_check_status); ?>"
                         data-check="<?php echo esc_attr($seopulse_check['name'] ?? ''); ?>">
                         <span
@@ -66,19 +66,19 @@ $seopulse_icons = [
                 <button type="button" class="seopulse-checks-toggle" data-target="secondary">
                         <span class="dashicons dashicons-arrow-down-alt2"></span>
                         <?php
-                printf(
+                        printf(
                     /* translators: %d: number of secondary checks */
-                    esc_html__('More checks (%d)', 'seopulse'),
-                    count($seopulse_secondary),
-                );
-            ?>
+                            esc_html__('More checks (%d)', 'seopulse'),
+                            count($seopulse_secondary),
+                        );
+                        ?>
                 </button>
                 <div class="seopulse-checks-list seopulse-checks-list--secondary" style="display: none;">
                         <?php
-            foreach ($seopulse_secondary as $seopulse_check) :
-                $seopulse_check_status = $seopulse_check['status'] ?? 'info';
-                $seopulse_icon         = $seopulse_icons[ $seopulse_check_status ] ?? 'info';
-                ?>
+                        foreach ($seopulse_secondary as $seopulse_check) :
+                            $seopulse_check_status = $seopulse_check['status'] ?? 'info';
+                            $seopulse_icon         = $seopulse_icons[ $seopulse_check_status ] ?? 'info';
+                            ?>
                         <div class="seopulse-check-item seopulse-check-item--<?php echo esc_attr($seopulse_check_status); ?>"
                                 data-check="<?php echo esc_attr($seopulse_check['name'] ?? ''); ?>">
                                 <span

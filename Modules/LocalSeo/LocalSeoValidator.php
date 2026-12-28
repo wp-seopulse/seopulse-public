@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\LocalSeo;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -66,13 +66,13 @@ class LocalSeoValidator
 
         // Accept either `type` or `@type`: the React screen mirrors the JSON-LD shape,
         // the Settings API form historically posted a flat `type`.
-        $types = self::sanitize_type($input['type'] ?? $input['@type'] ?? 'LocalBusiness');
+        $types = self::sanitize_type($input['type'] ?? ($input['@type'] ?? 'LocalBusiness'));
 
         $jsonld = [
             '@context' => 'https://schema.org',
             // Google supports @type as an array when a business spans several categories.
             // See https://developers.google.com/search/docs/appearance/structured-data/local-business
-            '@type'    => count($types) === 1 ? $types[0] : $types,
+            '@type' => count($types) === 1 ? $types[0] : $types,
         ];
 
         // Plain text fields
@@ -89,9 +89,9 @@ class LocalSeoValidator
         ];
 
         foreach ($text_fields as $field) {
-            $value = self::text($input[ $field ] ?? '');
+            $value = self::text($input[$field] ?? '');
             if ($value !== '') {
-                $jsonld[ $field ] = $value;
+                $jsonld[$field] = $value;
             }
         }
 
@@ -102,9 +102,9 @@ class LocalSeoValidator
 
         // URL fields
         foreach (['url', 'image', 'logo', 'hasMap'] as $field) {
-            $value = self::url($input[ $field ] ?? '');
+            $value = self::url($input[$field] ?? '');
             if ($value !== '') {
-                $jsonld[ $field ] = $value;
+                $jsonld[$field] = $value;
             }
         }
 
@@ -118,12 +118,19 @@ class LocalSeoValidator
 
         // Founding date (YYYY-MM-DD, real calendar date)
         $date = self::text($input['foundingDate'] ?? '');
-        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) === 1 && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+        if (
+            preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) === 1 &&
+            checkdate((int) $m[2], (int) $m[3], (int) $m[1])
+        ) {
             $jsonld['foundingDate'] = $date;
         }
 
         // Number of employees
-        if (isset($input['numberOfEmployees']) && is_numeric($input['numberOfEmployees']) && (int) $input['numberOfEmployees'] > 0) {
+        if (
+            isset($input['numberOfEmployees']) &&
+            is_numeric($input['numberOfEmployees']) &&
+            (int) $input['numberOfEmployees'] > 0
+        ) {
             $jsonld['numberOfEmployees'] = [
                 '@type' => 'QuantitativeValue',
                 'value' => (int) $input['numberOfEmployees'],
@@ -181,14 +188,14 @@ class LocalSeoValidator
     public static function get_warnings(array $settings): array
     {
         $warnings = [];
-        $add      = static function (string $code, string $message) use (&$warnings): void {
+        $add = static function (string $code, string $message) use (&$warnings): void {
             $warnings[] = [
-                'code'    => $code,
+                'code' => $code,
                 'message' => $message,
             ];
         };
 
-        $types       = (array) ($settings['@type'] ?? []);
+        $types = (array) ($settings['@type'] ?? []);
         $is_business = !empty(array_intersect($types, self::local_business_types()));
 
         if (empty($settings['name'])) {
@@ -196,7 +203,10 @@ class LocalSeoValidator
         }
 
         if ($is_business && empty($settings['address'])) {
-            $add('address_missing', __('Google requires an address for local businesses: without it no JSON-LD is printed.', 'seopulse'));
+            $add(
+                'address_missing',
+                __('Google requires an address for local businesses: without it no JSON-LD is printed.', 'seopulse'),
+            );
         }
 
         if ($is_business && empty($settings['geo'])) {
@@ -216,7 +226,13 @@ class LocalSeoValidator
         }
 
         if (!empty($settings['aggregateRating'])) {
-            $add('rating_self_serving', __('Google ignores self-declared ratings for local businesses. Only keep this if the reviews are visible on the page and come from customers.', 'seopulse'));
+            $add(
+                'rating_self_serving',
+                __(
+                    'Google ignores self-declared ratings for local businesses. Only keep this if the reviews are visible on the page and come from customers.',
+                    'seopulse',
+                ),
+            );
         }
 
         return $warnings;
@@ -232,9 +248,10 @@ class LocalSeoValidator
     {
         // openingHoursSpecification (stored) → openingHours (form). An explicit `openingHours`
         // key always wins, even when empty (the user removed every slot).
-        if (!array_key_exists('openingHours', $input)
-            && isset($input['openingHoursSpecification'])
-            && is_array($input['openingHoursSpecification'])
+        if (
+            !array_key_exists('openingHours', $input) &&
+            isset($input['openingHoursSpecification']) &&
+            is_array($input['openingHoursSpecification'])
         ) {
             $hours = [];
             foreach ($input['openingHoursSpecification'] as $spec) {
@@ -242,10 +259,10 @@ class LocalSeoValidator
                     continue;
                 }
 
-                $days    = $spec['dayOfWeek'] ?? $spec['days'] ?? [];
+                $days = $spec['dayOfWeek'] ?? ($spec['days'] ?? []);
                 $hours[] = [
-                    'days'   => is_array($days) ? $days : [$days],
-                    'opens'  => $spec['opens'] ?? '',
+                    'days' => is_array($days) ? $days : [$days],
+                    'opens' => $spec['opens'] ?? '',
                     'closes' => $spec['closes'] ?? '',
                 ];
             }
@@ -264,19 +281,21 @@ class LocalSeoValidator
         }
 
         // areaServed: [{@type, name}, …] → {region, country}
-        if (isset($input['areaServed']) && is_array($input['areaServed'])
-            && !array_key_exists('region', $input['areaServed'])
-            && !array_key_exists('country', $input['areaServed'])
+        if (
+            isset($input['areaServed']) &&
+            is_array($input['areaServed']) &&
+            !array_key_exists('region', $input['areaServed']) &&
+            !array_key_exists('country', $input['areaServed'])
         ) {
             $items = isset($input['areaServed']['@type']) ? [$input['areaServed']] : $input['areaServed'];
-            $area  = [];
+            $area = [];
 
             foreach ($items as $item) {
                 if (!is_array($item) || empty($item['name'])) {
                     continue;
                 }
 
-                $area[ ($item['@type'] ?? '') === 'Country' ? 'country' : 'region' ] = $item['name'];
+                $area[($item['@type'] ?? '') === 'Country' ? 'country' : 'region'] = $item['name'];
             }
 
             $input['areaServed'] = $area;
@@ -297,7 +316,7 @@ class LocalSeoValidator
     private static function sanitize_type($raw_type): array
     {
         $allowed_types = LocalSeoDefaults::get_allowed_type_keys();
-        $candidates    = is_array($raw_type) ? $raw_type : [$raw_type];
+        $candidates = is_array($raw_type) ? $raw_type : [$raw_type];
 
         $types = [];
         foreach ($candidates as $candidate) {
@@ -338,7 +357,7 @@ class LocalSeoValidator
         $address = ['@type' => 'PostalAddress'];
 
         foreach (['streetAddress', 'postalCode', 'addressLocality', 'addressRegion', 'addressCountry'] as $field) {
-            $value = self::text($raw[ $field ] ?? '');
+            $value = self::text($raw[$field] ?? '');
 
             if ($value === '') {
                 continue;
@@ -349,7 +368,7 @@ class LocalSeoValidator
                 $value = strtoupper($value);
             }
 
-            $address[ $field ] = $value;
+            $address[$field] = $value;
         }
 
         return count($address) > 1 ? $address : [];
@@ -367,7 +386,7 @@ class LocalSeoValidator
             return [];
         }
 
-        $latitude  = self::decimal($raw['latitude'] ?? '');
+        $latitude = self::decimal($raw['latitude'] ?? '');
         $longitude = self::decimal($raw['longitude'] ?? '');
 
         if ($latitude === null || $longitude === null) {
@@ -383,8 +402,8 @@ class LocalSeoValidator
         }
 
         return [
-            '@type'     => 'GeoCoordinates',
-            'latitude'  => $latitude,
+            '@type' => 'GeoCoordinates',
+            'latitude' => $latitude,
             'longitude' => $longitude,
         ];
     }
@@ -416,21 +435,21 @@ class LocalSeoValidator
             return [];
         }
 
-        $items  = [];
+        $items = [];
         $region = self::text($raw['region'] ?? '');
         $nation = self::text($raw['country'] ?? '');
 
         if ($region !== '') {
             $items[] = [
                 '@type' => 'AdministrativeArea',
-                'name'  => $region,
+                'name' => $region,
             ];
         }
 
         if ($nation !== '') {
             $items[] = [
                 '@type' => 'Country',
-                'name'  => $nation,
+                'name' => $nation,
             ];
         }
 
@@ -496,8 +515,8 @@ class LocalSeoValidator
                 }
             }
 
-            $days   = array_values(array_intersect($week, $given));
-            $opens  = self::time($slot['opens'] ?? '', false);
+            $days = array_values(array_intersect($week, $given));
+            $opens = self::time($slot['opens'] ?? '', false);
             $closes = self::time($slot['closes'] ?? '', true);
 
             if (empty($days) || $opens === '' || $closes === '' || $opens === $closes) {
@@ -505,10 +524,10 @@ class LocalSeoValidator
             }
 
             $spec[] = [
-                '@type'     => 'OpeningHoursSpecification',
+                '@type' => 'OpeningHoursSpecification',
                 'dayOfWeek' => $days,
-                'opens'     => $opens,
-                'closes'    => $closes,
+                'opens' => $opens,
+                'closes' => $closes,
             ];
         }
 
@@ -555,7 +574,7 @@ class LocalSeoValidator
 
         $value = self::decimal($raw['ratingValue'] ?? '');
         $count = (int) ($raw['reviewCount'] ?? 0);
-        $best  = is_numeric($raw['bestRating'] ?? '') ? (float) $raw['bestRating'] : 5.0;
+        $best = is_numeric($raw['bestRating'] ?? '') ? (float) $raw['bestRating'] : 5.0;
         $worst = is_numeric($raw['worstRating'] ?? '') ? (float) $raw['worstRating'] : 1.0;
 
         if ($value === null || $value <= 0 || $count <= 0 || $best <= $worst) {
@@ -567,10 +586,10 @@ class LocalSeoValidator
         }
 
         return [
-            '@type'       => 'AggregateRating',
+            '@type' => 'AggregateRating',
             'ratingValue' => $value,
             'reviewCount' => $count,
-            'bestRating'  => $best,
+            'bestRating' => $best,
             'worstRating' => $worst,
         ];
     }
@@ -625,13 +644,13 @@ class LocalSeoValidator
                 $value = self::clean_empty_values($value);
 
                 if ($value === []) {
-                    unset($data[ $key ]);
+                    unset($data[$key]);
                     continue;
                 }
 
-                $data[ $key ] = $value;
+                $data[$key] = $value;
             } elseif ($value === null || $value === '') {
-                unset($data[ $key ]);
+                unset($data[$key]);
             }
         }
 

@@ -14,7 +14,7 @@ namespace SEOPulse\Core\Text\Readability;
 use SEOPulse\Core\Text\Words;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class Metrics
@@ -34,7 +34,7 @@ final class Metrics
     {
         $parts = preg_split('/[.!?]+/', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
-        return array_values(array_filter($parts, static fn (string $part): bool => Words::count($part) > 0));
+        return array_values(array_filter($parts, static fn(string $part): bool => Words::count($part) > 0));
     }
 
     /**
@@ -47,11 +47,14 @@ final class Metrics
         $words = Words::list(mb_strtolower($text));
 
         return [
-            'words'     => count($words),
+            'words' => count($words),
             'sentences' => count(self::sentences($text)),
             // Gulpease counts letters, the others syllables: only what the formula uses is computed.
             'syllables' => 'flesch' === $profile->formula['type'] ? Syllables::total($words, $profile) : 0,
-            'letters'   => 'gulpease' === $profile->formula['type'] ? (int) preg_match_all('/[\p{L}\p{N}]/u', implode('', $words)) : 0,
+            'letters' =>
+                'gulpease' === $profile->formula['type']
+                    ? (int) preg_match_all('/[\p{L}\p{N}]/u', implode('', $words))
+                    : 0,
         ];
     }
 
@@ -66,12 +69,17 @@ final class Metrics
             return null;
         }
 
-        $f     = $profile->formula;
+        $f = $profile->formula;
         $words = (float) $stats['words'];
 
-        $score = 'gulpease' === $f['type']
-            ? $f['base'] + $f['sentences'] * ($stats['sentences'] / $words) - $f['letters'] * ($stats['letters'] / $words)
-            : $f['constant'] - $f['asl'] * ($words / $stats['sentences']) - $f['asw'] * ($stats['syllables'] / $words);
+        $score =
+            'gulpease' === $f['type']
+                ? $f['base'] +
+                    $f['sentences'] * ($stats['sentences'] / $words) -
+                    $f['letters'] * ($stats['letters'] / $words)
+                : $f['constant'] -
+                    $f['asl'] * ($words / $stats['sentences']) -
+                    $f['asw'] * ($stats['syllables'] / $words);
 
         return max(0.0, min(100.0, $score));
     }
@@ -152,15 +160,21 @@ final class Metrics
 
         $key = $profile->code . ':' . md5(implode("\n", $list));
 
-        if (!isset(self::$transitionPatterns[ $key ])) {
+        if (!isset(self::$transitionPatterns[$key])) {
             // Longest first, so "en effet" wins over "en"; whole words, so "thus" is not in "enthusiasm".
-            usort($list, static fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
-            $alternatives = implode('|', array_map(static fn (string $word): string => preg_quote(str_replace('’', "'", mb_strtolower($word)), '/'), $list));
+            usort($list, static fn(string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
+            $alternatives = implode(
+                '|',
+                array_map(
+                    static fn(string $word): string => preg_quote(str_replace('’', "'", mb_strtolower($word)), '/'),
+                    $list,
+                ),
+            );
 
-            self::$transitionPatterns[ $key ] = '/(?<![\p{L}\p{N}])(?:' . $alternatives . ')(?![\p{L}\p{N}])/u';
+            self::$transitionPatterns[$key] = '/(?<![\p{L}\p{N}])(?:' . $alternatives . ')(?![\p{L}\p{N}])/u';
         }
 
-        return 1 === preg_match(self::$transitionPatterns[ $key ], str_replace('’', "'", mb_strtolower($sentence)));
+        return 1 === preg_match(self::$transitionPatterns[$key], str_replace('’', "'", mb_strtolower($sentence)));
     }
 
     /**

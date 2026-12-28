@@ -25,7 +25,7 @@ declare(strict_types=1);
 namespace SEOPulse\Core\Security;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class Capabilities
@@ -37,8 +37,8 @@ final class Capabilities
 
     /** register_setting() groups, whose options.php save needs the capability of their area. */
     private const SETTING_GROUPS = [
-        'seopulse_meta_seo_group'   => 'metaseo',
-        'seopulse_local_seo_group'  => 'metaseo',
+        'seopulse_meta_seo_group' => 'metaseo',
+        'seopulse_local_seo_group' => 'metaseo',
         'seopulse_sitemap_settings' => 'sitemap',
     ];
 
@@ -47,7 +47,7 @@ final class Capabilities
         add_filter('user_has_cap', [self::class, 'grantToAdministrators'], 10, 3);
 
         foreach (self::SETTING_GROUPS as $group => $area) {
-            add_filter('option_page_capability_' . $group, static fn (): string => self::cap($area));
+            add_filter('option_page_capability_' . $group, static fn(): string => self::cap($area));
         }
     }
 
@@ -77,7 +77,7 @@ final class Capabilities
         }
 
         foreach (self::AREAS as $area) {
-            $allcaps[ self::cap($area) ] = true;
+            $allcaps[self::cap($area)] = true;
         }
 
         return $allcaps;
@@ -96,13 +96,18 @@ final class Capabilities
             $caps = (array) ($role['capabilities'] ?? []);
             // Administrators (and any role that can manage options) hold everything: shown, not editable.
             $locked = !empty($caps['manage_options']);
-            $areas  = [];
+            $areas = [];
 
             foreach (self::AREAS as $area) {
-                $areas[ $area ] = $locked || !empty($caps[ self::cap($area) ]);
+                $areas[$area] = $locked || !empty($caps[self::cap($area)]);
             }
 
-            $roles[] = ['slug' => (string) $slug, 'name' => (string) ($role['name'] ?? $slug), 'locked' => $locked, 'areas' => $areas];
+            $roles[] = [
+                'slug' => (string) $slug,
+                'name' => (string) ($role['name'] ?? $slug),
+                'locked' => $locked,
+                'areas' => $areas,
+            ];
         }
 
         return ['areas' => self::AREAS, 'roles' => $roles];
@@ -129,7 +134,7 @@ final class Capabilities
                     continue;
                 }
 
-                if (filter_var($areas[ $area ], FILTER_VALIDATE_BOOLEAN)) {
+                if (filter_var($areas[$area], FILTER_VALIDATE_BOOLEAN)) {
                     $role->add_cap(self::cap($area));
                 } else {
                     $role->remove_cap(self::cap($area));

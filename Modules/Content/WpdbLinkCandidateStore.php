@@ -19,7 +19,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class WpdbLinkCandidateStore implements LinkCandidateStore
@@ -44,13 +44,13 @@ final class WpdbLinkCandidateStore implements LinkCandidateStore
 
     public function search(array $terms, array $excludeIds, int $limit): array
     {
-        $terms = array_values(array_filter(array_map('strval', $terms), static fn (string $t): bool => $t !== ''));
+        $terms = array_values(array_filter(array_map('strval', $terms), static fn(string $t): bool => $t !== ''));
         if ($terms === [] || $this->postTypes === []) {
             return [];
         }
 
-        $limit      = max(1, min(200, $limit));
-        $excludeIds = array_values(array_filter(array_map('intval', $excludeIds), static fn (int $id): bool => $id > 0));
+        $limit = max(1, min(200, $limit));
+        $excludeIds = array_values(array_filter(array_map('intval', $excludeIds), static fn(int $id): bool => $id > 0));
         sort($excludeIds);
 
         $ids = $this->candidateIds($terms, $excludeIds, $limit);
@@ -69,7 +69,17 @@ final class WpdbLinkCandidateStore implements LinkCandidateStore
     private function candidateIds(array $terms, array $excludeIds, int $limit): array
     {
         $ttl = LinkCandidateCache::ttl();
-        $key = 'seopulse_lc_' . substr(hash('sha256', wp_json_encode([$this->postTypes, $terms, $excludeIds, $limit, LinkCandidateCache::generation()]) ?: ''), 0, 32);
+        $key =
+            'seopulse_lc_' .
+            substr(
+                hash(
+                    'sha256',
+                    wp_json_encode([$this->postTypes, $terms, $excludeIds, $limit, LinkCandidateCache::generation()]) ?:
+                    '',
+                ),
+                0,
+                32,
+            );
 
         if ($ttl > 0) {
             $cached = get_transient($key);
@@ -85,13 +95,17 @@ final class WpdbLinkCandidateStore implements LinkCandidateStore
          * Number of title or slug matches under which the text of the contents is searched too.
          *
          * @since 2.1.2
-         * @param int $minimum Default 10. 1 searches the text only when no title matches; a large value always searches it.
+         * @param int $minimum Default 10. 1 searches the text only when no title matches; a large value always
+         *     searches it.
          */
-        $minimum = max(1, (int) apply_filters('seopulse_internal_links_content_search_below', self::CONTENT_SEARCH_BELOW));
+        $minimum = max(
+            1,
+            (int) apply_filters('seopulse_internal_links_content_search_below', self::CONTENT_SEARCH_BELOW),
+        );
 
         if (count($ids) < min($minimum, $limit)) {
             $more = $this->idsMatching($terms, array_merge($excludeIds, $ids), $limit - count($ids), ['post_content']);
-            $ids  = array_merge($ids, $more);
+            $ids = array_merge($ids, $more);
         }
 
         if ($ttl > 0) {
@@ -115,23 +129,23 @@ final class WpdbLinkCandidateStore implements LinkCandidateStore
             return [];
         }
 
-        $likes     = array_map(static fn (string $t): string => '%' . $wpdb->esc_like($t) . '%', $terms);
+        $likes = array_map(static fn(string $t): string => '%' . $wpdb->esc_like($t) . '%', $terms);
         $typeMarks = implode(',', array_fill(0, count($this->postTypes), '%s'));
-        $args      = $this->postTypes;
+        $args = $this->postTypes;
 
         $excludeSql = '';
         if ($excludeIds !== []) {
             $excludeSql = ' AND ID NOT IN (' . implode(',', array_fill(0, count($excludeIds), '%d')) . ')';
-            $args       = array_merge($args, $excludeIds);
+            $args = array_merge($args, $excludeIds);
         }
 
         $conditions = [];
         foreach ($columns as $column) {
             $conditions[] = implode(' OR ', array_fill(0, count($likes), $column . ' LIKE %s'));
-            $args         = array_merge($args, $likes);
+            $args = array_merge($args, $likes);
         }
         $matchSql = '(' . implode(') OR (', $conditions) . ')';
-        $args[]   = $limit;
+        $args[] = $limit;
 
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- placeholders and column names (a fixed list) are generated above, values are passed to prepare().
         $sql = $wpdb->prepare(
@@ -148,7 +162,8 @@ final class WpdbLinkCandidateStore implements LinkCandidateStore
         );
         // phpcs:enable
 
-        $ids = $wpdb->get_col((string) $sql); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- the list is cached above, and dropped at every content change.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- the list is cached above, and dropped at every content change. table names and fixed SQL fragments only; values go through prepare().
+        $ids = $wpdb->get_col((string) $sql);
 
         return array_values(array_map('intval', (array) $ids));
     }
@@ -169,8 +184,8 @@ final class WpdbLinkCandidateStore implements LinkCandidateStore
         }
 
         $typeMarks = implode(',', array_fill(0, count($this->postTypes), '%s'));
-        $idMarks   = implode(',', array_fill(0, count($ids), '%d'));
-        $args      = array_merge([self::TEXT_LENGTH], $ids, $this->postTypes);
+        $idMarks = implode(',', array_fill(0, count($ids), '%d'));
+        $args = array_merge([self::TEXT_LENGTH], $ids, $this->postTypes);
 
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- placeholders are generated above, values are passed to prepare().
         $sql = $wpdb->prepare(
@@ -184,15 +199,16 @@ final class WpdbLinkCandidateStore implements LinkCandidateStore
         );
         // phpcs:enable
 
-        $rows = $wpdb->get_results((string) $sql, ARRAY_A); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- the text must be the one of now.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- the text must be the one of now. table names and fixed SQL fragments only; values go through prepare().
+        $rows = $wpdb->get_results((string) $sql, ARRAY_A);
 
         $byId = [];
         foreach ((array) $rows as $row) {
             $byId[(int) $row['ID']] = [
-                'id'      => (int) $row['ID'],
-                'title'   => (string) $row['post_title'],
-                'slug'    => (string) $row['post_name'],
-                'type'    => (string) $row['post_type'],
+                'id' => (int) $row['ID'],
+                'title' => (string) $row['post_title'],
+                'slug' => (string) $row['post_name'],
+                'type' => (string) $row['post_type'],
                 'content' => (string) $row['excerpt'],
             ];
         }

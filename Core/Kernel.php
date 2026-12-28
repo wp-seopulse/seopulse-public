@@ -17,7 +17,7 @@ declare(strict_types=1);
 namespace SEOPulse\Core;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Container\Container;
@@ -64,10 +64,10 @@ abstract class Kernel
      * @var array{file: string, slug: string, main_file: string, root: string}
      */
     private static array $data = [
-        'file'      => '',
-        'slug'      => '',
+        'file' => '',
+        'slug' => '',
         'main_file' => '',
-        'root'      => '',
+        'root' => '',
     ];
 
     /**
@@ -109,7 +109,7 @@ abstract class Kernel
                 self::register($type, $className);
             }
         } else {
-            self::$scanned    = [];
+            self::$scanned = [];
             self::$scanFailed = false;
             self::scanContainer();
 
@@ -140,7 +140,11 @@ abstract class Kernel
 
         $stored = get_option(self::CLASSMAP_OPTION);
 
-        if (!is_array($stored) || ($stored['version'] ?? null) !== SEOPULSE_VERSION || !is_array($stored['classes'] ?? null)) {
+        if (
+            !is_array($stored) ||
+            ($stored['version'] ?? null) !== SEOPULSE_VERSION ||
+            !is_array($stored['classes'] ?? null)
+        ) {
             return null;
         }
 
@@ -148,11 +152,11 @@ abstract class Kernel
 
         foreach ($stored['classes'] as $entry) {
             if (
-                !is_array($entry)
-                || !isset($entry[0], $entry[1])
-                || !in_array($entry[0], ['services', 'actions'], true)
-                || !is_string($entry[1])
-                || !str_starts_with($entry[1], '\\SEOPulse\\')
+                !is_array($entry) ||
+                !isset($entry[0], $entry[1]) ||
+                !in_array($entry[0], ['services', 'actions'], true) ||
+                !is_string($entry[1]) ||
+                !str_starts_with($entry[1], '\\SEOPulse\\')
             ) {
                 return null;
             }
@@ -199,8 +203,8 @@ abstract class Kernel
     {
         match ($type) {
             'services' => self::getContainer()->setService($className),
-            'actions'  => self::getContainer()->setAction($className),
-            default    => null,
+            'actions' => self::getContainer()->setAction($className),
+            default => null,
         };
     }
 
@@ -223,7 +227,11 @@ abstract class Kernel
 
         // Register Meta Engine services (variable engine)
         self::buildClasses($root . '/Modules/MetaSeo/Engine', 'services', 'Modules\\MetaSeo\\Engine\\');
-        self::buildClasses($root . '/Modules/MetaSeo/Engine/Providers', 'services', 'Modules\\MetaSeo\\Engine\\Providers\\');
+        self::buildClasses(
+            $root . '/Modules/MetaSeo/Engine/Providers',
+            'services',
+            'Modules\\MetaSeo\\Engine\\Providers\\',
+        );
 
         // Register actions (hook controllers) — includes module sub-classes
         self::buildClasses($root . '/Modules/MetaSeo', 'actions', 'Modules\\MetaSeo\\');
@@ -240,7 +248,11 @@ abstract class Kernel
         self::buildClasses($root . '/Modules/PageBuilders', 'actions', 'Modules\\PageBuilders\\');
         self::buildClasses($root . '/Modules/PageBuilders/Elementor', 'actions', 'Modules\\PageBuilders\\Elementor\\');
         //self::buildClasses($root . '/Modules/PageBuilders/Divi', 'actions', 'Modules\\PageBuilders\\Divi\\');
-        self::buildClasses($root . '/Modules/PageBuilders/LiveComposer', 'actions', 'Modules\\PageBuilders\\LiveComposer\\');
+        self::buildClasses(
+            $root . '/Modules/PageBuilders/LiveComposer',
+            'actions',
+            'Modules\\PageBuilders\\LiveComposer\\',
+        );
         self::buildClasses($root . '/Modules/PageBuilders/Kubio', 'actions', 'Modules\\PageBuilders\\Kubio\\');
         self::buildClasses($root . '/Modules/PageBuilders/Bricks', 'actions', 'Modules\\PageBuilders\\Bricks\\');
         self::buildClasses($root . '/Admin', 'actions', 'Admin\\');
@@ -265,12 +277,12 @@ abstract class Kernel
     private static function registerCliCommands(): void
     {
         $commands = [
-            'seopulse analyze'   => CLI\AnalyzeCommand::class,
+            'seopulse analyze' => CLI\AnalyzeCommand::class,
             'seopulse dashboard' => CLI\DashboardCommand::class,
-            'seopulse migrate'   => CLI\MigrateCommand::class,
-            'seopulse export'    => CLI\ExportCommand::class,
-            'seopulse import'    => CLI\ImportCommand::class,
-            'seopulse images'    => CLI\ImagesCommand::class,
+            'seopulse migrate' => CLI\MigrateCommand::class,
+            'seopulse export' => CLI\ExportCommand::class,
+            'seopulse import' => CLI\ImportCommand::class,
+            'seopulse images' => CLI\ImagesCommand::class,
         ];
 
         foreach ($commands as $name => $class) {
@@ -298,7 +310,9 @@ abstract class Kernel
 
         if ($files === false) {
             self::$scanFailed = true;
-            self::reportThrowable('Class scan failed', new \RuntimeException('Directory is not readable'), ['namespace' => $namespace]);
+            self::reportThrowable('Class scan failed', new \RuntimeException('Directory is not readable'), [
+                'namespace' => $namespace,
+            ]);
 
             return;
         }
@@ -363,10 +377,10 @@ abstract class Kernel
         static $seen = [];
 
         $key = $message . '|' . wp_json_encode($context) . '|' . $e->getMessage();
-        if (isset($seen[ $key ])) {
+        if (isset($seen[$key])) {
             return;
         }
-        $seen[ $key ] = true;
+        $seen[$key] = true;
 
         $context['error'] = $e->getMessage();
         $context['where'] = basename($e->getFile()) . ':' . $e->getLine();
@@ -401,14 +415,12 @@ abstract class Kernel
      */
     private static function discoverModules(): void
     {
-        $root      = rtrim(self::$data['root'], '/\\');
+        $root = rtrim(self::$data['root'], '/\\');
         $discovery = new ModuleDiscovery();
 
-        $definitions = $discovery->discover(
-            [
-                $root . '/Modules' => 'SEOPulse\\Modules',
-            ],
-        );
+        $definitions = $discovery->discover([
+            $root . '/Modules' => 'SEOPulse\\Modules',
+        ]);
 
         ModuleManager::instance()->registerDefinitions($definitions);
     }
@@ -423,61 +435,59 @@ abstract class Kernel
      */
     private static function registerNamespaceMappings(): void
     {
-        ModuleManager::instance()->registerNamespaceMappings(
-            [
-                // Always-loaded features (specific overrides before namespace wildcards)
-                'Modules\\Content\\FreezeModifiedDate'     => null,
-                // The keyword index must follow every keyword change, even when the analysis module is off
-                'Modules\\Content\\KeywordIndex'            => null,
-                // The internal link candidates cache must follow every content change
-                'Modules\\Content\\LinkCandidateCache'      => null,
-                // Admin settings pages — always loaded so menus stay visible
-                'Admin\\Settings\\MetaSeoSettings'         => null,
-                'Admin\\Settings\\RedirectionsSettings'    => null,
-                'Admin\\Settings\\SitemapSettings'         => null,
-                'Admin\\Settings\\AnalyticsSettings'       => null,
-                'Admin\\Settings\\LocalSeoSettings'         => null,
-                // Images page: always loaded so the menu stays visible (the page shows the module notice)
-                'Admin\\Images\\ImagesPage'                => null,
-                'Admin\\Images\\MediaLibraryAlt'          => 'images',
-                'Admin\\Images\\MediaOptions'              => 'images',
-                'Admin\\Monitor404Page'                    => null,
-                // Admin components scoped to their module
-                'Admin\\MetaBox\\MetaBoxAnalysis'          => 'content_analysis',
-                'Admin\\IndexingHooks'                    => 'indexing',
-                // Associated API controllers
-                'Api\\MetaSeo\\MetaSeoController'          => 'meta_seo',
-                'Api\\MetaSeo\\MetaEngineController'       => 'meta_seo',
-                'Api\\MetaSeo\\ArchiveSettingsController'  => 'meta_seo',
-                'Api\\MetaSeo\\TaxonomySettingsController' => 'meta_seo',
-                'Api\\MetaSeo\\FAQController'              => 'meta_seo',
-                'Api\\MetaSeo\\HeadController'             => 'meta_seo',
-                'Api\\MetaSeo\\SchemaController'           => 'meta_seo',
-                'Api\\PageBuilders\\PageBuildersController' => 'page_builders',
-                'Api\\RedirectionsController'              => 'redirections',
-                'Api\\SitemapController'                   => 'sitemap',
-                'Api\\Content\\AnalysisController'         => 'content_analysis',
-                'Api\\Content\\RecommendationsController'  => 'content_analysis',
-                'Api\\Content\\KeywordUsageController'      => 'content_analysis',
-                'Api\\AnalyticsController'                 => 'analytics',
-                'Api\\Images\\ImageAltController'          => 'images',
-                'Api\\Images\\ImageDiagnosticController'   => 'images',
-                'Api\\Images\\ImageSettingsController'     => 'images',
-                'Api\\Monitor404Controller'                => 'monitor_404',
-                // Core API controllers — always loaded
-                'Api\\DashboardWidgetController'           => null,
-                'Api\\DashboardController'                 => null,
-                'Api\\IndexingController'                  => null,
-                'Api\\LogController'                       => null,
-                'Api\\MigrationController'                 => null,
-                'Api\\ModulesController'                   => null,
-                'Api\\NotificationsController'             => null,
-                'Api\\SetupWizardController'               => null,
-                'Api\\ToolsController'                     => null,
-                // Module-specific API controller (was unmapped)
-                'Api\\LocalSeoController'                  => 'local_seo',
-            ],
-        );
+        ModuleManager::instance()->registerNamespaceMappings([
+            // Always-loaded features (specific overrides before namespace wildcards)
+            'Modules\\Content\\FreezeModifiedDate' => null,
+            // The keyword index must follow every keyword change, even when the analysis module is off
+            'Modules\\Content\\KeywordIndex' => null,
+            // The internal link candidates cache must follow every content change
+            'Modules\\Content\\LinkCandidateCache' => null,
+            // Admin settings pages — always loaded so menus stay visible
+            'Admin\\Settings\\MetaSeoSettings' => null,
+            'Admin\\Settings\\RedirectionsSettings' => null,
+            'Admin\\Settings\\SitemapSettings' => null,
+            'Admin\\Settings\\AnalyticsSettings' => null,
+            'Admin\\Settings\\LocalSeoSettings' => null,
+            // Images page: always loaded so the menu stays visible (the page shows the module notice)
+            'Admin\\Images\\ImagesPage' => null,
+            'Admin\\Images\\MediaLibraryAlt' => 'images',
+            'Admin\\Images\\MediaOptions' => 'images',
+            'Admin\\Monitor404Page' => null,
+            // Admin components scoped to their module
+            'Admin\\MetaBox\\MetaBoxAnalysis' => 'content_analysis',
+            'Admin\\IndexingHooks' => 'indexing',
+            // Associated API controllers
+            'Api\\MetaSeo\\MetaSeoController' => 'meta_seo',
+            'Api\\MetaSeo\\MetaEngineController' => 'meta_seo',
+            'Api\\MetaSeo\\ArchiveSettingsController' => 'meta_seo',
+            'Api\\MetaSeo\\TaxonomySettingsController' => 'meta_seo',
+            'Api\\MetaSeo\\FAQController' => 'meta_seo',
+            'Api\\MetaSeo\\HeadController' => 'meta_seo',
+            'Api\\MetaSeo\\SchemaController' => 'meta_seo',
+            'Api\\PageBuilders\\PageBuildersController' => 'page_builders',
+            'Api\\RedirectionsController' => 'redirections',
+            'Api\\SitemapController' => 'sitemap',
+            'Api\\Content\\AnalysisController' => 'content_analysis',
+            'Api\\Content\\RecommendationsController' => 'content_analysis',
+            'Api\\Content\\KeywordUsageController' => 'content_analysis',
+            'Api\\AnalyticsController' => 'analytics',
+            'Api\\Images\\ImageAltController' => 'images',
+            'Api\\Images\\ImageDiagnosticController' => 'images',
+            'Api\\Images\\ImageSettingsController' => 'images',
+            'Api\\Monitor404Controller' => 'monitor_404',
+            // Core API controllers — always loaded
+            'Api\\DashboardWidgetController' => null,
+            'Api\\DashboardController' => null,
+            'Api\\IndexingController' => null,
+            'Api\\LogController' => null,
+            'Api\\MigrationController' => null,
+            'Api\\ModulesController' => null,
+            'Api\\NotificationsController' => null,
+            'Api\\SetupWizardController' => null,
+            'Api\\ToolsController' => null,
+            // Module-specific API controller (was unmapped)
+            'Api\\LocalSeoController' => 'local_seo',
+        ]);
     }
 
     // ---------------------------------------------------------------
@@ -590,7 +600,7 @@ abstract class Kernel
             try {
                 if (is_object($className)) {
                     $instance = $className;
-                    $fqcn     = get_class($instance);
+                    $fqcn = get_class($instance);
                 } elseif (is_string($className) && class_exists($className)) {
                     $fqcn = $className;
                 } else {
@@ -612,7 +622,13 @@ abstract class Kernel
                 if (!is_object($className)) {
                     // Only classes that declare hooks are built: value objects, helpers and
                     // singletons found by the directory scan must never be instantiated here.
-                    if (!self::implementsAny($className, [ExecuteHooks::class, ExecuteHooksAdmin::class, ExecuteHooksFrontend::class])) {
+                    if (
+                        !self::implementsAny($className, [
+                            ExecuteHooks::class,
+                            ExecuteHooksAdmin::class,
+                            ExecuteHooksFrontend::class,
+                        ])
+                    ) {
                         continue;
                     }
 
@@ -633,11 +649,13 @@ abstract class Kernel
                 }
             } catch (\Throwable $e) {
                 // One failing class must not stop the others: record it and carry on
-                self::reportThrowable(
-                    'Action dispatch failed',
-                    $e,
-                    ['class' => is_object($className) ? get_class($className) : (is_string($className) ? $className : '')],
-                );
+                self::reportThrowable('Action dispatch failed', $e, [
+                    'class' => is_object($className)
+                        ? get_class($className)
+                        : (is_string($className)
+                            ? $className
+                            : ''),
+                ]);
             }
         }
     }
@@ -653,7 +671,11 @@ abstract class Kernel
 
         foreach (self::getContainer()->getActions() as $className) {
             try {
-                if (!is_string($className) || !class_exists($className) || !self::implementsAny($className, [ActivationHook::class])) {
+                if (
+                    !is_string($className) ||
+                    !class_exists($className) ||
+                    !self::implementsAny($className, [ActivationHook::class])
+                ) {
                     continue;
                 }
                 $instance = new $className();
@@ -661,7 +683,9 @@ abstract class Kernel
                     $instance->activate();
                 }
             } catch (\Throwable $e) {
-                self::reportThrowable('Activation hook failed', $e, ['class' => is_string($className) ? $className : '']);
+                self::reportThrowable('Activation hook failed', $e, [
+                    'class' => is_string($className) ? $className : '',
+                ]);
             }
         }
     }
@@ -675,7 +699,11 @@ abstract class Kernel
     {
         foreach (self::getContainer()->getActions() as $className) {
             try {
-                if (!is_string($className) || !class_exists($className) || !self::implementsAny($className, [DeactivationHook::class])) {
+                if (
+                    !is_string($className) ||
+                    !class_exists($className) ||
+                    !self::implementsAny($className, [DeactivationHook::class])
+                ) {
                     continue;
                 }
                 $instance = new $className();
@@ -683,7 +711,9 @@ abstract class Kernel
                     $instance->deactivate();
                 }
             } catch (\Throwable $e) {
-                self::reportThrowable('Deactivation hook failed', $e, ['class' => is_string($className) ? $className : '']);
+                self::reportThrowable('Deactivation hook failed', $e, [
+                    'class' => is_string($className) ? $className : '',
+                ]);
             }
         }
     }

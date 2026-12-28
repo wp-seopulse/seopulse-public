@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace SEOPulse\Admin\Settings;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Admin\AdminPageContent;
@@ -114,15 +114,13 @@ class ToolsSettingsPage implements ExecuteHooksAdmin
             $script_asset['version'],
         );
 
-        wp_localize_script(
-            'seopulse-tools-settings',
-            'seopulseTools',
-            [
-                'restUrl'   => rest_url('seopulse/v1/tools'),
-                'nonce'     => wp_create_nonce('wp_rest'),
-                'pluginUrl' => SEOPULSE_PLUGIN_URL,
-            ],
-        );
+        wp_localize_script('seopulse-tools-settings', 'seopulseTools', [
+            'restUrl' => rest_url('seopulse/v1/tools'),
+            'nonce' => wp_create_nonce('wp_rest'),
+            'pluginUrl' => SEOPULSE_PLUGIN_URL,
+            // The role manager routes answer administrators only: the tab is not shown to others.
+            'canManageRoles' => current_user_can('manage_options'),
+        ]);
     }
 
     /**
@@ -153,19 +151,27 @@ class ToolsSettingsPage implements ExecuteHooksAdmin
 
         echo '<div class="seopulse-tools-logs" style="margin:24px 0 0;">';
         echo '<h2 style="margin:0 0 4px;font-size:16px;">' . esc_html__('Troubleshooting', 'seopulse') . '</h2>';
-        echo '<p style="margin:0 0 8px;">' . esc_html__('Errors and warnings raised by SEOPulse. Useful when you ask for support.', 'seopulse') . '</p>';
+        echo '<p style="margin:0 0 8px;">' .
+            esc_html__('Errors and warnings raised by SEOPulse. Useful when you ask for support.', 'seopulse') .
+            '</p>';
 
         if ($unseen > 0) {
-            echo '<p style="margin:0 0 8px;"><strong>' . esc_html(
-                sprintf(
-                    /* translators: %d: number of errors logged since the last visit of the logs page */
-                    __('New errors since your last visit: %d', 'seopulse'),
-                    $unseen,
-                ),
-            ) . '</strong></p>';
+            echo '<p style="margin:0 0 8px;"><strong>' .
+                esc_html(
+                    sprintf(
+                        /* translators: %d: number of errors logged since the last visit of the logs page */
+                        __('New errors since your last visit: %d', 'seopulse'),
+                        $unseen,
+                    ),
+                ) .
+                '</strong></p>';
         }
 
-        echo '<a class="button button-secondary" href="' . esc_url(admin_url('admin.php?page=seopulse-logs')) . '">' . esc_html__('View the logs', 'seopulse') . '</a>';
+        echo '<a class="button button-secondary" href="' .
+            esc_url(admin_url('admin.php?page=seopulse-logs')) .
+            '">' .
+            esc_html__('View the logs', 'seopulse') .
+            '</a>';
         echo '</div>';
     }
 }

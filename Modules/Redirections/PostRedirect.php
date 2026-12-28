@@ -23,7 +23,7 @@ use WP_Error;
 use WP_Post;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class PostRedirect
@@ -38,7 +38,7 @@ final class PostRedirect
     public const TYPES = [301, 302, 307, 308];
 
     /** Meta keys used before 2.0.0 (written by the importers, never applied by the engine). */
-    private const LEGACY_URL  = '_seopulse_redirect_url';
+    private const LEGACY_URL = '_seopulse_redirect_url';
     private const LEGACY_TYPE = '_seopulse_redirect_type';
 
     /** Option set once the legacy meta values have all been moved to rules. */
@@ -56,7 +56,7 @@ final class PostRedirect
     public function __construct(?RedirectRepository $repository = null, ?\Closure $enabled = null)
     {
         $this->repository = $repository;
-        $this->enabled    = $enabled;
+        $this->enabled = $enabled;
     }
 
     public function hooks(): void
@@ -80,9 +80,7 @@ final class PostRedirect
      */
     public function isAvailable(): bool
     {
-        $enabled = $this->enabled
-            ? ($this->enabled)()
-            : ModuleManager::instance()->isModuleEnabled('redirections');
+        $enabled = $this->enabled ? ($this->enabled)() : ModuleManager::instance()->isModuleEnabled('redirections');
 
         return $enabled && $this->repo()->tableExists();
     }
@@ -90,18 +88,19 @@ final class PostRedirect
     /**
      * The redirection of a post, as the editor shows it.
      *
-     * @return array{available:bool,enabled:bool,target_url:string,redirect_type:int,source:string,rule_id:int,types:list<int>}
+     * @return
+     *     array{available:bool,enabled:bool,target_url:string,redirect_type:int,source:string,rule_id:int,types:list<int>}
      */
     public function get(WP_Post $post): array
     {
         $state = [
-            'available'     => false,
-            'enabled'       => false,
-            'target_url'    => '',
+            'available' => false,
+            'enabled' => false,
+            'target_url' => '',
             'redirect_type' => 301,
-            'source'        => $this->addressPath($post),
-            'rule_id'       => 0,
-            'types'         => self::TYPES,
+            'source' => $this->addressPath($post),
+            'rule_id' => 0,
+            'types' => self::TYPES,
         ];
 
         if (!$this->isAvailable()) {
@@ -117,11 +116,13 @@ final class PostRedirect
         $rule = $this->rule((int) $post->ID);
 
         if (null !== $rule) {
-            $state['enabled']       = 'active' === ($rule['status'] ?? 'active');
-            $state['target_url']    = (string) ($rule['target_url'] ?? '');
-            $state['redirect_type'] = in_array((int) ($rule['redirect_type'] ?? 301), self::TYPES, true) ? (int) $rule['redirect_type'] : 301;
-            $state['rule_id']       = (int) $rule['id'];
-            $state['source']        = (string) ($rule['source_url'] ?? $state['source']);
+            $state['enabled'] = 'active' === ($rule['status'] ?? 'active');
+            $state['target_url'] = (string) ($rule['target_url'] ?? '');
+            $state['redirect_type'] = in_array((int) ($rule['redirect_type'] ?? 301), self::TYPES, true)
+                ? (int) $rule['redirect_type']
+                : 301;
+            $state['rule_id'] = (int) $rule['id'];
+            $state['source'] = (string) ($rule['source_url'] ?? $state['source']);
         }
 
         return $state;
@@ -130,21 +131,30 @@ final class PostRedirect
     /**
      * Creates, updates or switches off the redirection of a post.
      *
-     * @return array{available:bool,enabled:bool,target_url:string,redirect_type:int,source:string,rule_id:int,types:list<int>}|WP_Error
+     * @return
+     *     array{available:bool,enabled:bool,target_url:string,redirect_type:int,source:string,rule_id:int,types:list<int>}|WP_Error
      */
     public function save(WP_Post $post, bool $enabled, string $target, int $type)
     {
         if (!$this->isAvailable()) {
-            return new WP_Error('seopulse_redirects_unavailable', __('The Redirections module is not active.', 'seopulse'), ['status' => 409]);
+            return new WP_Error(
+                'seopulse_redirects_unavailable',
+                __('The Redirections module is not active.', 'seopulse'),
+                ['status' => 409],
+            );
         }
 
-        $type   = in_array($type, self::TYPES, true) ? $type : 301;
+        $type = in_array($type, self::TYPES, true) ? $type : 301;
         $target = trim($target);
-        $rule   = $this->rule((int) $post->ID);
+        $rule = $this->rule((int) $post->ID);
 
         if ('' === $target) {
             if ($enabled) {
-                return new WP_Error('seopulse_redirect_target_required', __('Enter the address to redirect to.', 'seopulse'), ['status' => 400]);
+                return new WP_Error(
+                    'seopulse_redirect_target_required',
+                    __('Enter the address to redirect to.', 'seopulse'),
+                    ['status' => 400],
+                );
             }
 
             // Switched off with nothing typed: leave the stored rule as it is, off.
@@ -158,55 +168,77 @@ final class PostRedirect
         $target = $this->normalizeTarget($target);
 
         if ('' === $target) {
-            return new WP_Error('seopulse_redirect_target_invalid', __('The destination must be a full web address (https://…) or a path starting with /.', 'seopulse'), ['status' => 400]);
+            return new WP_Error(
+                'seopulse_redirect_target_invalid',
+                __('The destination must be a full web address (https://…) or a path starting with /.', 'seopulse'),
+                ['status' => 400],
+            );
         }
 
         $source = $this->addressPath($post);
 
         if ('' === $source) {
-            return new WP_Error('seopulse_redirect_no_address', __('This content has no address yet. Save it once, or choose a permalink structure other than "Plain".', 'seopulse'), ['status' => 409]);
+            return new WP_Error(
+                'seopulse_redirect_no_address',
+                __(
+                    'This content has no address yet. Save it once, or choose a permalink structure other than "Plain".',
+                    'seopulse',
+                ),
+                ['status' => 409],
+            );
         }
 
         if ($this->sameAddress($target, $source)) {
-            return new WP_Error('seopulse_redirect_loop', __('A page cannot redirect to itself.', 'seopulse'), ['status' => 400]);
+            return new WP_Error('seopulse_redirect_loop', __('A page cannot redirect to itself.', 'seopulse'), [
+                'status' => 400,
+            ]);
         }
 
         foreach ($this->repo()->findBySource($source) as $other) {
             if (null === $rule || (int) $other['id'] !== (int) $rule['id']) {
                 return new WP_Error(
                     'seopulse_redirect_conflict',
-                    __('Another redirection already uses this address. Edit it from the Redirections screen.', 'seopulse'),
+                    __(
+                        'Another redirection already uses this address. Edit it from the Redirections screen.',
+                        'seopulse',
+                    ),
                     ['status' => 409],
                 );
             }
         }
 
         $data = [
-            'source_url'    => $source,
-            'target_url'    => $target,
+            'source_url' => $source,
+            'target_url' => $target,
             'redirect_type' => $type,
-            'status'        => $enabled ? 'active' : 'inactive',
+            'status' => $enabled ? 'active' : 'inactive',
         ];
 
         if (null !== $rule) {
             if (!$this->repo()->update((int) $rule['id'], $data) && $this->differs($rule, $data)) {
-                return new WP_Error('seopulse_redirect_failed', __('The redirection could not be saved.', 'seopulse'), ['status' => 500]);
+                return new WP_Error('seopulse_redirect_failed', __('The redirection could not be saved.', 'seopulse'), [
+                    'status' => 500,
+                ]);
             }
         } else {
-            $id = $this->repo()->create($data + [
-                'match_type'    => 'exact',
-                'ignore_case'   => 1,
-                'group_name'    => 'SEOPulse',
-                'category'      => self::CATEGORY,
-                'description'   => sprintf(
-                    /* translators: %s: post title */
-                    __('Set from the editor of "%s".', 'seopulse'),
-                    $post->post_title,
-                ),
-            ]);
+            $id = $this->repo()->create(
+                $data + [
+                    'match_type' => 'exact',
+                    'ignore_case' => 1,
+                    'group_name' => 'SEOPulse',
+                    'category' => self::CATEGORY,
+                    'description' => sprintf(
+                        /* translators: %s: post title */
+                        __('Set from the editor of "%s".', 'seopulse'),
+                        $post->post_title,
+                    ),
+                ],
+            );
 
             if (false === $id) {
-                return new WP_Error('seopulse_redirect_failed', __('The redirection could not be saved.', 'seopulse'), ['status' => 500]);
+                return new WP_Error('seopulse_redirect_failed', __('The redirection could not be saved.', 'seopulse'), [
+                    'status' => 500,
+                ]);
             }
 
             update_post_meta($post->ID, self::META_RULE, (int) $id);
@@ -262,14 +294,14 @@ final class PostRedirect
         // The old address keeps sending to the same destination (a redirect, not a chain).
         if ([] === $this->repo()->findBySource($oldPath)) {
             $this->repo()->create([
-                'source_url'    => $oldPath,
-                'target_url'    => (string) $rule['target_url'],
+                'source_url' => $oldPath,
+                'target_url' => (string) $rule['target_url'],
                 'redirect_type' => (int) $rule['redirect_type'],
-                'match_type'    => 'exact',
-                'group_name'    => 'SEOPulse',
-                'category'      => 'slug-change',
-                'status'        => (string) ($rule['status'] ?? 'active'),
-                'description'   => sprintf(
+                'match_type' => 'exact',
+                'group_name' => 'SEOPulse',
+                'category' => 'slug-change',
+                'status' => (string) ($rule['status'] ?? 'active'),
+                'description' => sprintf(
                     /* translators: %s: post title */
                     __('Created automatically: the address of "%s" changed.', 'seopulse'),
                     $after->post_title,
@@ -313,8 +345,12 @@ final class PostRedirect
         }
 
         $enabled = !empty($posted['enabled']);
-        $target  = isset($posted['target_url']) && is_scalar($posted['target_url']) ? (string) $posted['target_url'] : '';
-        $type    = isset($posted['redirect_type']) && is_scalar($posted['redirect_type']) ? (int) $posted['redirect_type'] : 301;
+        $target =
+            isset($posted['target_url']) && is_scalar($posted['target_url']) ? (string) $posted['target_url'] : '';
+        $type =
+            isset($posted['redirect_type']) && is_scalar($posted['redirect_type'])
+                ? (int) $posted['redirect_type']
+                : 301;
 
         if (!$enabled && '' === trim($target)) {
             if (null !== $this->rule((int) $post->ID)) {
@@ -337,7 +373,7 @@ final class PostRedirect
     public function userMayEdit(WP_Post $post): bool
     {
         $type = get_post_type_object($post->post_type);
-        $cap  = $type && isset($type->cap->publish_posts) ? (string) $type->cap->publish_posts : 'publish_posts';
+        $cap = $type && isset($type->cap->publish_posts) ? (string) $type->cap->publish_posts : 'publish_posts';
 
         /** This filter is documented in Api/MetaSeo/MetaSeoController.php */
         $cap = (string) apply_filters('seopulse_post_redirect_capability', $cap, $post);
@@ -347,7 +383,7 @@ final class PostRedirect
 
     public function renderFlashedError(): void
     {
-        $key     = 'seopulse_post_redirect_error_' . get_current_user_id();
+        $key = 'seopulse_post_redirect_error_' . get_current_user_id();
         $message = get_transient($key);
 
         if (!is_string($message) || '' === $message) {
@@ -357,11 +393,13 @@ final class PostRedirect
         delete_transient($key);
         printf(
             '<div class="notice notice-error is-dismissible"><p>%s</p></div>',
-            esc_html(sprintf(
-                /* translators: %s: reason */
-                __('SEOPulse: the redirection was not saved. %s', 'seopulse'),
-                $message,
-            )),
+            esc_html(
+                sprintf(
+                    /* translators: %s: reason */
+                    __('SEOPulse: the redirection was not saved. %s', 'seopulse'),
+                    $message,
+                ),
+            ),
         );
     }
 
@@ -442,7 +480,7 @@ final class PostRedirect
 
         $rule = $this->repo()->getById($id);
 
-        return (null !== $rule && self::CATEGORY === ($rule['category'] ?? '')) ? $rule : null;
+        return null !== $rule && self::CATEGORY === ($rule['category'] ?? '') ? $rule : null;
     }
 
     private function convertLegacy(WP_Post $post): void
@@ -453,7 +491,7 @@ final class PostRedirect
             return;
         }
 
-        $type   = (int) get_post_meta($post->ID, self::LEGACY_TYPE, true);
+        $type = (int) get_post_meta($post->ID, self::LEGACY_TYPE, true);
         $result = $this->save($post, true, $url, $type ?: 301);
 
         if (is_wp_error($result)) {
@@ -478,13 +516,17 @@ final class PostRedirect
             $url = '';
 
             // A draft has no permalink: use the address WordPress would give it.
-            if (!function_exists('get_sample_permalink') && defined('ABSPATH') && is_readable(ABSPATH . 'wp-admin/includes/post.php')) {
+            if (
+                !function_exists('get_sample_permalink') &&
+                defined('ABSPATH') &&
+                is_readable(ABSPATH . 'wp-admin/includes/post.php')
+            ) {
                 require_once ABSPATH . 'wp-admin/includes/post.php';
             }
 
             if (function_exists('get_sample_permalink')) {
                 $sample = get_sample_permalink($post->ID);
-                $url    = str_replace(['%postname%', '%pagename%'], (string) $sample[1], (string) $sample[0]);
+                $url = str_replace(['%postname%', '%pagename%'], (string) $sample[1], (string) $sample[0]);
             }
         }
 
@@ -506,9 +548,9 @@ final class PostRedirect
 
         $target = esc_url_raw($target);
         $scheme = strtolower((string) wp_parse_url($target, PHP_URL_SCHEME));
-        $host   = (string) wp_parse_url($target, PHP_URL_HOST);
+        $host = (string) wp_parse_url($target, PHP_URL_HOST);
 
-        return (in_array($scheme, ['http', 'https'], true) && '' !== $host) ? $target : '';
+        return in_array($scheme, ['http', 'https'], true) && '' !== $host ? $target : '';
     }
 
     /** Whether the destination is the address of the post itself (same site, same path). */
@@ -531,7 +573,7 @@ final class PostRedirect
     private function differs(array $rule, array $data): bool
     {
         foreach ($data as $key => $value) {
-            if ((string) ($rule[ $key ] ?? '') !== (string) $value) {
+            if ((string) ($rule[$key] ?? '') !== (string) $value) {
                 return true;
             }
         }

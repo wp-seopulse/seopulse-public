@@ -17,7 +17,7 @@ declare(strict_types=1);
 namespace SEOPulse\Core\Module;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Constants\Options;
@@ -85,7 +85,7 @@ final class ModuleManager
      */
     public function registerDefinition(ModuleDefinition $definition): void
     {
-        $this->definitions[ $definition->key ] = $definition;
+        $this->definitions[$definition->key] = $definition;
     }
 
     /**
@@ -126,7 +126,7 @@ final class ModuleManager
         $sorted = $this->topologicalSort();
 
         foreach ($sorted as $key) {
-            $definition = $this->definitions[ $key ];
+            $definition = $this->definitions[$key];
 
             // Check if module is enabled
             if (!$this->isEnabled($key, $enabledStates)) {
@@ -168,8 +168,8 @@ final class ModuleManager
 
         try {
             /** @var ModuleInterface $module */
-            $module                              = new $className();
-            $this->instances[ $definition->key ] = $module;
+            $module = new $className();
+            $this->instances[$definition->key] = $module;
 
             // Dispatch by interface (same pattern as existing Kernel)
             if ($module instanceof ExecuteHooksAdmin) {
@@ -190,13 +190,10 @@ final class ModuleManager
             if (function_exists('\\SEOPulse\\seopulse_get_service')) {
                 $logger = \SEOPulse\seopulse_get_service('Logger');
                 if ($logger) {
-                    $logger->error(
-                        'Module boot failed',
-                        [
-                            'module' => $definition->key,
-                            'error'  => $e->getMessage(),
-                        ],
-                    );
+                    $logger->error('Module boot failed', [
+                        'module' => $definition->key,
+                        'error' => $e->getMessage(),
+                    ]);
                 }
             }
         }
@@ -215,26 +212,26 @@ final class ModuleManager
     /**
      * Returns the definitions formatted for the admin dashboard UI.
      *
-     * @return array<string, array{label: string, description: string, icon: string, pro: bool, enabled: bool, requires: string[]}>
+     * @return array<string, array{label: string, description: string, icon: string, pro: bool, enabled: bool,
+     *     requires: string[]}>
      */
     public function getDefinitionsForUI(): array
     {
         $enabledStates = $this->getEnabledStates();
-        $result        = [];
+        $result = [];
 
         foreach ($this->definitions as $key => $def) {
             $enabled = $this->isEnabled($key, $enabledStates);
 
-            $result[ $key ] = [
-                'label'       => $def->label,
+            $result[$key] = [
+                'label' => $def->label,
                 'description' => $def->description,
-                'icon'        => $def->icon,
-                'pro'         => $def->pro,
-                'enabled'     => $enabled,
-                'effective'   => $enabled
-                    && $this->areDependenciesMet($def, $enabledStates)
-                    && (!$def->pro || $this->isProActive()),
-                'requires'    => $def->requires,
+                'icon' => $def->icon,
+                'pro' => $def->pro,
+                'enabled' => $enabled,
+                'effective' =>
+                    $enabled && $this->areDependenciesMet($def, $enabledStates) && (!$def->pro || $this->isProActive()),
+                'requires' => $def->requires,
             ];
         }
 
@@ -246,7 +243,7 @@ final class ModuleManager
      */
     public function get(string $key): ?ModuleInterface
     {
-        return $this->instances[ $key ] ?? null;
+        return $this->instances[$key] ?? null;
     }
 
     /**
@@ -261,11 +258,11 @@ final class ModuleManager
      */
     public function instantiateModule(string $key): ?ModuleInterface
     {
-        if (isset($this->instances[ $key ])) {
-            return $this->instances[ $key ];
+        if (isset($this->instances[$key])) {
+            return $this->instances[$key];
         }
 
-        $def = $this->definitions[ $key ] ?? null;
+        $def = $this->definitions[$key] ?? null;
         if ($def === null || !class_exists($def->className)) {
             return null;
         }
@@ -286,7 +283,7 @@ final class ModuleManager
      */
     public function getDefinition(string $key): ?ModuleDefinition
     {
-        return $this->definitions[ $key ] ?? null;
+        return $this->definitions[$key] ?? null;
     }
 
     /**
@@ -297,11 +294,11 @@ final class ModuleManager
      */
     public function enable(string $key): bool
     {
-        if (!isset($this->definitions[ $key ])) {
+        if (!isset($this->definitions[$key])) {
             return false;
         }
 
-        $def     = $this->definitions[ $key ];
+        $def = $this->definitions[$key];
         $enabled = $this->getEnabledStates();
 
         // A module must not be enabled while one of its dependencies is
@@ -315,7 +312,7 @@ final class ModuleManager
             return false;
         }
 
-        $enabled[ $key ] = true;
+        $enabled[$key] = true;
         update_option(Options::MODULES_ENABLED, $enabled);
 
         /**
@@ -337,12 +334,12 @@ final class ModuleManager
      */
     public function disable(string $key): bool
     {
-        if (!isset($this->definitions[ $key ])) {
+        if (!isset($this->definitions[$key])) {
             return false;
         }
 
-        $enabled         = $this->getEnabledStates();
-        $enabled[ $key ] = false;
+        $enabled = $this->getEnabledStates();
+        $enabled[$key] = false;
 
         // Disable all transitive dependants, not only direct dependants.
         $disabled = [$key => true];
@@ -350,15 +347,15 @@ final class ModuleManager
             $changed = false;
 
             foreach ($this->definitions as $depKey => $depDef) {
-                if (isset($disabled[ $depKey ])) {
+                if (isset($disabled[$depKey])) {
                     continue;
                 }
 
                 foreach ($depDef->requires as $requiredKey) {
-                    if (isset($disabled[ $requiredKey ])) {
-                        $enabled[ $depKey ]  = false;
-                        $disabled[ $depKey ] = true;
-                        $changed              = true;
+                    if (isset($disabled[$requiredKey])) {
+                        $enabled[$depKey] = false;
+                        $disabled[$depKey] = true;
+                        $changed = true;
                         break;
                     }
                 }
@@ -374,7 +371,7 @@ final class ModuleManager
          * @param string $key Module key
          * @param ModuleDefinition $definition Module definition
          */
-        do_action('seopulse_module_disabled', $key, $this->definitions[ $key ]);
+        do_action('seopulse_module_disabled', $key, $this->definitions[$key]);
 
         return true;
     }
@@ -387,7 +384,7 @@ final class ModuleManager
      */
     public function shouldLoadClass(string $className): bool
     {
-        $normalized    = ltrim($className, '\\');
+        $normalized = ltrim($className, '\\');
         $enabledStates = $this->getEnabledStates();
 
         // Check extra namespace mappings first (admin pages, API controllers, etc.)
@@ -400,16 +397,15 @@ final class ModuleManager
                     return true;
                 }
 
-                return $this->isEnabled($moduleKey, $enabledStates)
-                    && (!($this->definitions[ $moduleKey ]->pro ?? false) || $this->isProActive());
+                return $this->isEnabled($moduleKey, $enabledStates) &&
+                    (!($this->definitions[$moduleKey]->pro ?? false) || $this->isProActive());
             }
         }
 
         // Check module namespaces from definitions
         foreach ($this->definitions as $def) {
             if ($def->namespace !== null && str_starts_with($normalized, ltrim($def->namespace, '\\'))) {
-                return $this->isEnabled($def->key, $enabledStates)
-                    && (!$def->pro || $this->isProActive());
+                return $this->isEnabled($def->key, $enabledStates) && (!$def->pro || $this->isProActive());
             }
         }
 
@@ -454,15 +450,15 @@ final class ModuleManager
     private function isEnabled(string $key, array $enabledStates): bool
     {
         // Unknown dependencies must fail closed instead of being treated as enabled.
-        if (!isset($this->definitions[ $key ])) {
+        if (!isset($this->definitions[$key])) {
             return false;
         }
 
         if (!array_key_exists($key, $enabledStates)) {
-            return $this->definitions[ $key ]->default;
+            return $this->definitions[$key]->default;
         }
 
-        return (bool) $enabledStates[ $key ];
+        return (bool) $enabledStates[$key];
     }
 
     /**
@@ -484,24 +480,21 @@ final class ModuleManager
     /**
      * Checks that all required modules are enabled.
      */
-    private function areDependenciesMet(
-        ModuleDefinition $def,
-        array $enabledStates,
-        array $visiting = [],
-    ): bool {
-        if (isset($visiting[ $def->key ])) {
+    private function areDependenciesMet(ModuleDefinition $def, array $enabledStates, array $visiting = []): bool
+    {
+        if (isset($visiting[$def->key])) {
             return false;
         }
 
-        $visiting[ $def->key ] = true;
+        $visiting[$def->key] = true;
 
         foreach ($def->requires as $reqKey) {
-            $dependency = $this->definitions[ $reqKey ] ?? null;
+            $dependency = $this->definitions[$reqKey] ?? null;
 
             if (
-                $dependency === null
-                || !$this->isEnabled($reqKey, $enabledStates)
-                || ($dependency->pro && !$this->isProActive())
+                $dependency === null ||
+                !$this->isEnabled($reqKey, $enabledStates) ||
+                ($dependency->pro && !$this->isProActive())
             ) {
                 return false;
             }
@@ -523,17 +516,17 @@ final class ModuleManager
      */
     private function topologicalSort(): array
     {
-        $inDegree  = [];
+        $inDegree = [];
         $adjacency = [];
 
         foreach ($this->definitions as $key => $def) {
-            $inDegree[ $key ]  = $inDegree[ $key ] ?? 0;
-            $adjacency[ $key ] = $adjacency[ $key ] ?? [];
+            $inDegree[$key] = $inDegree[$key] ?? 0;
+            $adjacency[$key] = $adjacency[$key] ?? [];
 
             foreach ($def->requires as $reqKey) {
-                if (isset($this->definitions[ $reqKey ])) {
-                    $adjacency[ $reqKey ][] = $key;
-                    $inDegree[ $key ]       = ($inDegree[ $key ] ?? 0) + 1;
+                if (isset($this->definitions[$reqKey])) {
+                    $adjacency[$reqKey][] = $key;
+                    $inDegree[$key] = ($inDegree[$key] ?? 0) + 1;
                 }
             }
         }
@@ -547,12 +540,12 @@ final class ModuleManager
 
         $sorted = [];
         while (!empty($queue)) {
-            $current  = array_shift($queue);
+            $current = array_shift($queue);
             $sorted[] = $current;
 
-            foreach ($adjacency[ $current ] as $dependent) {
-                --$inDegree[ $dependent ];
-                if ($inDegree[ $dependent ] === 0) {
+            foreach ($adjacency[$current] as $dependent) {
+                --$inDegree[$dependent];
+                if ($inDegree[$dependent] === 0) {
                     $queue[] = $dependent;
                 }
             }

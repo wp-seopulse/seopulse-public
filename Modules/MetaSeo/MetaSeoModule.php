@@ -17,7 +17,7 @@ namespace SEOPulse\Modules\MetaSeo;
 use SEOPulse\Core\Security\EditorAccess;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Abstracts\Module;
@@ -30,14 +30,16 @@ use WP_Post;
 /**
  * MetaSeoModule class
  */
-#[AsModule(
-    key: 'meta_seo',
-    label: 'Meta SEO',
-    description: 'Meta tags, Open Graph, Twitter Cards and tracking codes.',
-    icon: 'dashicons-search',
-    pro: false,
-    namespace: 'SEOPulse\\Modules\\MetaSeo\\',
-)]
+#[
+    AsModule(
+        key: 'meta_seo',
+        label: 'Meta SEO',
+        description: 'Meta tags, Open Graph, Twitter Cards and tracking codes.',
+        icon: 'dashicons-search',
+        pro: false,
+        namespace: 'SEOPulse\\Modules\\MetaSeo\\',
+    ),
+]
 class MetaSeoModule extends Module implements ModuleInterface
 {
     /**
@@ -52,8 +54,8 @@ class MetaSeoModule extends Module implements ModuleInterface
      */
     public function __construct()
     {
-        $this->name   = 'meta-seo';
-        $this->weight = 0.20; // 20% of the total score
+        $this->name = 'meta-seo';
+        $this->weight = 0.2; // 20% of the total score
 
         $this->renderer = new MetaSeoRenderer();
     }
@@ -128,6 +130,9 @@ class MetaSeoModule extends Module implements ModuleInterface
 
             // The same fields, sent again with the product form (safety net behind the REST saves).
             ProductMetaboxSaver::hooks();
+
+            // Brand, GTIN and MPN fields of the product form (read by the Product schema).
+            ProductSchemaFields::hooks();
         }
     }
 
@@ -146,14 +151,21 @@ class MetaSeoModule extends Module implements ModuleInterface
         add_filter('seopulse_schema_head_nodes', [$this, 'add_website_nodes'], 10);
         Engine\Providers\SchemaInjector::register_head_graph();
 
-        // Register REST endpoint
-        add_action(
-            'rest_api_init',
-            [
-                Engine\Providers\SchemaInjector::class,
-                'register_rest_endpoint',
-            ],
+        // WooCommerce prints its own Product (and BreadcrumbList) in the footer: when SEOPulse prints
+        // the Product schema of the page, the native node is dropped so the page carries only one.
+        add_filter(
+            'woocommerce_structured_data_product',
+            [Engine\Providers\ProductProvider::class, 'replace_native_markup'],
+            99999,
         );
+        add_filter(
+            'woocommerce_structured_data_breadcrumblist',
+            [BreadcrumbRenderer::class, 'replace_native_markup'],
+            99999,
+        );
+
+        // Register REST endpoint
+        add_action('rest_api_init', [Engine\Providers\SchemaInjector::class, 'register_rest_endpoint']);
     }
 
     /**
@@ -192,64 +204,28 @@ class MetaSeoModule extends Module implements ModuleInterface
     private function register_schema_providers(): void
     {
         // Register Article/BlogPosting schema provider
-        Engine\Providers\SchemaFactory::register(
-            'article',
-            new Engine\Providers\ArticleProvider(),
-        );
+        Engine\Providers\SchemaFactory::register('article', new Engine\Providers\ArticleProvider());
 
         // Register WebPage schema provider
-        Engine\Providers\SchemaFactory::register(
-            'webpage',
-            new Engine\Providers\WebPageProvider(),
-        );
+        Engine\Providers\SchemaFactory::register('webpage', new Engine\Providers\WebPageProvider());
 
         // Register FAQ schema provider
-        Engine\Providers\SchemaFactory::register(
-            'faq',
-            new Engine\Providers\FAQProvider(),
-        );
+        Engine\Providers\SchemaFactory::register('faq', new Engine\Providers\FAQProvider());
 
         // Register WebSite + Organization schema provider (homepage)
-        Engine\Providers\SchemaFactory::register(
-            'website',
-            new Engine\Providers\WebSiteProvider(),
-        );
+        Engine\Providers\SchemaFactory::register('website', new Engine\Providers\WebSiteProvider());
 
         // Register Organization schema provider (non-homepage pages)
-        Engine\Providers\SchemaFactory::register(
-            'organization',
-            new Engine\Providers\OrgSchemaProvider(),
-        );
-
-        // Register HowTo schema provider (block-based)
-        Engine\Providers\SchemaFactory::register(
-            'howto',
-            new Engine\Providers\BlockHowToProvider(),
-        );
+        Engine\Providers\SchemaFactory::register('organization', new Engine\Providers\OrgSchemaProvider());
 
         // Register Product schema provider (WooCommerce)
-        Engine\Providers\SchemaFactory::register(
-            'product',
-            new Engine\Providers\ProductProvider(),
-        );
+        Engine\Providers\SchemaFactory::register('product', new Engine\Providers\ProductProvider());
 
         // Register Event schema provider
-        Engine\Providers\SchemaFactory::register(
-            'event',
-            new Engine\Providers\EventProvider(),
-        );
-
-        // Register HowTo fallback provider (heading-based detection)
-        Engine\Providers\SchemaFactory::register(
-            'howto-fallback',
-            new Engine\Providers\HowToFallbackProvider(),
-        );
+        Engine\Providers\SchemaFactory::register('event', new Engine\Providers\EventProvider());
 
         // Register editor-driven advanced schema provider (Recipe, Course, VideoObject, SoftwareApplication, ...)
-        Engine\Providers\SchemaFactory::register(
-            'advanced',
-            new Engine\Providers\AdvancedSchemaProvider(),
-        );
+        Engine\Providers\SchemaFactory::register('advanced', new Engine\Providers\AdvancedSchemaProvider());
     }
 
     /**
@@ -347,7 +323,7 @@ class MetaSeoModule extends Module implements ModuleInterface
     private function parse_robots_string(string $robots_string, array $default): array
     {
         $directives = array_map('trim', explode(',', $robots_string));
-        $robots     = $default;
+        $robots = $default;
 
         foreach ($directives as $directive) {
             if ($directive === '') {
@@ -369,11 +345,11 @@ class MetaSeoModule extends Module implements ModuleInterface
                 $robots['nofollow'] = true;
             } elseif (str_contains($directive, ':')) {
                 // Key:value directives (max-snippet:-1, max-image-preview:large, etc.)
-                [$key, $value]          = explode(':', $directive, 2);
-                $robots[ trim($key) ] = is_numeric($value) ? (int) $value : trim($value);
+                [$key, $value] = explode(':', $directive, 2);
+                $robots[trim($key)] = is_numeric($value) ? (int) $value : trim($value);
             } else {
                 // Simple directives (noarchive, nosnippet, noimageindex, etc.)
-                $robots[ $directive ] = true;
+                $robots[$directive] = true;
             }
         }
 
@@ -453,11 +429,7 @@ class MetaSeoModule extends Module implements ModuleInterface
      */
     public function invalidate_engine_cache_option(string $option): void
     {
-        $watchedOptions = [
-            Options::META_SEO_GLOBAL,
-            Options::META_TEMPLATES,
-            Options::LOCAL_SEO,
-        ];
+        $watchedOptions = [Options::META_SEO_GLOBAL, Options::META_TEMPLATES, Options::LOCAL_SEO];
 
         if (!in_array($option, $watchedOptions, true)) {
             return;
@@ -482,20 +454,16 @@ class MetaSeoModule extends Module implements ModuleInterface
         unset($post_types['attachment']);
 
         foreach ($post_types as $post_type) {
-            register_post_meta(
-                $post_type,
-                \SEOPulse\Core\Constants\PostMeta::FOCUS_KEYWORD,
-                [
-                    'single'            => true,
-                    'type'              => 'string',
-                    'default'           => '',
-                    'show_in_rest'      => true,
-                    'auth_callback'     => static function (bool $allowed, string $meta_key, int $post_id): bool {
-                        return current_user_can('edit_post', $post_id);
-                    },
-                    'sanitize_callback' => 'sanitize_text_field',
-                ],
-            );
+            register_post_meta($post_type, \SEOPulse\Core\Constants\PostMeta::FOCUS_KEYWORD, [
+                'single' => true,
+                'type' => 'string',
+                'default' => '',
+                'show_in_rest' => true,
+                'auth_callback' => static function (bool $allowed, string $meta_key, int $post_id): bool {
+                    return current_user_can('edit_post', $post_id);
+                },
+                'sanitize_callback' => 'sanitize_text_field',
+            ]);
         }
     }
 
@@ -522,20 +490,16 @@ class MetaSeoModule extends Module implements ModuleInterface
         unset($post_types['attachment']);
 
         foreach ($post_types as $post_type) {
-            register_post_meta(
-                $post_type,
-                \SEOPulse\Core\Constants\PostMeta::META_SEO,
-                [
-                    'single'            => true,
-                    'type'              => 'object',
-                    'default'           => [],
-                    'show_in_rest'      => ['schema' => MetaSeoFields::schema()],
-                    'auth_callback'     => static function ($allowed, $meta_key, $post_id): bool {
-                        return current_user_can('edit_post', (int) $post_id) && EditorAccess::can(EditorAccess::METABOX);
-                    },
-                    'sanitize_callback' => [MetaSeoFields::class, 'sanitize_stored'],
-                ],
-            );
+            register_post_meta($post_type, \SEOPulse\Core\Constants\PostMeta::META_SEO, [
+                'single' => true,
+                'type' => 'object',
+                'default' => [],
+                'show_in_rest' => ['schema' => MetaSeoFields::schema()],
+                'auth_callback' => static function ($allowed, $meta_key, $post_id): bool {
+                    return current_user_can('edit_post', (int) $post_id) && EditorAccess::can(EditorAccess::METABOX);
+                },
+                'sanitize_callback' => [MetaSeoFields::class, 'sanitize_stored'],
+            ]);
 
             add_filter(
                 'rest_prepare_' . $post_type,
@@ -600,7 +564,7 @@ class MetaSeoModule extends Module implements ModuleInterface
     {
         // Bail out on any screen that isn't a real WP_Post (e.g. WooCommerce
         // HPOS order edit screens, which pass an Order object here).
-        if (!$post instanceof WP_Post) {
+        if (!($post instanceof WP_Post)) {
             return;
         }
 
@@ -779,9 +743,9 @@ class MetaSeoModule extends Module implements ModuleInterface
     {
         wp_nonce_field('seopulse_meta_seo_nonce', 'seopulse_meta_seo_nonce');
 
-        $meta          = get_post_meta($post->ID, '_seopulse_meta_seo', true);
-        $meta          = is_array($meta) ? $meta : [];
-        $defaults      = MetaSeoDefaults::get_post_defaults($post, $meta);
+        $meta = get_post_meta($post->ID, '_seopulse_meta_seo', true);
+        $meta = is_array($meta) ? $meta : [];
+        $defaults = MetaSeoDefaults::get_post_defaults($post, $meta);
         $focus_keyword = (string) get_post_meta($post->ID, \SEOPulse\Core\Constants\PostMeta::FOCUS_KEYWORD, true);
 
         // Include the meta box view
@@ -798,7 +762,10 @@ class MetaSeoModule extends Module implements ModuleInterface
     {
         if (
             !isset($_POST['seopulse_meta_seo_nonce']) ||
-            !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['seopulse_meta_seo_nonce'])), 'seopulse_meta_seo_nonce')
+            !wp_verify_nonce(
+                sanitize_text_field(wp_unslash($_POST['seopulse_meta_seo_nonce'])),
+                'seopulse_meta_seo_nonce',
+            )
         ) {
             return;
         }
@@ -809,7 +776,11 @@ class MetaSeoModule extends Module implements ModuleInterface
         }
 
         // An autosave or a revision carries the form of the moment: it must not write the final values.
-        if ((defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) || wp_is_post_autosave($post_id) || wp_is_post_revision($post_id)) {
+        if (
+            (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) ||
+            wp_is_post_autosave($post_id) ||
+            wp_is_post_revision($post_id)
+        ) {
             return;
         }
 
@@ -823,10 +794,14 @@ class MetaSeoModule extends Module implements ModuleInterface
 
             // Robots switches (the classic box sends one checkbox per directive, not a text value).
             if (isset($_POST['seopulse_robots_switches']) && is_array($_POST['seopulse_robots_switches'])) {
-                $stored  = get_post_meta($post_id, '_seopulse_meta_seo', true);
+                $stored = get_post_meta($post_id, '_seopulse_meta_seo', true);
                 $current = is_array($stored) ? (string) ($stored['robots'] ?? '') : '';
-                $posted  = array_map('boolval', wp_unslash($_POST['seopulse_robots_switches'])); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only truthiness is used.
-                $robots  = RobotsDirectives::apply($current, array_intersect_key($posted, array_flip(RobotsDirectives::MANAGED)));
+                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only truthiness is used.
+                $posted = array_map('boolval', wp_unslash($_POST['seopulse_robots_switches']));
+                $robots = RobotsDirectives::apply(
+                    $current,
+                    array_intersect_key($posted, array_flip(RobotsDirectives::MANAGED)),
+                );
 
                 if ('' !== $robots) {
                     $meta['robots'] = $robots;
@@ -853,16 +828,25 @@ class MetaSeoModule extends Module implements ModuleInterface
 
             if ($redirect_post instanceof \WP_Post) {
                 // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated by PostRedirect::save().
-                (new \SEOPulse\Modules\Redirections\PostRedirect())->saveFromClassicForm($redirect_post, wp_unslash($_POST['seopulse_post_redirect']));
+                // phpcs:disable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated by the callee.
+                (new \SEOPulse\Modules\Redirections\PostRedirect())->saveFromClassicForm(
+                    $redirect_post,
+                    wp_unslash($_POST['seopulse_post_redirect']),
+                );
+                // phpcs:enable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
             }
         }
 
         // Sitemap settings of this post (exclusion, priority, change frequency).
         if (isset($_POST['seopulse_sitemap_box'])) {
             \SEOPulse\Modules\Sitemap\PostSitemapSettings::save($post_id, [
-                'exclude'    => isset($_POST['seopulse_exclude_sitemap']),
-                'priority'   => isset($_POST['seopulse_sitemap_priority']) ? sanitize_text_field(wp_unslash($_POST['seopulse_sitemap_priority'])) : '',
-                'changefreq' => isset($_POST['seopulse_sitemap_changefreq']) ? sanitize_text_field(wp_unslash($_POST['seopulse_sitemap_changefreq'])) : '',
+                'exclude' => isset($_POST['seopulse_exclude_sitemap']),
+                'priority' => isset($_POST['seopulse_sitemap_priority'])
+                    ? sanitize_text_field(wp_unslash($_POST['seopulse_sitemap_priority']))
+                    : '',
+                'changefreq' => isset($_POST['seopulse_sitemap_changefreq'])
+                    ? sanitize_text_field(wp_unslash($_POST['seopulse_sitemap_changefreq']))
+                    : '',
             ]);
         }
 
@@ -899,8 +883,8 @@ class MetaSeoModule extends Module implements ModuleInterface
         $url_fields = ['og_url', 'og_image', 'twitter_image', 'canonical'];
 
         foreach ($text_fields as $field) {
-            if (isset($data[ $field ])) {
-                $sanitized[ $field ] = sanitize_text_field($data[ $field ]);
+            if (isset($data[$field])) {
+                $sanitized[$field] = sanitize_text_field($data[$field]);
             }
         }
 
@@ -910,14 +894,14 @@ class MetaSeoModule extends Module implements ModuleInterface
         }
 
         foreach ($textarea_fields as $field) {
-            if (isset($data[ $field ])) {
-                $sanitized[ $field ] = sanitize_textarea_field($data[ $field ]);
+            if (isset($data[$field])) {
+                $sanitized[$field] = sanitize_textarea_field($data[$field]);
             }
         }
 
         foreach ($url_fields as $field) {
-            if (isset($data[ $field ])) {
-                $sanitized[ $field ] = esc_url_raw($data[ $field ]);
+            if (isset($data[$field])) {
+                $sanitized[$field] = esc_url_raw($data[$field]);
             }
         }
 

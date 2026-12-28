@@ -18,7 +18,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class TocDetector
@@ -32,15 +32,30 @@ final class TocDetector
     public static function markers(): array
     {
         $markers = [
-            'blocks'     => [
-                'seopulse/toc', 'core/table-of-contents', 'rank-math/toc-block', 'yoast-seo/table-of-contents',
-                'aioseo/table-of-contents', 'kadence/tableofcontents', 'uagb/table-of-contents', 'ub/table-of-contents-block',
+            'blocks' => [
+                'seopulse/toc',
+                'core/table-of-contents',
+                'rank-math/toc-block',
+                'yoast-seo/table-of-contents',
+                'aioseo/table-of-contents',
+                'kadence/tableofcontents',
+                'uagb/table-of-contents',
+                'ub/table-of-contents-block',
             ],
             'shortcodes' => ['toc', 'ez-toc', 'lwptoc', 'table-of-contents'],
-            'classes'    => [
-                'wp-block-seopulse-toc', 'wp-block-table-of-contents', 'ez-toc-container', 'toc_container',
-                'lwptoc', 'wp-block-rank-math-toc-block', 'yoast-table-of-contents', 'kb-table-of-contents',
-                'uagb-toc__wrap', 'ub_table-of-contents', 'wp-block-aioseo-table-of-contents', 'table-of-contents',
+            'classes' => [
+                'wp-block-seopulse-toc',
+                'wp-block-table-of-contents',
+                'ez-toc-container',
+                'toc_container',
+                'lwptoc',
+                'wp-block-rank-math-toc-block',
+                'yoast-table-of-contents',
+                'kb-table-of-contents',
+                'uagb-toc__wrap',
+                'ub_table-of-contents',
+                'wp-block-aioseo-table-of-contents',
+                'table-of-contents',
             ],
         ];
 
@@ -53,8 +68,11 @@ final class TocDetector
         $filtered = apply_filters('seopulse_toc_markers', $markers);
 
         foreach ($markers as $key => $default) {
-            $list = is_array($filtered) && isset($filtered[ $key ]) && is_array($filtered[ $key ]) ? $filtered[ $key ] : $default;
-            $markers[ $key ] = array_values(array_filter(array_map('strval', $list), static fn (string $v): bool => $v !== ''));
+            $list =
+                is_array($filtered) && isset($filtered[$key]) && is_array($filtered[$key]) ? $filtered[$key] : $default;
+            $markers[$key] = array_values(
+                array_filter(array_map('strval', $list), static fn(string $v): bool => $v !== ''),
+            );
         }
 
         return $markers;
@@ -70,20 +88,28 @@ final class TocDetector
         $markers = self::markers();
 
         foreach ($markers['blocks'] as $block) {
-            if (str_contains($stored, '<!-- wp:' . $block) || str_contains($stored, '<!-- wp:' . str_replace('core/', '', $block))) {
+            if (
+                str_contains($stored, '<!-- wp:' . $block) ||
+                str_contains($stored, '<!-- wp:' . str_replace('core/', '', $block))
+            ) {
                 return ['found' => true, 'via' => 'block'];
             }
         }
 
         foreach ($markers['shortcodes'] as $shortcode) {
-            if (preg_match('/\[' . preg_quote($shortcode, '/') . '(?:\s[^\]]*)?\]/i', $stored . "\n" . $rendered) === 1) {
+            if (
+                preg_match('/\[' . preg_quote($shortcode, '/') . '(?:\s[^\]]*)?\]/i', $stored . "\n" . $rendered) === 1
+            ) {
                 return ['found' => true, 'via' => 'shortcode'];
             }
         }
 
         foreach ($markers['classes'] as $class) {
-            if (preg_match('/class=["\'][^"\']*(?<![\w-])' . preg_quote($class, '/') . '(?![\w-])/i', $rendered) === 1
-                || preg_match('/\bid=["\']' . preg_quote($class, '/') . '["\']/i', $rendered) === 1) {
+            if (
+                preg_match('/class=["\'][^"\']*(?<![\w-])' . preg_quote($class, '/') . '(?![\w-])/i', $rendered) ===
+                    1 ||
+                preg_match('/\bid=["\']' . preg_quote($class, '/') . '["\']/i', $rendered) === 1
+            ) {
                 return ['found' => true, 'via' => 'class'];
             }
         }

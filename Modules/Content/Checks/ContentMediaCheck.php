@@ -20,7 +20,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content\Checks;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\Content\AnalysisRules;
@@ -38,13 +38,19 @@ class ContentMediaCheck implements ContentCheck
 
     public function run(AnalysisContext $context): CheckResult
     {
-        if (!apply_filters('seopulse_content_media_check_enabled', $context->post->post_type !== 'attachment', $context->post)) {
+        if (
+            !apply_filters(
+                'seopulse_content_media_check_enabled',
+                $context->post->post_type !== 'attachment',
+                $context->post,
+            )
+        ) {
             return CheckResult::pass($this->getName(), '');
         }
 
-        $media    = MediaInventory::count($context->content);
-        $required = max(1, (int) ($context->config['min_media'] ?? $context->config['min_images'] ?? 1));
-        $data     = ['media' => $media];
+        $media = MediaInventory::count($context->content);
+        $required = max(1, (int) ($context->config['min_media'] ?? ($context->config['min_images'] ?? 1)));
+        $data = ['media' => $media];
 
         if ($media['total'] >= $required) {
             return AnalysisRules::result($this->getName(), 'ok', [$this->summary($media)], $data);
@@ -63,11 +69,11 @@ class ContentMediaCheck implements ContentCheck
     private function summary(array $media): string
     {
         $plurals = AnalysisRules::plurals();
-        $parts   = [];
+        $parts = [];
 
         foreach (['images' => 'image', 'videos' => 'video', 'audio' => 'audio', 'embeds' => 'embed'] as $key => $name) {
-            if ($media[ $key ] > 0) {
-                $parts[] = AnalysisRules::fill($plurals[ $name ], [$media[ $key ]]);
+            if ($media[$key] > 0) {
+                $parts[] = AnalysisRules::fill($plurals[$name], [$media[$key]]);
             }
         }
 

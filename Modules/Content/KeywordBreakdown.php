@@ -17,7 +17,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Text\KeywordMatcher;
@@ -60,7 +60,7 @@ final class KeywordBreakdown
      */
     public static function codesFor(AnalysisContext $context, string $check): array
     {
-        return array_map(static fn (array $codes): ?string => $codes[ $check ] ?? null, self::compute($context)['codes']);
+        return array_map(static fn(array $codes): ?string => $codes[$check] ?? null, self::compute($context)['codes']);
     }
 
     /**
@@ -79,27 +79,27 @@ final class KeywordBreakdown
     private static function compute(AnalysisContext $context): array
     {
         self::$memo ??= new \WeakMap();
-        if (isset(self::$memo[ $context ])) {
-            return self::$memo[ $context ];
+        if (isset(self::$memo[$context])) {
+            return self::$memo[$context];
         }
 
         $normTitle = AnalysisContext::normalizeForMatch($context->title);
-        $slug      = (string) $context->post->post_name;
+        $slug = (string) $context->post->post_name;
         $spacedSlug = str_replace(['-', '_'], ' ', $slug);
-        $config    = $context->config;
-        $rows      = [];
+        $config = $context->config;
+        $rows = [];
         $densities = [];
 
         foreach ($context->focusKeywords as $keyword) {
             $keyword = (string) $keyword;
-            $codes   = [];
+            $codes = [];
 
             if (AnalysisContext::hasKeywordInNormalized($normTitle, $keyword)) {
                 $codes['keyword_in_title'] = 'found';
                 $pos = KeywordMatcher::positionOf($normTitle, AnalysisContext::normalizeForMatch(trim($keyword)), true);
                 $codes['keyword_title_position'] = $pos >= 0 && $pos < 10 ? 'start' : 'later';
             } else {
-                $codes['keyword_in_title']       = 'missing';
+                $codes['keyword_in_title'] = 'missing';
                 $codes['keyword_title_position'] = 'not_in_title';
             }
 
@@ -111,10 +111,14 @@ final class KeywordBreakdown
                 }
             }
             $codes['keyword_in_headings'] = $inHeadings ? 'found' : 'missing';
-            $codes['keyword_in_content']  = AnalysisContext::hasKeywordIn($context->textContent, $keyword) ? 'found' : 'missing';
+            $codes['keyword_in_content'] = AnalysisContext::hasKeywordIn($context->textContent, $keyword)
+                ? 'found'
+                : 'missing';
 
             if ($context->firstParagraphText !== '') {
-                $codes['keyword_in_intro'] = AnalysisContext::hasKeywordIn($context->firstParagraphText, $keyword) ? 'found' : 'missing';
+                $codes['keyword_in_intro'] = AnalysisContext::hasKeywordIn($context->firstParagraphText, $keyword)
+                    ? 'found'
+                    : 'missing';
             }
 
             if (empty($slug)) {
@@ -124,8 +128,12 @@ final class KeywordBreakdown
             }
 
             if ($context->wordCount > 0) {
-                $count     = KeywordMatcher::countPhrase($context->normalizedTextContent, AnalysisContext::normalizeForMatch(trim($keyword)), true);
-                $density   = ($count / $context->wordCount) * 100;
+                $count = KeywordMatcher::countPhrase(
+                    $context->normalizedTextContent,
+                    AnalysisContext::normalizeForMatch(trim($keyword)),
+                    true,
+                );
+                $density = ($count / $context->wordCount) * 100;
                 $densities[] = $density;
                 if ($density < $config['keyword_density_min']) {
                     $codes['keyword_density'] = 'low';
@@ -139,6 +147,6 @@ final class KeywordBreakdown
             $rows[] = $codes;
         }
 
-        return self::$memo[ $context ] = ['codes' => $rows, 'densities' => $densities];
+        return self::$memo[$context] = ['codes' => $rows, 'densities' => $densities];
     }
 }

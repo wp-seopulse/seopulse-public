@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Sitemap;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Abstracts\Module;
@@ -27,19 +27,21 @@ use WP_Post;
  *
  * Main entry point of the Sitemap module
  */
-#[AsModule(
-    key: 'sitemap',
-    label: 'Sitemap',
-    description: 'XML Sitemap generation, robots.txt and Google News.',
-    icon: 'dashicons-networking',
-    pro: false,
-    namespace: 'SEOPulse\\Modules\\Sitemap\\',
-)]
+#[
+    AsModule(
+        key: 'sitemap',
+        label: 'Sitemap',
+        description: 'XML Sitemap generation, robots.txt and Google News.',
+        icon: 'dashicons-networking',
+        pro: false,
+        namespace: 'SEOPulse\\Modules\\Sitemap\\',
+    ),
+]
 class SitemapModule extends Module implements ModuleInterface
 {
     /** Markers delimit the portion of robots.txt managed by SEOPulse. */
     private const ROBOTS_BEGIN_MARKER = '# BEGIN SEOPULSE MANAGED ROBOTS';
-    private const ROBOTS_END_MARKER   = '# END SEOPULSE MANAGED ROBOTS';
+    private const ROBOTS_END_MARKER = '# END SEOPULSE MANAGED ROBOTS';
 
     /**
      * Sitemap generator
@@ -83,8 +85,8 @@ class SitemapModule extends Module implements ModuleInterface
      */
     public function __construct()
     {
-        $this->name   = 'sitemap';
-        $this->weight = 0.10; // 10% of total score
+        $this->name = 'sitemap';
+        $this->weight = 0.1; // 10% of total score
 
         // Load dependencies
         require_once __DIR__ . '/SitemapMedia.php';
@@ -96,9 +98,9 @@ class SitemapModule extends Module implements ModuleInterface
         require_once __DIR__ . '/HtmlSitemap.php';
 
         $this->indexability = new SitemapIndexability();
-        $this->generator    = new SitemapGenerator($this->indexability);
-        $this->settings     = new SitemapSettings();
-        $this->news         = new SitemapNews($this->indexability);
+        $this->generator = new SitemapGenerator($this->indexability);
+        $this->settings = new SitemapSettings();
+        $this->news = new SitemapNews($this->indexability);
         $this->bulk_actions = new SitemapBulkActions();
         $this->html_sitemap = new HtmlSitemap($this->indexability);
 
@@ -170,7 +172,6 @@ class SitemapModule extends Module implements ModuleInterface
             add_action('admin_post_seopulse_clear_sitemap_cache', [$this, 'manual_clear_cache']);
             add_action('admin_post_seopulse_regenerate_sitemap', [$this, 'regenerate_sitemap']);
         }
-
     }
 
     /**
@@ -183,7 +184,10 @@ class SitemapModule extends Module implements ModuleInterface
     public function exclude_woocommerce_pages(array $args, string $post_type): array
     {
         if ($post_type === 'page') {
-            $args['post__not_in'] = array_merge((array) ($args['post__not_in'] ?? []), \SEOPulse\Services\WooCommerceSystemPages::ids());
+            $args['post__not_in'] = array_merge(
+                (array) ($args['post__not_in'] ?? []),
+                \SEOPulse\Services\WooCommerceSystemPages::ids(),
+            );
         }
 
         return $args;
@@ -197,25 +201,25 @@ class SitemapModule extends Module implements ModuleInterface
      */
     public function analyze(WP_Post $post): array
     {
-        $score           = 100;
-        $issues          = [];
+        $score = 100;
+        $issues = [];
         $recommendations = [];
 
         // Check if sitemap is enabled
         $options = get_option('seopulse_sitemap_settings', []);
 
         if (empty($options)) {
-            $score             = 50;
-            $issues[]          = [
-                'type'     => 'sitemap_not_configured',
+            $score = 50;
+            $issues[] = [
+                'type' => 'sitemap_not_configured',
                 'severity' => 'high',
-                'message'  => __('Sitemap is not configured.', 'seopulse'),
+                'message' => __('Sitemap is not configured.', 'seopulse'),
             ];
             $recommendations[] = [
-                'type'     => 'configure_sitemap',
+                'type' => 'configure_sitemap',
                 'priority' => 'high',
-                'message'  => __('Configure sitemap settings for better SEO.', 'seopulse'),
-                'action'   => __('Go to SEOPulse > Sitemap settings to configure your sitemap.', 'seopulse'),
+                'message' => __('Configure sitemap settings for better SEO.', 'seopulse'),
+                'action' => __('Go to SEOPulse > Sitemap settings to configure your sitemap.', 'seopulse'),
             ];
         }
 
@@ -223,44 +227,44 @@ class SitemapModule extends Module implements ModuleInterface
         $excluded = get_post_meta($post->ID, '_seopulse_exclude_sitemap', true);
 
         if ($excluded) {
-            $score             = 70;
-            $issues[]          = [
-                'type'     => 'sitemap_excluded',
+            $score = 70;
+            $issues[] = [
+                'type' => 'sitemap_excluded',
                 'severity' => 'low',
-                'message'  => __('This post is excluded from sitemap.', 'seopulse'),
+                'message' => __('This post is excluded from sitemap.', 'seopulse'),
             ];
             $recommendations[] = [
-                'type'     => 'include_in_sitemap',
+                'type' => 'include_in_sitemap',
                 'priority' => 'low',
-                'message'  => __('Consider including this post in the sitemap if you want it indexed.', 'seopulse'),
-                'action'   => __('Uncheck "Exclude from sitemap" option in the Sitemap Settings meta box.', 'seopulse'),
+                'message' => __('Consider including this post in the sitemap if you want it indexed.', 'seopulse'),
+                'action' => __('Uncheck "Exclude from sitemap" option in the Sitemap Settings meta box.', 'seopulse'),
             ];
         }
 
         // Check if the post type is enabled in the sitemap
-        $post_type    = $post->post_type;
-        $type_enabled = isset($options[ "enable_{$post_type}" ]) ? (bool) $options[ "enable_{$post_type}" ] : true;
+        $post_type = $post->post_type;
+        $type_enabled = isset($options["enable_{$post_type}"]) ? (bool) $options["enable_{$post_type}"] : true;
 
         if (!$type_enabled && !$excluded) {
-            $score             = 60;
-            $issues[]          = [
-                'type'     => 'post_type_disabled',
+            $score = 60;
+            $issues[] = [
+                'type' => 'post_type_disabled',
                 'severity' => 'medium',
-                'message'  => sprintf(
+                'message' => sprintf(
                     /* translators: %s: post type name */
                     __('Post type "%s" is not enabled in sitemap.', 'seopulse'),
                     $post_type,
                 ),
             ];
             $recommendations[] = [
-                'type'     => 'enable_post_type',
+                'type' => 'enable_post_type',
                 'priority' => 'medium',
-                'message'  => sprintf(
+                'message' => sprintf(
                     /* translators: %s: post type name */
                     __('Enable "%s" post type in sitemap settings.', 'seopulse'),
                     $post_type,
                 ),
-                'action'   => __('Go to SEOPulse > Sitemap settings to enable this post type.', 'seopulse'),
+                'action' => __('Go to SEOPulse > Sitemap settings to enable this post type.', 'seopulse'),
             ];
         }
 
@@ -273,23 +277,23 @@ class SitemapModule extends Module implements ModuleInterface
 
         if (!$has_images && !empty($options['include_images'])) {
             $recommendations[] = [
-                'type'     => 'add_images',
+                'type' => 'add_images',
                 'priority' => 'low',
-                'message'  => __('Consider adding images to improve sitemap richness.', 'seopulse'),
-                'action'   => __('Add a featured image or include images in your content.', 'seopulse'),
+                'message' => __('Consider adding images to improve sitemap richness.', 'seopulse'),
+                'action' => __('Add a featured image or include images in your content.', 'seopulse'),
             ];
         }
 
         return [
-            'score'           => $score,
-            'issues'          => $issues,
+            'score' => $score,
+            'issues' => $issues,
             'recommendations' => $recommendations,
-            'data'            => [
-                'excluded'          => (bool) $excluded,
+            'data' => [
+                'excluded' => (bool) $excluded,
                 'post_type_enabled' => $type_enabled,
-                'has_images'        => $has_images,
-                'priority'          => get_post_meta($post->ID, '_seopulse_sitemap_priority', true) ?: 'default',
-                'changefreq'        => get_post_meta($post->ID, '_seopulse_sitemap_changefreq', true) ?: 'default',
+                'has_images' => $has_images,
+                'priority' => get_post_meta($post->ID, '_seopulse_sitemap_priority', true) ?: 'default',
+                'changefreq' => get_post_meta($post->ID, '_seopulse_sitemap_changefreq', true) ?: 'default',
             ],
         ];
     }
@@ -344,11 +348,13 @@ class SitemapModule extends Module implements ModuleInterface
             'woocommerce_checkout_page_id',
             'woocommerce_myaccount_page_id',
             'woocommerce_terms_page_id',
+            // SEOPulse Pro: its "hidden products" switch changes which products are listed.
+            'seopulse_pro_woo_seo',
         ];
 
         if (
-            in_array($option_name, $relevant_options, true)
-            || str_starts_with($option_name, 'seopulse_meta_templates')
+            in_array($option_name, $relevant_options, true) ||
+            str_starts_with($option_name, 'seopulse_meta_templates')
         ) {
             $this->clear_sitemap_caches();
         }
@@ -395,7 +401,7 @@ class SitemapModule extends Module implements ModuleInterface
 
         $old_physical = !empty($old_value['create_physical_robots']);
         $new_physical = !empty($value['create_physical_robots']);
-        $file         = ABSPATH . 'robots.txt';
+        $file = ABSPATH . 'robots.txt';
 
         if ($new_physical) {
             $this->write_physical_robots($file);
@@ -423,8 +429,8 @@ class SitemapModule extends Module implements ModuleInterface
         }
 
         $generated = trim($this->generator->generate_robots_txt());
-        $block     = self::ROBOTS_BEGIN_MARKER . "\n" . $generated . "\n" . self::ROBOTS_END_MARKER;
-        $existing  = '';
+        $block = self::ROBOTS_BEGIN_MARKER . "\n" . $generated . "\n" . self::ROBOTS_END_MARKER;
+        $existing = '';
 
         if ($filesystem->exists($file)) {
             $existing = $filesystem->get_contents($file);
@@ -433,7 +439,7 @@ class SitemapModule extends Module implements ModuleInterface
             }
 
             $begin = strpos($existing, self::ROBOTS_BEGIN_MARKER);
-            $end   = strpos($existing, self::ROBOTS_END_MARKER);
+            $end = strpos($existing, self::ROBOTS_END_MARKER);
 
             // Never replace a robots.txt file that SEOPulse cannot identify as managed.
             if ($begin === false || $end === false || $end < $begin) {
@@ -468,15 +474,15 @@ class SitemapModule extends Module implements ModuleInterface
         }
 
         $begin = strpos($existing, self::ROBOTS_BEGIN_MARKER);
-        $end   = strpos($existing, self::ROBOTS_END_MARKER);
+        $end = strpos($existing, self::ROBOTS_END_MARKER);
 
         if ($begin === false || $end === false || $end < $begin) {
             return;
         }
 
-        $end     += strlen(self::ROBOTS_END_MARKER);
-        $content  = substr($existing, 0, $begin) . substr($existing, $end);
-        $content  = trim($content);
+        $end += strlen(self::ROBOTS_END_MARKER);
+        $content = substr($existing, 0, $begin) . substr($existing, $end);
+        $content = trim($content);
 
         if ($content === '') {
             $filesystem->delete($file);
@@ -537,12 +543,10 @@ class SitemapModule extends Module implements ModuleInterface
 
         $this->clear_sitemap_caches();
 
-        \SEOPulse\Admin\Notifications\AdminNotification::success(
-            __('Sitemap cache cleared successfully!', 'seopulse'),
-        );
+        \SEOPulse\Admin\Notifications\AdminNotification::success(__('Sitemap cache cleared successfully!', 'seopulse'));
 
         wp_safe_redirect(admin_url('admin.php?page=seopulse-sitemap'));
-        exit;
+        exit();
     }
 
     /**
@@ -559,12 +563,10 @@ class SitemapModule extends Module implements ModuleInterface
         // Force regeneration
         $this->generator->generate_sitemap_index();
 
-        \SEOPulse\Admin\Notifications\AdminNotification::success(
-            __('Sitemap regenerated successfully!', 'seopulse'),
-        );
+        \SEOPulse\Admin\Notifications\AdminNotification::success(__('Sitemap regenerated successfully!', 'seopulse'));
 
         wp_safe_redirect(admin_url('admin.php?page=seopulse-sitemap'));
-        exit;
+        exit();
     }
 
     /**

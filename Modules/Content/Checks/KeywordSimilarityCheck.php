@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content\Checks;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\Content\CheckResult;
@@ -35,26 +35,23 @@ class KeywordSimilarityCheck implements ContentCheck
             return CheckResult::pass($this->getName(), '');
         }
 
-        $normalized = array_map(
-            fn ($kw) => explode(' ', AnalysisContext::normalizeForMatch($kw)),
-            $keywords,
-        );
+        $normalized = array_map(fn($kw) => explode(' ', AnalysisContext::normalizeForMatch($kw)), $keywords);
 
         $similarPairs = 0;
-        $count        = count($normalized);
+        $count = count($normalized);
 
         for ($i = 0; $i < $count; $i++) {
             for ($j = $i + 1; $j < $count; $j++) {
-                $wordsA = array_filter($normalized[ $i ], fn ($w) => mb_strlen($w) > 1);
-                $wordsB = array_filter($normalized[ $j ], fn ($w) => mb_strlen($w) > 1);
+                $wordsA = array_filter($normalized[$i], fn($w) => mb_strlen($w) > 1);
+                $wordsB = array_filter($normalized[$j], fn($w) => mb_strlen($w) > 1);
 
                 if (empty($wordsA) || empty($wordsB)) {
                     continue;
                 }
 
                 $intersection = array_intersect($wordsA, $wordsB);
-                $union        = array_unique(array_merge($wordsA, $wordsB));
-                $jaccard      = count($union) > 0 ? count($intersection) / count($union) : 0;
+                $union = array_unique(array_merge($wordsA, $wordsB));
+                $jaccard = count($union) > 0 ? count($intersection) / count($union) : 0;
 
                 if ($jaccard > 0.7) {
                     ++$similarPairs;
@@ -73,19 +70,19 @@ class KeywordSimilarityCheck implements ContentCheck
                 [],
                 [
                     [
-                        'type'             => 'keyword_similarity',
-                        'priority'         => 'medium',
-                        'message'          => __('Some focus keywords are very similar to each other. Use more distinct keywords for broader SEO coverage.', 'seopulse'),
-                        'action'           => __('Diversify your focus keywords to target different search intents', 'seopulse'),
+                        'type' => 'keyword_similarity',
+                        'priority' => 'medium',
+                        'message' => __(
+                            'Some focus keywords are very similar to each other. Use more distinct keywords for broader SEO coverage.',
+                            'seopulse',
+                        ),
+                        'action' => __('Diversify your focus keywords to target different search intents', 'seopulse'),
                         'estimated_impact' => $penalty,
                     ],
                 ],
             );
         }
 
-        return CheckResult::pass(
-            $this->getName(),
-            __('Focus keywords are sufficiently distinct', 'seopulse'),
-        );
+        return CheckResult::pass($this->getName(), __('Focus keywords are sufficiently distinct', 'seopulse'));
     }
 }

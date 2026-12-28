@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Engine\Providers;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Constants\Options;
@@ -69,16 +69,16 @@ final class WebSiteProvider implements SchemaProvider
      */
     public function build(): array
     {
-        $site_url  = home_url('/');
+        $site_url = home_url('/');
         $site_name = get_bloginfo('name');
         $site_desc = get_bloginfo('description');
 
         // WebSite schema
         $website = [
             '@type' => 'WebSite',
-            '@id'   => $site_url . '#website',
-            'url'   => $site_url,
-            'name'  => $site_name,
+            '@id' => $site_url . '#website',
+            'url' => $site_url,
+            'name' => $site_name,
         ];
 
         // The sitelinks search box is no longer displayed by Google: the markup is optional.
@@ -107,7 +107,7 @@ final class WebSiteProvider implements SchemaProvider
 
         return [
             '@context' => 'https://schema.org',
-            '@graph'   => $graph,
+            '@graph' => $graph,
         ];
     }
 
@@ -150,7 +150,9 @@ final class WebSiteProvider implements SchemaProvider
     {
         $settings = get_option(Options::META_SEO_GLOBAL, []);
 
-        return !is_array($settings) || !isset($settings['schema_search_action_enabled']) || (bool) $settings['schema_search_action_enabled'];
+        return !is_array($settings) ||
+            !isset($settings['schema_search_action_enabled']) ||
+            (bool) $settings['schema_search_action_enabled'];
     }
 
     /**
@@ -165,9 +167,9 @@ final class WebSiteProvider implements SchemaProvider
         $search_url = $site_url . '?s={search_term_string}';
 
         return [
-            '@type'       => 'SearchAction',
-            'target'      => [
-                '@type'       => 'EntryPoint',
+            '@type' => 'SearchAction',
+            'target' => [
+                '@type' => 'EntryPoint',
                 'urlTemplate' => $search_url,
             ],
             'query-input' => 'required name=search_term_string',

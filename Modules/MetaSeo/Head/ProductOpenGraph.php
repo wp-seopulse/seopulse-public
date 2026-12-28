@@ -16,7 +16,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Head;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -26,8 +26,8 @@ final class ProductOpenGraph
 {
     /** Availability words of the Open Graph product vocabulary, by WooCommerce stock status. */
     private const AVAILABILITY = [
-        'instock'     => 'in stock',
-        'outofstock'  => 'out of stock',
+        'instock' => 'in stock',
+        'outofstock' => 'out of stock',
         'onbackorder' => 'available for order',
     ];
 
@@ -41,10 +41,10 @@ final class ProductOpenGraph
     public static function forPost(?\WP_Post $post, string $ogType): ?array
     {
         if (
-            !$post instanceof \WP_Post
-            || 'product' !== $post->post_type
-            || 'product' !== $ogType
-            || !function_exists('wc_get_product')
+            !($post instanceof \WP_Post) ||
+            'product' !== $post->post_type ||
+            'product' !== $ogType ||
+            !function_exists('wc_get_product')
         ) {
             return null;
         }
@@ -60,9 +60,10 @@ final class ProductOpenGraph
         $status = method_exists($product, 'get_stock_status') ? (string) $product->get_stock_status() : '';
 
         $data = [
-            'price_amount'   => $price > 0 ? number_format($price, 2, '.', '') : null,
-            'price_currency' => $price > 0 && function_exists('get_woocommerce_currency') ? (string) get_woocommerce_currency() : null,
-            'availability'   => self::AVAILABILITY[ $status ] ?? null,
+            'price_amount' => $price > 0 ? number_format($price, 2, '.', '') : null,
+            'price_currency' =>
+                $price > 0 && function_exists('get_woocommerce_currency') ? (string) get_woocommerce_currency() : null,
+            'availability' => self::AVAILABILITY[$status] ?? null,
         ];
 
         /**
@@ -77,13 +78,13 @@ final class ProductOpenGraph
         if (is_array($filtered)) {
             foreach (array_keys($data) as $key) {
                 if (array_key_exists($key, $filtered)) {
-                    $value        = $filtered[ $key ];
-                    $data[ $key ] = is_scalar($value) && '' !== trim((string) $value) ? trim((string) $value) : null;
+                    $value = $filtered[$key];
+                    $data[$key] = is_scalar($value) && '' !== trim((string) $value) ? trim((string) $value) : null;
                 }
             }
         }
 
-        return array_filter($data, static fn ($value): bool => null !== $value) === [] ? null : $data;
+        return array_filter($data, static fn($value): bool => null !== $value) === [] ? null : $data;
     }
 
     /**
@@ -101,7 +102,10 @@ final class ProductOpenGraph
 
         if ($is_variable && method_exists($product, 'get_variation_prices')) {
             $prices = $product->get_variation_prices(true);
-            $prices = array_filter(array_map('floatval', (array) ($prices['price'] ?? [])), static fn (float $p): bool => $p > 0);
+            $prices = array_filter(
+                array_map('floatval', (array) ($prices['price'] ?? [])),
+                static fn(float $p): bool => $p > 0,
+            );
 
             return [] === $prices ? 0.0 : min($prices);
         }

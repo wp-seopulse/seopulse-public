@@ -17,7 +17,7 @@ namespace SEOPulse\Modules\MetaSeo\Engine\Providers;
 use SEOPulse\Core\Constants\PostMeta;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -27,9 +27,12 @@ if (!defined('ABSPATH')) {
  */
 final class SchemaCatalog
 {
-    private const MAX_TEXT     = 300;
+    private const MAX_TEXT = 300;
     private const MAX_TEXTAREA = 3000;
-    private const MAX_ROWS     = 50;
+    private const MAX_ROWS = 50;
+
+    /** Most schemas a post can hold. */
+    public const MAX_SCHEMAS = 10;
 
     /**
      * Memoized definitions
@@ -50,27 +53,22 @@ final class SchemaCatalog
         }
 
         $currency = self::field('currency', __('Currency (ISO 4217)', 'seopulse'));
-        $rating   = [
+        $rating = [
             self::field('rating_value', __('Rating value', 'seopulse'), 'number'),
             self::field('rating_count', __('Rating count', 'seopulse'), 'number'),
         ];
 
         $definitions = [
-            'Article'             => [
-                'label'  => __('Article', 'seopulse'),
+            'Article' => [
+                'label' => __('Article', 'seopulse'),
                 'fields' => [
-                    self::field(
-                        'subtype',
-                        __('Article type', 'seopulse'),
-                        'select',
-                        [
-                            'options' => [
-                                'Article'     => __('Article', 'seopulse'),
-                                'NewsArticle' => __('News article', 'seopulse'),
-                                'BlogPosting' => __('Blog posting', 'seopulse'),
-                            ],
+                    self::field('subtype', __('Article type', 'seopulse'), 'select', [
+                        'options' => [
+                            'Article' => __('Article', 'seopulse'),
+                            'NewsArticle' => __('News article', 'seopulse'),
+                            'BlogPosting' => __('Blog posting', 'seopulse'),
                         ],
-                    ),
+                    ]),
                     self::field('headline', __('Headline (defaults to the title)', 'seopulse')),
                     self::field('description', __('Description', 'seopulse'), 'textarea'),
                     self::field('image', __('Image URL', 'seopulse'), 'url'),
@@ -78,45 +76,19 @@ final class SchemaCatalog
                     self::field('author_url', __('Author URL', 'seopulse'), 'url'),
                 ],
             ],
-            'FAQPage'             => [
-                'label'  => __('FAQ page', 'seopulse'),
+            'FAQPage' => [
+                'label' => __('FAQ page', 'seopulse'),
                 'fields' => [
-                    self::field(
-                        'items',
-                        __('Questions', 'seopulse'),
-                        'repeater',
-                        [
-                            'fields' => [
-                                self::field('question', __('Question', 'seopulse'), 'text', ['required' => true]),
-                                self::field('answer', __('Answer', 'seopulse'), 'textarea', ['required' => true]),
-                            ],
+                    self::field('items', __('Questions', 'seopulse'), 'repeater', [
+                        'fields' => [
+                            self::field('question', __('Question', 'seopulse'), 'text', ['required' => true]),
+                            self::field('answer', __('Answer', 'seopulse'), 'textarea', ['required' => true]),
                         ],
-                    ),
+                    ]),
                 ],
             ],
-            'HowTo'               => [
-                'label'  => __('How-to', 'seopulse'),
-                'fields' => [
-                    self::field('name', __('Name (defaults to the title)', 'seopulse')),
-                    self::field('description', __('Description', 'seopulse'), 'textarea'),
-                    self::field('image', __('Image URL', 'seopulse'), 'url'),
-                    self::field('total_time', __('Total time (minutes)', 'seopulse'), 'number'),
-                    self::field(
-                        'steps',
-                        __('Steps', 'seopulse'),
-                        'repeater',
-                        [
-                            'fields' => [
-                                self::field('name', __('Step title', 'seopulse')),
-                                self::field('text', __('Instructions', 'seopulse'), 'textarea', ['required' => true]),
-                                self::field('image', __('Image URL', 'seopulse'), 'url'),
-                            ],
-                        ],
-                    ),
-                ],
-            ],
-            'Recipe'              => [
-                'label'  => __('Recipe', 'seopulse'),
+            'Recipe' => [
+                'label' => __('Recipe', 'seopulse'),
                 'fields' => array_merge(
                     [
                         self::field('name', __('Name (defaults to the title)', 'seopulse')),
@@ -130,46 +102,38 @@ final class SchemaCatalog
                         self::field('cuisine', __('Cuisine (e.g. French)', 'seopulse')),
                         self::field('keywords', __('Keywords', 'seopulse')),
                         self::field('calories', __('Calories per serving (e.g. 270 calories)', 'seopulse')),
-                        self::field('ingredients', __('Ingredients (one per line)', 'seopulse'), 'lines', ['required' => true]),
+                        self::field('ingredients', __('Ingredients (one per line)', 'seopulse'), 'lines', [
+                            'required' => true,
+                        ]),
                         self::field('instructions', __('Instructions (one step per line)', 'seopulse'), 'lines'),
                     ],
                     $rating,
                 ),
             ],
-            'Event'               => [
-                'label'  => __('Event', 'seopulse'),
+            'Event' => [
+                'label' => __('Event', 'seopulse'),
                 'fields' => [
                     self::field('name', __('Name (defaults to the title)', 'seopulse')),
                     self::field('description', __('Description', 'seopulse'), 'textarea'),
                     self::field('image', __('Image URL', 'seopulse'), 'url'),
                     self::field('start_date', __('Start date and time', 'seopulse'), 'datetime', ['required' => true]),
                     self::field('end_date', __('End date and time', 'seopulse'), 'datetime'),
-                    self::field(
-                        'status',
-                        __('Status', 'seopulse'),
-                        'select',
-                        [
-                            'options' => [
-                                'EventScheduled'   => __('Scheduled', 'seopulse'),
-                                'EventCancelled'   => __('Cancelled', 'seopulse'),
-                                'EventPostponed'   => __('Postponed', 'seopulse'),
-                                'EventRescheduled' => __('Rescheduled', 'seopulse'),
-                                'EventMovedOnline' => __('Moved online', 'seopulse'),
-                            ],
+                    self::field('status', __('Status', 'seopulse'), 'select', [
+                        'options' => [
+                            'EventScheduled' => __('Scheduled', 'seopulse'),
+                            'EventCancelled' => __('Cancelled', 'seopulse'),
+                            'EventPostponed' => __('Postponed', 'seopulse'),
+                            'EventRescheduled' => __('Rescheduled', 'seopulse'),
+                            'EventMovedOnline' => __('Moved online', 'seopulse'),
                         ],
-                    ),
-                    self::field(
-                        'attendance_mode',
-                        __('Attendance mode', 'seopulse'),
-                        'select',
-                        [
-                            'options' => [
-                                'OfflineEventAttendanceMode' => __('In person', 'seopulse'),
-                                'OnlineEventAttendanceMode'  => __('Online', 'seopulse'),
-                                'MixedEventAttendanceMode'   => __('Mixed', 'seopulse'),
-                            ],
+                    ]),
+                    self::field('attendance_mode', __('Attendance mode', 'seopulse'), 'select', [
+                        'options' => [
+                            'OfflineEventAttendanceMode' => __('In person', 'seopulse'),
+                            'OnlineEventAttendanceMode' => __('Online', 'seopulse'),
+                            'MixedEventAttendanceMode' => __('Mixed', 'seopulse'),
                         ],
-                    ),
+                    ]),
                     self::field('location_name', __('Venue name', 'seopulse')),
                     self::field('street', __('Street address', 'seopulse')),
                     self::field('city', __('City', 'seopulse')),
@@ -182,8 +146,8 @@ final class SchemaCatalog
                     self::field('ticket_url', __('Ticket URL', 'seopulse'), 'url'),
                 ],
             ],
-            'Course'              => [
-                'label'  => __('Course', 'seopulse'),
+            'Course' => [
+                'label' => __('Course', 'seopulse'),
                 'fields' => [
                     self::field('name', __('Name (defaults to the title)', 'seopulse')),
                     self::field('description', __('Description', 'seopulse'), 'textarea', ['required' => true]),
@@ -195,8 +159,8 @@ final class SchemaCatalog
                     $currency,
                 ],
             ],
-            'VideoObject'         => [
-                'label'  => __('Video', 'seopulse'),
+            'VideoObject' => [
+                'label' => __('Video', 'seopulse'),
                 'fields' => [
                     self::field('name', __('Name (defaults to the title)', 'seopulse')),
                     self::field('description', __('Description', 'seopulse'), 'textarea'),
@@ -208,35 +172,57 @@ final class SchemaCatalog
                 ],
             ],
             'SoftwareApplication' => [
-                'label'  => __('Software application', 'seopulse'),
+                'label' => __('Software application', 'seopulse'),
                 'fields' => array_merge(
                     [
                         self::field('name', __('Name (defaults to the title)', 'seopulse')),
                         self::field('description', __('Description', 'seopulse'), 'textarea'),
                         self::field('image', __('Image URL', 'seopulse'), 'url'),
-                        self::field(
-                            'category',
-                            __('Category', 'seopulse'),
-                            'select',
-                            [
-                                'options' => [
-                                    'BusinessApplication'      => __('Business', 'seopulse'),
-                                    'DesignApplication'        => __('Design', 'seopulse'),
-                                    'DeveloperApplication'     => __('Developer', 'seopulse'),
-                                    'EducationalApplication'   => __('Educational', 'seopulse'),
-                                    'GameApplication'          => __('Game', 'seopulse'),
-                                    'MobileApplication'        => __('Mobile', 'seopulse'),
-                                    'MultimediaApplication'    => __('Multimedia', 'seopulse'),
-                                    'SecurityApplication'      => __('Security', 'seopulse'),
-                                    'UtilitiesApplication'     => __('Utilities', 'seopulse'),
-                                    'WebApplication'           => __('Web', 'seopulse'),
-                                ],
+                        self::field('category', __('Category', 'seopulse'), 'select', [
+                            'options' => [
+                                'BusinessApplication' => __('Business', 'seopulse'),
+                                'DesignApplication' => __('Design', 'seopulse'),
+                                'DeveloperApplication' => __('Developer', 'seopulse'),
+                                'EducationalApplication' => __('Educational', 'seopulse'),
+                                'GameApplication' => __('Game', 'seopulse'),
+                                'MobileApplication' => __('Mobile', 'seopulse'),
+                                'MultimediaApplication' => __('Multimedia', 'seopulse'),
+                                'SecurityApplication' => __('Security', 'seopulse'),
+                                'UtilitiesApplication' => __('Utilities', 'seopulse'),
+                                'WebApplication' => __('Web', 'seopulse'),
                             ],
-                        ),
+                        ]),
                         self::field('operating_system', __('Operating system (e.g. Windows, Android)', 'seopulse')),
                         self::field('download_url', __('Download URL', 'seopulse'), 'url'),
                         self::field('price', __('Price (0 for free)', 'seopulse'), 'number'),
                         $currency,
+                    ],
+                    $rating,
+                ),
+            ],
+            'Product' => [
+                'label' => __('Product', 'seopulse'),
+                'fields' => array_merge(
+                    [
+                        self::field('name', __('Name (defaults to the title)', 'seopulse')),
+                        self::field('description', __('Description', 'seopulse'), 'textarea'),
+                        self::field('image', __('Image URL', 'seopulse'), 'url'),
+                        self::field('sku', __('SKU', 'seopulse')),
+                        self::field('brand', __('Brand', 'seopulse')),
+                        self::field('gtin', __('GTIN (8, 12, 13 or 14 digits)', 'seopulse')),
+                        self::field('mpn', __('MPN', 'seopulse')),
+                        self::field('price', __('Price (0 for free)', 'seopulse'), 'number'),
+                        $currency,
+                        self::field('availability', __('Availability', 'seopulse'), 'select', [
+                            'options' => [
+                                'InStock' => __('In stock', 'seopulse'),
+                                'OutOfStock' => __('Out of stock', 'seopulse'),
+                                'PreOrder' => __('Pre-order', 'seopulse'),
+                                'BackOrder' => __('Back order', 'seopulse'),
+                                'SoldOut' => __('Sold out', 'seopulse'),
+                            ],
+                        ]),
+                        self::field('price_valid_until', __('Price valid until', 'seopulse'), 'date'),
                     ],
                     $rating,
                 ),
@@ -262,7 +248,7 @@ final class SchemaCatalog
      */
     public static function has_type(string $type): bool
     {
-        return isset(self::definitions()[ $type ]);
+        return isset(self::definitions()[$type]);
     }
 
     /**
@@ -277,7 +263,7 @@ final class SchemaCatalog
      */
     public static function sanitize(string $type, array $input): array
     {
-        $definition = self::definitions()[ $type ] ?? null;
+        $definition = self::definitions()[$type] ?? null;
 
         if ($definition === null) {
             return [];
@@ -287,7 +273,50 @@ final class SchemaCatalog
     }
 
     /**
-     * Stored configuration of a post
+     * Every schema configured for a post, in the order they are printed
+     *
+     * The meta holds a list of `{type, data}` entries. Posts saved before a post could hold several schemas
+     * have the entry itself in the meta: it is read as a list of one, and rewritten as a list on the next save.
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return list<array{type: string, data: array<string, mixed>}>
+     * @since 2.2.0
+     */
+    public static function all(int $post_id): array
+    {
+        $stored = get_post_meta($post_id, PostMeta::SCHEMA_DATA, true);
+
+        if (!is_array($stored) || $stored === []) {
+            return [];
+        }
+
+        $rows = isset($stored['type']) ? [$stored] : (array_is_list($stored) ? $stored : []);
+        $entries = [];
+
+        foreach ($rows as $row) {
+            if (!is_array($row) || !isset($row['type']) || !is_string($row['type']) || !self::has_type($row['type'])) {
+                continue;
+            }
+
+            $data = isset($row['data']) && is_array($row['data']) ? $row['data'] : [];
+            $entries[] = [
+                'type' => $row['type'],
+                'data' => self::sanitize($row['type'], $data),
+            ];
+
+            if (count($entries) >= self::MAX_SCHEMAS) {
+                break;
+            }
+        }
+
+        return $entries;
+    }
+
+    /**
+     * First schema configured for a post
+     *
+     * Kept for callers written when a post held one schema; see all().
      *
      * @param int $post_id Post ID.
      *
@@ -295,24 +324,64 @@ final class SchemaCatalog
      */
     public static function get(int $post_id): ?array
     {
-        $stored = get_post_meta($post_id, PostMeta::SCHEMA_DATA, true);
-
-        if (!is_array($stored) || !isset($stored['type']) || !is_string($stored['type']) || !self::has_type($stored['type'])) {
-            return null;
-        }
-
-        $data = isset($stored['data']) && is_array($stored['data']) ? $stored['data'] : [];
-
-        return [
-            'type' => $stored['type'],
-            'data' => self::sanitize($stored['type'], $data),
-        ];
+        return self::all($post_id)[0] ?? null;
     }
 
     /**
-     * Sanitize and store the configuration of a post
+     * Sanitize and store every schema of a post
      *
-     * An empty or unknown type removes the configuration.
+     * Entries with an unknown type are dropped. An empty list removes the configuration.
+     *
+     * @param int $post_id Post ID.
+     * @param list<array{type?: mixed, data?: mixed}> $entries Raw entries.
+     *
+     * @return list<array{type: string, data: array<string, mixed>}> What was stored.
+     * @since 2.2.0
+     */
+    public static function save_all(int $post_id, array $entries): array
+    {
+        $clean = [];
+
+        foreach ($entries as $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+
+            $type = isset($entry['type']) && is_string($entry['type']) ? $entry['type'] : '';
+
+            if (!self::has_type($type)) {
+                continue;
+            }
+
+            $clean[] = [
+                'type' => $type,
+                'data' => self::sanitize(
+                    $type,
+                    isset($entry['data']) && is_array($entry['data']) ? $entry['data'] : [],
+                ),
+            ];
+
+            if (count($clean) >= self::MAX_SCHEMAS) {
+                break;
+            }
+        }
+
+        if ($clean === []) {
+            delete_post_meta($post_id, PostMeta::SCHEMA_DATA);
+
+            return [];
+        }
+
+        update_post_meta($post_id, PostMeta::SCHEMA_DATA, $clean);
+
+        return $clean;
+    }
+
+    /**
+     * Sanitize and store a single schema as the only one of the post
+     *
+     * An empty or unknown type removes the configuration. Kept for callers written when a post held one
+     * schema; save_all() stores several.
      *
      * @param int $post_id Post ID.
      * @param string $type Schema.org type.
@@ -322,46 +391,84 @@ final class SchemaCatalog
      */
     public static function save(int $post_id, string $type, array $data): ?array
     {
-        if (!self::has_type($type)) {
-            delete_post_meta($post_id, PostMeta::SCHEMA_DATA);
-
-            return null;
-        }
-
-        $value = [
-            'type' => $type,
-            'data' => self::sanitize($type, $data),
-        ];
-
-        update_post_meta($post_id, PostMeta::SCHEMA_DATA, $value);
-
-        return $value;
+        return self::save_all($post_id, [['type' => $type, 'data' => $data]])[0] ?? null;
     }
 
     /**
-     * Type configured for the current singular request
+     * Add a schema to a post, or replace the one of the same type
      *
-     * @return string|null
+     * @param int $post_id Post ID.
+     * @param string $type Schema.org type.
+     * @param array<string, mixed> $data Raw data.
+     * @param bool $replace Replace an existing schema of the same type instead of leaving it as it is.
+     *
+     * @return bool True when the schema was stored.
+     * @since 2.2.0
      */
-    public static function current_type(): ?string
+    public static function add(int $post_id, string $type, array $data, bool $replace = false): bool
+    {
+        if (!self::has_type($type)) {
+            return false;
+        }
+
+        $entries = self::all($post_id);
+
+        foreach ($entries as $i => $entry) {
+            if ($entry['type'] !== $type) {
+                continue;
+            }
+
+            if (!$replace) {
+                return false;
+            }
+
+            $entries[$i] = ['type' => $type, 'data' => $data];
+
+            return self::save_all($post_id, $entries) !== [];
+        }
+
+        if (count($entries) >= self::MAX_SCHEMAS) {
+            return false;
+        }
+
+        $entries[] = ['type' => $type, 'data' => $data];
+
+        return self::save_all($post_id, $entries) !== [];
+    }
+
+    /**
+     * Types configured for the current singular request
+     *
+     * @return list<string>
+     * @since 2.2.0
+     */
+    public static function current_types(): array
     {
         if (!is_singular()) {
-            return null;
+            return [];
         }
 
         $post_id = (int) get_queried_object_id();
 
         if ($post_id <= 0) {
-            return null;
+            return [];
         }
 
-        $config = self::get($post_id);
-
-        return $config['type'] ?? null;
+        return array_values(array_unique(array_column(self::all($post_id), 'type')));
     }
 
     /**
-     * Whether the editor configuration replaces an automatic provider for the current request
+     * First type configured for the current singular request
+     *
+     * @return string|null
+     */
+    public static function current_type(): ?string
+    {
+        return self::current_types()[0] ?? null;
+    }
+
+    /**
+     * Whether an editor configuration replaces an automatic provider for the current request
      *
      * @param string ...$types Schema.org types produced by the automatic provider.
      *
@@ -369,9 +476,7 @@ final class SchemaCatalog
      */
     public static function overrides(string ...$types): bool
     {
-        $current = self::current_type();
-
-        return $current !== null && in_array($current, $types, true);
+        return array_intersect(self::current_types(), $types) !== [];
     }
 
     /**
@@ -388,9 +493,9 @@ final class SchemaCatalog
     {
         return array_merge(
             [
-                'key'      => $key,
-                'label'    => $label,
-                'type'     => $type,
+                'key' => $key,
+                'label' => $label,
+                'type' => $type,
                 'required' => false,
             ],
             $extra,
@@ -411,9 +516,9 @@ final class SchemaCatalog
 
         foreach ($fields as $field) {
             $key = (string) $field['key'];
-            $raw = $input[ $key ] ?? null;
+            $raw = $input[$key] ?? null;
 
-            $clean[ $key ] = self::sanitize_value($field, $raw);
+            $clean[$key] = self::sanitize_value($field, $raw);
         }
 
         return $clean;
@@ -445,9 +550,32 @@ final class SchemaCatalog
 
         $text = (string) $value;
 
+        // A value with a %%variable%% is kept as typed (tags stripped) and resolved when the schema is printed:
+        // sanitize_text_field() would turn `%%date.year%%` into `%te.year%%`, and a URL or a number is only
+        // checked once the variable has its value.
+        if (
+            self::has_variable($text) &&
+            in_array($type, ['text', 'textarea', 'url', 'number', 'date', 'datetime'], true)
+        ) {
+            $clean = wp_kses($text, []);
+            $clean = $type === 'textarea' ? $clean : (string) preg_replace('/\s+/u', ' ', $clean);
+
+            return mb_substr(trim($clean), 0, self::max_length($field, $type));
+        }
+
         switch ($type) {
+            case 'json':
+                // A JSON document kept as typed (sanitize_textarea_field() would strip its %20 and its tags):
+                // only valid JSON survives, tags removed, and %%variables%% stay in its strings.
+                $json = trim(wp_kses($text, []));
+                json_decode($json);
+
+                return $json !== '' && json_last_error() === JSON_ERROR_NONE
+                    ? mb_substr($json, 0, self::max_length($field, $type))
+                    : '';
+
             case 'textarea':
-                return mb_substr(sanitize_textarea_field($text), 0, self::MAX_TEXTAREA);
+                return mb_substr(sanitize_textarea_field($text), 0, self::max_length($field, $type));
 
             case 'url':
                 return esc_url_raw(trim($text), ['http', 'https']);
@@ -471,8 +599,33 @@ final class SchemaCatalog
                 return array_key_exists($text, $options) ? $text : '';
 
             default:
-                return mb_substr(sanitize_text_field($text), 0, self::MAX_TEXT);
+                return mb_substr(sanitize_text_field($text), 0, self::max_length($field, $type));
         }
+    }
+
+    /**
+     * Whether a text holds a %%variable%% of the meta engine
+     *
+     * @param string $text Text.
+     *
+     * @since 2.2.0
+     */
+    public static function has_variable(string $text): bool
+    {
+        return preg_match('/%%[A-Za-z0-9_]+(?:[.:][^%\s]+)?%%/', $text) === 1;
+    }
+
+    /**
+     * Longest value a field keeps
+     *
+     * @param array<string, mixed> $field Field definition (an optional `max` raises or lowers the default).
+     * @param string $type Field type.
+     */
+    private static function max_length(array $field, string $type): int
+    {
+        $default = $type === 'json' ? 50000 : ($type === 'textarea' ? self::MAX_TEXTAREA : self::MAX_TEXT);
+
+        return isset($field['max']) && is_int($field['max']) && $field['max'] > 0 ? $field['max'] : $default;
     }
 
     /**
@@ -528,7 +681,7 @@ final class SchemaCatalog
         }
 
         $sub_fields = isset($field['fields']) && is_array($field['fields']) ? $field['fields'] : [];
-        $rows       = [];
+        $rows = [];
 
         foreach ($value as $row) {
             if (!is_array($row)) {
@@ -560,8 +713,8 @@ final class SchemaCatalog
      */
     private static function valid_date(string $value): bool
     {
-        return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m) === 1
-            && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
+        return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m) === 1 &&
+            checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
     }
 
     /**

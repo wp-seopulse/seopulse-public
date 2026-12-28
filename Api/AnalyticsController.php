@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace SEOPulse\Api;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Abstracts\RestController;
@@ -59,13 +59,9 @@ class AnalyticsController extends RestController
     /** ADM-01: delegable with seopulse_manage_analytics. */
 
     protected function capabilityArea(): string
-
     {
-
         return 'analytics';
-
     }
-
 
     /**
      * Register REST routes
@@ -77,30 +73,22 @@ class AnalyticsController extends RestController
         $this->register_consent_log_routes();
 
         // GET /seopulse/v1/analytics/settings
-        register_rest_route(
-            $this->namespace,
-            '/' . $this->rest_base . '/settings',
+        register_rest_route($this->namespace, '/' . $this->rest_base . '/settings', [
             [
-                [
-                    'methods'             => 'GET',
-                    'callback'            => [$this, 'get_settings'],
-                    'permission_callback' => [$this, 'check_admin_permissions'],
-                ],
+                'methods' => 'GET',
+                'callback' => [$this, 'get_settings'],
+                'permission_callback' => [$this, 'check_admin_permissions'],
             ],
-        );
+        ]);
 
         // POST /seopulse/v1/analytics/settings
-        register_rest_route(
-            $this->namespace,
-            '/' . $this->rest_base . '/settings',
+        register_rest_route($this->namespace, '/' . $this->rest_base . '/settings', [
             [
-                [
-                    'methods'             => 'POST',
-                    'callback'            => [$this, 'update_settings'],
-                    'permission_callback' => [$this, 'check_admin_permissions'],
-                ],
+                'methods' => 'POST',
+                'callback' => [$this, 'update_settings'],
+                'permission_callback' => [$this, 'check_admin_permissions'],
             ],
-        );
+        ]);
     }
 
     /**
@@ -110,34 +98,27 @@ class AnalyticsController extends RestController
      */
     private function register_consent_log_routes(): void
     {
-        // POST /seopulse/v1/analytics/consent — public by design: the banner runs for anonymous visitors on cached pages (no nonce).
+        // POST /seopulse/v1/analytics/consent — public by design: the banner runs for anonymous visitors on cached
+        // pages (no nonce).
         // The handler validates the payload strictly, rate-limits and only stores when logging is enabled.
-        register_rest_route(
-            $this->namespace,
-            '/' . $this->rest_base . '/consent',
-            [
-                'methods'             => 'POST',
-                'callback'            => [$this, 'log_consent'],
-                'permission_callback' => '__return_true',
-            ],
-        );
+        register_rest_route($this->namespace, '/' . $this->rest_base . '/consent', [
+            'methods' => 'POST',
+            'callback' => [$this, 'log_consent'],
+            'permission_callback' => '__return_true',
+        ]);
 
-        register_rest_route(
-            $this->namespace,
-            '/' . $this->rest_base . '/consent-log',
+        register_rest_route($this->namespace, '/' . $this->rest_base . '/consent-log', [
             [
-                [
-                    'methods'             => 'GET',
-                    'callback'            => [$this, 'get_consent_log'],
-                    'permission_callback' => [$this, 'check_admin_permissions'],
-                ],
-                [
-                    'methods'             => 'DELETE',
-                    'callback'            => [$this, 'delete_consent_log'],
-                    'permission_callback' => [$this, 'check_admin_permissions'],
-                ],
+                'methods' => 'GET',
+                'callback' => [$this, 'get_consent_log'],
+                'permission_callback' => [$this, 'check_admin_permissions'],
             ],
-        );
+            [
+                'methods' => 'DELETE',
+                'callback' => [$this, 'delete_consent_log'],
+                'permission_callback' => [$this, 'check_admin_permissions'],
+            ],
+        ]);
     }
 
     /**
@@ -184,12 +165,12 @@ class AnalyticsController extends RestController
     public function get_consent_log(WP_REST_Request $request): WP_REST_Response
     {
         $per_page = max(1, min(1000, (int) ($request->get_param('per_page') ?: 50)));
-        $page     = max(1, (int) ($request->get_param('page') ?: 1));
-        $rows     = ConsentLog::recent($per_page, ($page - 1) * $per_page);
+        $page = max(1, (int) ($request->get_param('page') ?: 1));
+        $rows = ConsentLog::recent($per_page, ($page - 1) * $per_page);
 
         $data = [
             'total' => ConsentLog::count(),
-            'rows'  => $rows,
+            'rows' => $rows,
         ];
 
         if ($request->get_param('format') === 'csv') {
@@ -234,10 +215,7 @@ class AnalyticsController extends RestController
         $params = $request->get_json_params();
 
         if (empty($params)) {
-            return $this->error(
-                __('No settings data provided.', 'seopulse'),
-                400,
-            );
+            return $this->error(__('No settings data provided.', 'seopulse'), 400);
         }
 
         $this->consentManager->saveSettings($params);
@@ -245,11 +223,9 @@ class AnalyticsController extends RestController
         // Return the saved settings
         $settings = $this->consentManager->getSettings();
 
-        return $this->success(
-            [
-                'settings' => $settings,
-                'message'  => __('Settings saved successfully.', 'seopulse'),
-            ],
-        );
+        return $this->success([
+            'settings' => $settings,
+            'message' => __('Settings saved successfully.', 'seopulse'),
+        ]);
     }
 }

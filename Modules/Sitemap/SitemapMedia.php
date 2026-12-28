@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Sitemap;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Cache\ObjectCache;
@@ -26,9 +26,9 @@ final class SitemapMedia
     public const VIDEO_POSTS_PER_PAGE = 200;
 
     private const VIDEO_EXTENSIONS = ['mp4', 'm4v', 'webm', 'mov', 'ogv', 'mpg', 'mpeg', 'avi', 'wmv', 'flv'];
-    private const YOUTUBE_PATTERN  = '~(?:youtube(?:-nocookie)?\.com/(?:embed/|v/|watch\?(?:[^"\'\s<>]*?[&;])?v=)|youtu\.be/)([A-Za-z0-9_-]{11})~i';
-    private const VIMEO_PATTERN    = '~vimeo\.com/(?:video/|channels/[^/"\'\s]+/|groups/[^/"\'\s]+/videos/)?(\d{6,12})~i';
-    private const VIDEO_MARKERS    = ['youtube.com', 'youtu.be', 'vimeo.com', '<video', 'wp:video', '[video'];
+    private const YOUTUBE_PATTERN = '~(?:youtube(?:-nocookie)?\.com/(?:embed/|v/|watch\?(?:[^"\'\s<>]*?[&;])?v=)|youtu\.be/)([A-Za-z0-9_-]{11})~i';
+    private const VIMEO_PATTERN = '~vimeo\.com/(?:video/|channels/[^/"\'\s]+/|groups/[^/"\'\s]+/videos/)?(\d{6,12})~i';
+    private const VIDEO_MARKERS = ['youtube.com', 'youtu.be', 'vimeo.com', '<video', 'wp:video', '[video'];
 
     /**
      * Images of a post: featured image, WooCommerce gallery, content images (including lazy-loaded) and galleries.
@@ -38,10 +38,10 @@ final class SitemapMedia
     public function images(WP_Post $post): array
     {
         $images = [];
-        $add    = function (string $url, int $attachment_id = 0) use (&$images): void {
+        $add = function (string $url, int $attachment_id = 0) use (&$images): void {
             $url = $this->absoluteUrl($url);
 
-            if ($url === '' || isset($images[ $url ])) {
+            if ($url === '' || isset($images[$url])) {
                 return;
             }
 
@@ -54,9 +54,9 @@ final class SitemapMedia
                 return;
             }
 
-            $images[ $url ] = [
-                'loc'     => $url,
-                'title'   => $attachment_id ? get_the_title($attachment_id) : '',
+            $images[$url] = [
+                'loc' => $url,
+                'title' => $attachment_id ? get_the_title($attachment_id) : '',
                 'caption' => $attachment_id ? (string) wp_get_attachment_caption($attachment_id) : '',
             ];
         };
@@ -114,12 +114,12 @@ final class SitemapMedia
     public function videos(WP_Post $post): array
     {
         $content = $post->post_content;
-        $videos  = [];
+        $videos = [];
 
         if (preg_match_all(self::YOUTUBE_PATTERN, $content, $m)) {
             foreach (array_unique($m[1]) as $id) {
-                $videos[ 'yt:' . $id ] = [
-                    'player_loc'    => 'https://www.youtube.com/embed/' . $id,
+                $videos['yt:' . $id] = [
+                    'player_loc' => 'https://www.youtube.com/embed/' . $id,
                     'thumbnail_loc' => 'https://i.ytimg.com/vi/' . $id . '/hqdefault.jpg',
                 ];
             }
@@ -133,10 +133,10 @@ final class SitemapMedia
                     continue;
                 }
 
-                $videos[ 'vm:' . $id ] = [
-                    'player_loc'    => 'https://player.vimeo.com/video/' . $id,
+                $videos['vm:' . $id] = [
+                    'player_loc' => 'https://player.vimeo.com/video/' . $id,
                     'thumbnail_loc' => $info['thumbnail'],
-                    'duration'      => $info['duration'],
+                    'duration' => $info['duration'],
                 ];
             }
         }
@@ -148,10 +148,10 @@ final class SitemapMedia
                 continue;
             }
 
-            $videos[ 'file:' . $file['src'] ] = [
-                'content_loc'   => $file['src'],
+            $videos['file:' . $file['src']] = [
+                'content_loc' => $file['src'],
                 'thumbnail_loc' => $this->absoluteUrl($thumbnail),
-                'duration'      => $this->attachmentDuration($file['src']),
+                'duration' => $this->attachmentDuration($file['src']),
             ];
         }
 
@@ -160,8 +160,8 @@ final class SitemapMedia
         }
 
         $shared = [
-            'title'            => $this->limit(wp_strip_all_tags(get_the_title($post)), 100),
-            'description'      => $this->description($post),
+            'title' => $this->limit(wp_strip_all_tags(get_the_title($post)), 100),
+            'description' => $this->description($post),
             'publication_date' => (string) get_post_time('c', true, $post),
         ];
 
@@ -219,7 +219,14 @@ final class SitemapMedia
         $params[] = max(0, $paged - 1) * self::VIDEO_POSTS_PER_PAGE;
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-        $ids = $wpdb->get_col($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE {$where} ORDER BY post_modified_gmt DESC, ID DESC LIMIT %d OFFSET %d", ...$params));
+        // phpcs:disable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and fixed SQL fragments only; values go through prepare().
+        $ids = $wpdb->get_col(
+            $wpdb->prepare(
+                "SELECT ID FROM {$wpdb->posts} WHERE {$where} ORDER BY post_modified_gmt DESC, ID DESC LIMIT %d OFFSET %d",
+                ...$params,
+            ),
+        );
+        // phpcs:enable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
         return array_map('intval', $ids);
     }
@@ -232,16 +239,19 @@ final class SitemapMedia
     {
         global $wpdb;
 
-        $likes  = array_fill(0, count(self::VIDEO_MARKERS), 'post_content LIKE %s');
+        $likes = array_fill(0, count(self::VIDEO_MARKERS), 'post_content LIKE %s');
         $params = array_values($post_types);
 
         foreach (self::VIDEO_MARKERS as $marker) {
             $params[] = '%' . $wpdb->esc_like($marker) . '%';
         }
 
-        $where = "post_status = 'publish' AND post_password = '' AND post_type IN ("
-            . implode(',', array_fill(0, count($post_types), '%s'))
-            . ') AND (' . implode(' OR ', $likes) . ')';
+        $where =
+            "post_status = 'publish' AND post_password = '' AND post_type IN (" .
+            implode(',', array_fill(0, count($post_types), '%s')) .
+            ') AND (' .
+            implode(' OR ', $likes) .
+            ')';
 
         return [$where, $params];
     }
@@ -252,19 +262,19 @@ final class SitemapMedia
     private function selfHosted(string $content): array
     {
         $files = [];
-        $add   = function (string $src, string $poster) use (&$files): void {
+        $add = function (string $src, string $poster) use (&$files): void {
             $src = $this->absoluteUrl($src);
             $ext = strtolower((string) pathinfo((string) wp_parse_url($src, PHP_URL_PATH), PATHINFO_EXTENSION));
 
             if ($src !== '' && in_array($ext, self::VIDEO_EXTENSIONS, true)) {
-                $files[ $src ] = ['src' => $src, 'poster' => $poster !== '' ? $this->absoluteUrl($poster) : ''];
+                $files[$src] = ['src' => $src, 'poster' => $poster !== '' ? $this->absoluteUrl($poster) : ''];
             }
         };
 
         if (preg_match_all('~<video\b([^>]*)>(.*?)</video>~is', $content, $m, PREG_SET_ORDER)) {
             foreach ($m as $match) {
                 $poster = $this->attribute($match[1], ['poster']);
-                $src    = $this->attribute($match[1], ['src']);
+                $src = $this->attribute($match[1], ['src']);
 
                 if ($src === '' && preg_match('~<source\b[^>]*>~i', $match[2], $source)) {
                     $src = $this->attribute($source[0], ['src']);
@@ -280,8 +290,8 @@ final class SitemapMedia
                 $atts = is_array($atts) ? $atts : [];
 
                 foreach (array_merge(['src'], self::VIDEO_EXTENSIONS) as $key) {
-                    if (!empty($atts[ $key ]) && is_string($atts[ $key ])) {
-                        $add($atts[ $key ], isset($atts['poster']) && is_string($atts['poster']) ? $atts['poster'] : '');
+                    if (!empty($atts[$key]) && is_string($atts[$key])) {
+                        $add($atts[$key], isset($atts['poster']) && is_string($atts['poster']) ? $atts['poster'] : '');
                         break;
                     }
                 }
@@ -296,25 +306,24 @@ final class SitemapMedia
      */
     private function vimeoInfo(string $id): array
     {
-        $key    = 'vimeo_' . $id;
+        $key = 'vimeo_' . $id;
         $cached = ObjectCache::get($key, 'images');
 
         if (is_array($cached) && isset($cached['thumbnail'], $cached['duration'])) {
             return $cached;
         }
 
-        $info     = ['thumbnail' => '', 'duration' => 0];
-        $response = wp_remote_get(
-            'https://vimeo.com/api/oembed.json?url=' . rawurlencode('https://vimeo.com/' . $id),
-            ['timeout' => 3],
-        );
+        $info = ['thumbnail' => '', 'duration' => 0];
+        $response = wp_remote_get('https://vimeo.com/api/oembed.json?url=' . rawurlencode('https://vimeo.com/' . $id), [
+            'timeout' => 3,
+        ]);
 
         if (!is_wp_error($response) && wp_remote_retrieve_response_code($response) === 200) {
             $data = json_decode(wp_remote_retrieve_body($response), true);
 
             if (is_array($data) && !empty($data['thumbnail_url']) && is_string($data['thumbnail_url'])) {
                 $info['thumbnail'] = esc_url_raw($data['thumbnail_url']);
-                $info['duration']  = isset($data['duration']) ? absint($data['duration']) : 0;
+                $info['duration'] = isset($data['duration']) ? absint($data['duration']) : 0;
             }
         }
 
@@ -340,13 +349,19 @@ final class SitemapMedia
     {
         $seo = get_post_meta($post->ID, '_seopulse_meta_seo', true);
 
-        if (is_array($seo) && !empty($seo['description']) && is_string($seo['description']) && !str_contains($seo['description'], '%%')) {
+        if (
+            is_array($seo) &&
+            !empty($seo['description']) &&
+            is_string($seo['description']) &&
+            !str_contains($seo['description'], '%%')
+        ) {
             return $this->limit(wp_strip_all_tags($seo['description']), 2048);
         }
 
-        $text = $post->post_excerpt !== ''
-            ? $post->post_excerpt
-            : wp_strip_all_tags(strip_shortcodes(excerpt_remove_blocks($post->post_content)));
+        $text =
+            $post->post_excerpt !== ''
+                ? $post->post_excerpt
+                : wp_strip_all_tags(strip_shortcodes(excerpt_remove_blocks($post->post_content)));
         $text = trim((string) preg_replace(['~https?://\S+~', '/\s+/u'], ['', ' '], $text));
 
         return $this->limit($text !== '' ? $text : get_the_title($post), 2048);
@@ -388,7 +403,10 @@ final class SitemapMedia
     private function attribute(string $tag, array $names): string
     {
         foreach ($names as $name) {
-            if (preg_match('/\b' . preg_quote($name, '/') . '\s*=\s*(["\'])(.*?)\1/is', $tag, $m) && trim($m[2]) !== '') {
+            if (
+                preg_match('/\b' . preg_quote($name, '/') . '\s*=\s*(["\'])(.*?)\1/is', $tag, $m) &&
+                trim($m[2]) !== ''
+            ) {
                 return html_entity_decode(trim($m[2]), ENT_QUOTES);
             }
         }

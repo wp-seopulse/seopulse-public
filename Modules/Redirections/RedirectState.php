@@ -6,7 +6,7 @@ namespace SEOPulse\Modules\Redirections;
 
 use SEOPulse\Core\Cache\ObjectCache;
 
-defined('ABSPATH') || exit;
+defined('ABSPATH') || exit();
 
 /**
  * Tiny, autoloaded snapshot of the redirect rules, read on every front-end request.
@@ -29,7 +29,7 @@ final class RedirectState
 {
     public const OPTION = 'seopulse_redirects_state';
 
-    private const TTL_READY   = 43200;
+    private const TTL_READY = 43200;
     private const TTL_MISSING = 300;
 
     /** @var array{t: bool, e: bool, n: bool, p: int, ts: int}|null */
@@ -106,7 +106,7 @@ final class RedirectState
 
         $ttl = !empty($stored['t']) ? self::TTL_READY : self::TTL_MISSING;
 
-        return (time() - (int) $stored['ts']) < $ttl;
+        return time() - (int) $stored['ts'] < $ttl;
     }
 
     /**
@@ -127,12 +127,14 @@ final class RedirectState
             $state['e'] = (bool) $wpdb->get_var(
                 $wpdb->prepare("SELECT 1 FROM `{$table}` WHERE match_type = 'exact' AND status = %s LIMIT 1", 'active'),
             );
-            $state['n'] = $state['e'] && (bool) $wpdb->get_var(
-                $wpdb->prepare(
-                    "SELECT 1 FROM `{$table}` WHERE match_type = 'exact' AND ignore_case = 1 AND status = %s LIMIT 1",
-                    'active',
-                ),
-            );
+            $state['n'] =
+                $state['e'] &&
+                (bool) $wpdb->get_var(
+                    $wpdb->prepare(
+                        "SELECT 1 FROM `{$table}` WHERE match_type = 'exact' AND ignore_case = 1 AND status = %s LIMIT 1",
+                        'active',
+                    ),
+                );
             $state['p'] = (int) $wpdb->get_var(
                 $wpdb->prepare(
                     "SELECT COUNT(*) FROM `{$table}` WHERE match_type IN ('contains','starts_with','ends_with','regex') AND status = %s",

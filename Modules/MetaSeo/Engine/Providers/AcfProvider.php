@@ -39,22 +39,45 @@ final class AcfProvider implements VariableProviderInterface
         }
 
         $postId = $context->getPost()?->ID;
+        $public = $context->getExtra('public_output') === true;
 
-        // Support dot notation for grouped fields: "group.subfield"
-        if (str_contains($variable, '.')) {
-            [$group, $field] = explode('.', $variable, 2);
-            $groupValue      = get_field($group, $postId);
+        // Dot notation for grouped fields: "group.subfield"
+        [$name, $sub] = str_contains($variable, '.') ? explode('.', $variable, 2) : [$variable, null];
 
-            if (is_array($groupValue) && isset($groupValue[ $field ])) {
-                return $this->toString($groupValue[ $field ]);
-            }
-
+        // get_field() falls back to the raw post meta: protected keys and password fields stay private.
+        if ($public && (is_protected_meta($name, 'post') || $this->isPassword($name, $sub, $postId))) {
             return null;
         }
 
-        $value = get_field($variable, $postId);
+        $value = get_field($name, $postId);
 
-        return $this->toString($value);
+        if (null !== $sub) {
+            return is_array($value) && isset($value[ $sub ]) ? $this->toString($value[ $sub ], $public) : null;
+        }
+
+        return $this->toString($value, $public);
+    }
+
+    private function isPassword(string $name, ?string $sub, ?int $postId): bool
+    {
+        if (!function_exists('get_field_object')) {
+            return false;
+        }
+
+        $field = get_field_object($name, $postId, false, false);
+        if (!is_array($field)) {
+            return false;
+        }
+
+        if (null !== $sub) {
+            foreach ((array) ($field['sub_fields'] ?? []) as $child) {
+                if (($child['name'] ?? '') === $sub) {
+                    return 'password' === ($child['type'] ?? '');
+                }
+            }
+        }
+
+        return 'password' === ($field['type'] ?? '');
     }
 
     public function getDefinitions(): array
@@ -82,8 +105,14 @@ final class AcfProvider implements VariableProviderInterface
                 }
 
                 foreach ($fields as $field) {
+                    // Layout fields have no name; protected and password fields are never printed.
+                    $name = (string) ($field['name'] ?? '');
+                    if ('' === $name || str_starts_with($name, '_') || 'password' === ($field['type'] ?? '')) {
+                        continue;
+                    }
+
                     $definitions[] = new VariableDefinition(
-                        (string) ($field['name'] ?? ''),
+                        $name,
                         ($field['label'] ?? '') . ' (' . ($group['title'] ?? '') . ')',
                         '',
                         'acf',
@@ -98,8 +127,11 @@ final class AcfProvider implements VariableProviderInterface
 
     /**
      * Coerce an ACF value to a string.
+     *
+     * The user, image or link return formats give arrays or objects: only the part meant to be shown is kept,
+     * so a user field never prints the e-mail address and login that come with it.
      */
-    private function toString(mixed $value): ?string
+    private function toString(mixed $value, bool $public = false): ?string
     {
         if (is_string($value)) {
             return $value;
@@ -110,10 +142,29 @@ final class AcfProvider implements VariableProviderInterface
         if (is_bool($value)) {
             return $value ? 'true' : '';
         }
+        if ($value instanceof \WP_Post) {
+            return !$public || is_post_publicly_viewable($value) ? (string) $value->post_title : '';
+        }
+        if ($value instanceof \WP_Term) {
+            return (string) $value->name;
+        }
+        if ($value instanceof \WP_User) {
+            return (string) $value->display_name;
+        }
         if (is_array($value)) {
+            if (isset($value['user_email']) || isset($value['user_nicename'])) {
+                return (string) ($value['display_name'] ?? '');
+            }
+            if (isset($value['url']) && is_string($value['url'])) {
+                return $value['url'];
+            }
+            if (array_key_exists('value', $value) && array_key_exists('label', $value)) {
+                return (string) $value['label'];
+            }
+
             $flat = array_filter(
-                array_map(fn ($v) => $this->toString($v), $value),
-                static fn ($v) => $v !== null,
+                array_map(fn ($v) => $this->toString($v, $public), $value),
+                static fn ($v) => $v !== null && $v !== '',
             );
 
             return implode(', ', $flat);

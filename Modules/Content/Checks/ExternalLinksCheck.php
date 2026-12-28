@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content\Checks;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\Content\CheckResult;
@@ -31,7 +31,7 @@ class ExternalLinksCheck implements ContentCheck
     {
         preg_match_all('/<a[^>]+href=["\']([^"\']+)["\'][^>]*>/is', $context->content, $linkMatches);
 
-        $homeUrl       = home_url();
+        $homeUrl = home_url();
         $externalLinks = 0;
 
         foreach ($linkMatches[1] as $url) {
@@ -50,10 +50,10 @@ class ExternalLinksCheck implements ContentCheck
                 [],
                 [
                     [
-                        'type'             => 'external_links',
-                        'priority'         => 'low',
-                        'message'          => __('Your content has no external links.', 'seopulse'),
-                        'action'           => __('Link to authoritative external sources to add credibility', 'seopulse'),
+                        'type' => 'external_links',
+                        'priority' => 'low',
+                        'message' => __('Your content has no external links.', 'seopulse'),
+                        'action' => __('Link to authoritative external sources to add credibility', 'seopulse'),
                         'estimated_impact' => 3,
                     ],
                 ],

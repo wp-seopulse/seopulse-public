@@ -23,7 +23,7 @@ use SEOPulse\Services\CacheManager;
 use SEOPulse\Services\ScoreCalculator;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class FirstAudit
@@ -44,16 +44,16 @@ final class FirstAudit
      */
     public static function run(bool $refresh = false): array
     {
-        $ids        = self::page_ids(self::MAX_PAGES);
+        $ids = self::page_ids(self::MAX_PAGES);
         $calculator = new ScoreCalculator();
-        $cache      = new CacheManager();
-        $front_id   = (int) get_option('page_on_front');
-        $analyses   = [];
+        $cache = new CacheManager();
+        $front_id = (int) get_option('page_on_front');
+        $analyses = [];
 
         foreach ($ids as $id) {
             $post = get_post($id);
 
-            if (!$post instanceof \WP_Post) {
+            if (!($post instanceof \WP_Post)) {
                 continue;
             }
 
@@ -69,11 +69,11 @@ final class FirstAudit
             }
 
             $analyses[] = [
-                'id'       => $id,
-                'title'    => wp_strip_all_tags(get_the_title($post)) ?: __('(no title)', 'seopulse'),
-                'url'      => (string) get_permalink($post),
-                'editUrl'  => (string) get_edit_post_link($id, 'raw'),
-                'isHome'   => $id === $front_id,
+                'id' => $id,
+                'title' => wp_strip_all_tags(get_the_title($post)) ?: __('(no title)', 'seopulse'),
+                'url' => (string) get_permalink($post),
+                'editUrl' => (string) get_edit_post_link($id, 'raw'),
+                'isHome' => $id === $front_id,
                 'analysis' => $analysis,
             ];
         }
@@ -94,7 +94,7 @@ final class FirstAudit
      */
     public static function page_ids(int $limit): array
     {
-        $ids      = [];
+        $ids = [];
         $front_id = (int) get_option('page_on_front');
 
         if ($front_id > 0 && get_post_status($front_id) === 'publish') {
@@ -102,19 +102,17 @@ final class FirstAudit
         }
 
         $types = array_values(array_diff(get_post_types(['public' => true]), ['attachment']));
-        $posts = get_posts(
-            [
-                'post_type'        => $types,
-                'post_status'      => 'publish',
-                'posts_per_page'   => $limit,
-                'orderby'          => 'modified',
-                'order'            => 'DESC',
-                'fields'           => 'ids',
-                'post__not_in'     => $ids,
-                'no_found_rows'    => true,
-                'suppress_filters' => false,
-            ],
-        );
+        $posts = get_posts([
+            'post_type' => $types,
+            'post_status' => 'publish',
+            'posts_per_page' => $limit,
+            'orderby' => 'modified',
+            'order' => 'DESC',
+            'fields' => 'ids',
+            'post__not_in' => $ids,
+            'no_found_rows' => true,
+            'suppress_filters' => false,
+        ]);
 
         return array_slice(array_merge($ids, array_map('intval', $posts)), 0, $limit);
     }
@@ -122,7 +120,8 @@ final class FirstAudit
     /**
      * Turns the analyses into the summary the wizard shows.
      *
-     * @param list<array<string, mixed>> $analyses Each: id, title, url, editUrl, isHome, analysis (ScoreCalculator result).
+     * @param list<array<string, mixed>> $analyses Each: id, title, url, editUrl, isHome, analysis (ScoreCalculator
+     *     result).
      * @param int                        $selected How many pages were meant to be analysed.
      * @param array<string, int|float>   $thresholds Minimum score of each level.
      * @return array{
@@ -132,24 +131,24 @@ final class FirstAudit
      */
     public static function summarize(array $analyses, int $selected, array $thresholds): array
     {
-        $pages   = [];
-        $fixes   = [];
+        $pages = [];
+        $fixes = [];
         $counted = []; // type => [page id => true]: a fix counts once per page.
-        $sum     = 0;
+        $sum = 0;
 
         foreach ($analyses as $row) {
             $analysis = (array) ($row['analysis'] ?? []);
-            $score    = max(0, min(100, (int) ($analysis['total_score'] ?? 0)));
-            $sum     += $score;
+            $score = max(0, min(100, (int) ($analysis['total_score'] ?? 0)));
+            $sum += $score;
 
             $pages[] = [
-                'id'      => (int) $row['id'],
-                'title'   => (string) $row['title'],
-                'url'     => (string) $row['url'],
+                'id' => (int) $row['id'],
+                'title' => (string) $row['title'],
+                'url' => (string) $row['url'],
                 'editUrl' => (string) $row['editUrl'],
-                'isHome'  => !empty($row['isHome']),
-                'score'   => $score,
-                'level'   => ScoreCalculator::level_for($score, $thresholds),
+                'isHome' => !empty($row['isHome']),
+                'score' => $score,
+                'level' => ScoreCalculator::level_for($score, $thresholds),
             ];
 
             $recs = (array) ($analysis['recommendations'] ?? []);
@@ -159,56 +158,53 @@ final class FirstAudit
                     continue;
                 }
 
-                $type     = (string) $rec['type'];
+                $type = (string) $rec['type'];
                 $priority = (string) ($rec['priority'] ?? 'low');
-                $impact   = (int) ($rec['estimated_impact'] ?? 0);
+                $impact = (int) ($rec['estimated_impact'] ?? 0);
 
-                if (!isset($fixes[ $type ])) {
-                    $fixes[ $type ] = [
-                        'type'     => $type,
-                        'message'  => wp_strip_all_tags((string) $rec['message']),
-                        'action'   => wp_strip_all_tags((string) ($rec['action'] ?? '')),
+                if (!isset($fixes[$type])) {
+                    $fixes[$type] = [
+                        'type' => $type,
+                        'message' => wp_strip_all_tags((string) $rec['message']),
+                        'action' => wp_strip_all_tags((string) ($rec['action'] ?? '')),
                         'priority' => $priority,
-                        'impact'   => $impact,
-                        'pages'    => 0,
+                        'impact' => $impact,
+                        'pages' => 0,
                     ];
                 }
 
-                if (!isset($counted[ $type ][ (int) $row['id'] ])) {
-                    $counted[ $type ][ (int) $row['id'] ] = true;
-                    ++$fixes[ $type ]['pages'];
+                if (!isset($counted[$type][(int) $row['id']])) {
+                    $counted[$type][(int) $row['id']] = true;
+                    ++$fixes[$type]['pages'];
                 }
 
-                $fixes[ $type ]['impact'] = max($fixes[ $type ]['impact'], $impact);
+                $fixes[$type]['impact'] = max($fixes[$type]['impact'], $impact);
 
-                if ((self::PRIORITY_RANK[ $priority ] ?? 0) > (self::PRIORITY_RANK[ $fixes[ $type ]['priority'] ] ?? 0)) {
-                    $fixes[ $type ]['priority'] = $priority;
+                if ((self::PRIORITY_RANK[$priority] ?? 0) > (self::PRIORITY_RANK[$fixes[$type]['priority']] ?? 0)) {
+                    $fixes[$type]['priority'] = $priority;
                 }
             }
         }
 
         $analyzed = count($pages);
-        $average  = $analyzed > 0 ? (int) round($sum / $analyzed) : null;
+        $average = $analyzed > 0 ? (int) round($sum / $analyzed) : null;
 
         $fixes = array_values($fixes);
         usort(
             $fixes,
-            static fn (array $a, array $b): int => [
-                self::PRIORITY_RANK[ $b['priority'] ] ?? 0,
+            static fn(array $a, array $b): int => [
+                self::PRIORITY_RANK[$b['priority']] ?? 0,
                 $b['pages'] * $b['impact'],
-            ] <=> [
-                self::PRIORITY_RANK[ $a['priority'] ] ?? 0,
-                $a['pages'] * $a['impact'],
-            ],
+            ] <=> [self::PRIORITY_RANK[$a['priority']] ?? 0, $a['pages'] * $a['impact']],
         );
 
         return [
-            'average'  => $average,
-            'level'    => $average === null ? 'poor' : ScoreCalculator::level_for((float) $average, $thresholds),
+            'average' => $average,
+            'level' => $average === null ? 'poor' : ScoreCalculator::level_for((float) $average, $thresholds),
             'analyzed' => $analyzed,
             'selected' => $selected,
-            'pages'    => $pages,
-            'fixes'    => array_slice($fixes, 0, self::MAX_FIXES),
+            'pages' => $pages,
+            'fixes' => array_slice($fixes, 0, self::MAX_FIXES),
         ];
     }
 }

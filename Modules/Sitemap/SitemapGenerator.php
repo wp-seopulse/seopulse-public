@@ -129,12 +129,16 @@ class SitemapGenerator
      */
     public function add_rewrite_rules(): void
     {
-        $options        = $this->get_options();
+        $options = $this->get_options();
         $disable_native = !empty($options['disable_wp_core_sitemaps']);
 
         if ($disable_native) {
             add_rewrite_rule('^sitemap\.xml$', 'index.php?seopulse_sitemap=index', 'top');
-            add_rewrite_rule('^sitemap-([^/]+?)-([0-9]+)\.xml$', 'index.php?seopulse_sitemap=$matches[1]&paged=$matches[2]', 'top');
+            add_rewrite_rule(
+                '^sitemap-([^/]+?)-([0-9]+)\.xml$',
+                'index.php?seopulse_sitemap=$matches[1]&paged=$matches[2]',
+                'top',
+            );
             add_rewrite_tag('%seopulse_sitemap%', '([^&]+)');
             add_rewrite_tag('%paged%', '([0-9]+)');
         }
@@ -151,7 +155,7 @@ class SitemapGenerator
      */
     public function handle_sitemap_request(): void
     {
-        $options        = $this->get_options();
+        $options = $this->get_options();
         $disable_native = !empty($options['disable_wp_core_sitemaps']);
 
         if (!$disable_native) {
@@ -165,7 +169,7 @@ class SitemapGenerator
         }
 
         // Security: Validate sitemap type against whitelist
-        $allowed_types   = $this->get_allowed_sitemap_types();
+        $allowed_types = $this->get_allowed_sitemap_types();
         $allowed_types[] = 'index';
 
         if (!in_array($this->split_language((string) $sitemap_type)[0], $allowed_types, true)) {
@@ -181,10 +185,11 @@ class SitemapGenerator
             echo $this->generate_sitemap_index(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         } else {
             $paged = absint(get_query_var('paged', 1));
-            echo $this->generate_sitemap($sitemap_type, $paged); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+            echo $this->generate_sitemap($sitemap_type, $paged);
         }
 
-        exit;
+        exit();
     }
 
     /**
@@ -205,8 +210,9 @@ class SitemapGenerator
         header('X-Content-Type-Options: nosniff');
         // text/plain body: HTML escaping would corrupt directives (&, <, >) and is not an XSS
         // protection here; nosniff prevents the browser from reinterpreting it as HTML.
-        echo $this->get_robots_body(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- text/plain + nosniff.
-        exit;
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- text/plain + nosniff.
+        echo $this->get_robots_body();
+        exit();
     }
 
     /**
@@ -270,13 +276,13 @@ class SitemapGenerator
     public function generate_sitemap_index(): string
     {
         $cache_key = self::CACHE_KEY . '_index';
-        $cached    = ObjectCache::get($cache_key, 'sitemap');
+        $cached = ObjectCache::get($cache_key, 'sitemap');
 
         if (is_string($cached) && $cached !== '' && !$this->is_debug_mode()) {
             return $cached;
         }
 
-        $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         $xml .= $this->get_xsl_processing_instruction();
         $xml .= '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
 
@@ -378,7 +384,13 @@ class SitemapGenerator
             }
         }
         foreach ($url_data['alternates'] ?? [] as $alternate) {
-            $xml .= '  <xhtml:link rel="alternate" hreflang="' . esc_attr($alternate['hreflang']) . '" href="' . esc_url($alternate['url']) . '" />' . "\n";
+            $xml .=
+                '  <xhtml:link rel="alternate" hreflang="' .
+                esc_attr($alternate['hreflang']) .
+                '" href="' .
+                esc_url($alternate['url']) .
+                '" />' .
+                "\n";
         }
 
         $options = $this->get_options();
@@ -455,7 +467,7 @@ class SitemapGenerator
 
         return $packer->getPage(
             $this->iterate_packed_url_data($type),
-            fn (array $url_data): string => $this->render_url_entry($url_data, $type),
+            fn(array $url_data): string => $this->render_url_entry($url_data, $type),
             $header,
             $footer,
             $requested_page,
@@ -502,7 +514,9 @@ class SitemapGenerator
         if ($base_type === 'categories' || $base_type === 'tags' || isset($taxonomies[$base_type])) {
             $taxonomy = $base_type === 'categories' ? 'category' : ($base_type === 'tags' ? 'post_tag' : $base_type);
 
-            return isset($taxonomies[$taxonomy]) ? (int) ceil($this->get_public_term_count($taxonomy, $lang) / self::TERMS_PER_SITEMAP) : 0;
+            return isset($taxonomies[$taxonomy])
+                ? (int) ceil($this->get_public_term_count($taxonomy, $lang) / self::TERMS_PER_SITEMAP)
+                : 0;
         }
 
         $post_type = $base_type === 'posts' ? 'post' : ($base_type === 'pages' ? 'page' : $base_type);
@@ -524,7 +538,7 @@ class SitemapGenerator
         $packer = new SitemapXmlPacker(self::MAX_SITEMAP_XML_BYTES, self::MAX_SITEMAP_URLS);
         $total_pages = $packer->countPages(
             $this->iterate_packed_url_data($type),
-            fn (array $url_data): string => $this->render_url_entry($url_data, $type),
+            fn(array $url_data): string => $this->render_url_entry($url_data, $type),
             $this->get_sitemap_xml_header($type),
             '</urlset>',
         );
@@ -551,7 +565,7 @@ class SitemapGenerator
         }
 
         // No custom content: build the default auto-generated robots.txt.
-        $content  = "User-agent: *\n";
+        $content = "User-agent: *\n";
         $content .= "Disallow: /wp-admin/\n";
         $content .= "Disallow: /wp-includes/\n";
         $content .= "Allow: /wp-admin/admin-ajax.php\n";
@@ -619,7 +633,7 @@ class SitemapGenerator
      */
     private function get_sitemap_url(): string
     {
-        $options        = $this->get_options();
+        $options = $this->get_options();
         $disable_native = !empty($options['disable_wp_core_sitemaps']);
 
         return $disable_native ? home_url('/sitemap.xml') : home_url('/wp-sitemap.xml');
@@ -635,19 +649,17 @@ class SitemapGenerator
         $allowed = ['posts', 'pages', 'categories', 'tags', 'images', 'videos', 'authors'];
 
         // Add custom post types
-        $post_types = get_post_types(
-            [
-                'public'   => true,
-                '_builtin' => false,
-            ],
-        );
+        $post_types = get_post_types([
+            'public' => true,
+            '_builtin' => false,
+        ]);
         foreach ($post_types as $pt) {
             $allowed[] = sanitize_key($pt);
         }
 
         $taxonomies = get_taxonomies(
             [
-                'public'             => true,
+                'public' => true,
                 'publicly_queryable' => true,
             ],
             'names',
@@ -685,9 +697,7 @@ class SitemapGenerator
         foreach ($languages as $lang) {
             foreach ($post_types as $post_type) {
                 $count = $this->get_published_post_count($post_type, (string) $lang);
-                $slug = $post_type === 'post'
-                    ? 'posts'
-                    : ($post_type === 'page' ? 'pages' : sanitize_key($post_type));
+                $slug = $post_type === 'post' ? 'posts' : ($post_type === 'page' ? 'pages' : sanitize_key($post_type));
                 $route = $slug . ($lang !== '' ? '-' . sanitize_key((string) $lang) : '');
                 $pages = $count > 0 ? $this->get_packed_sitemap_page_count($route) : 0;
 
@@ -698,7 +708,9 @@ class SitemapGenerator
 
             // Count the entries that survive indexability and canonical filters.
             foreach ($enabled_taxonomies as $taxonomy => $slug) {
-                $pages = $this->get_packed_sitemap_page_count($slug . ($lang !== '' ? '-' . sanitize_key((string) $lang) : ''));
+                $pages = $this->get_packed_sitemap_page_count(
+                    $slug . ($lang !== '' ? '-' . sanitize_key((string) $lang) : ''),
+                );
 
                 if ($pages > 0) {
                     $this->append_sitemap_pages($sitemaps, $slug, $pages, (string) $lang);
@@ -707,7 +719,9 @@ class SitemapGenerator
 
             // The image sitemap contains page URLs with nested image:image nodes.
             if ($this->is_enabled('images', $options) && in_array('images', $allowed_types, true)) {
-                $pages = $this->get_packed_sitemap_page_count('images' . ($lang !== '' ? '-' . sanitize_key((string) $lang) : ''));
+                $pages = $this->get_packed_sitemap_page_count(
+                    'images' . ($lang !== '' ? '-' . sanitize_key((string) $lang) : ''),
+                );
 
                 if ($pages > 0) {
                     $this->append_sitemap_pages($sitemaps, 'images', $pages, (string) $lang);
@@ -734,10 +748,10 @@ class SitemapGenerator
         $sitemaps = array_values(
             array_filter(
                 $sitemaps,
-                static fn ($sitemap): bool => is_array($sitemap)
-                    && isset($sitemap['loc'])
-                    && is_string($sitemap['loc'])
-                    && $sitemap['loc'] !== '',
+                static fn($sitemap): bool => is_array($sitemap) &&
+                    isset($sitemap['loc']) &&
+                    is_string($sitemap['loc']) &&
+                    $sitemap['loc'] !== '',
             ),
         );
 
@@ -745,18 +759,15 @@ class SitemapGenerator
         // Keep the first occurrence so the index references every child exactly once.
         $seen_locations = [];
         $sitemaps = array_values(
-            array_filter(
-                $sitemaps,
-                static function (array $sitemap) use (&$seen_locations): bool {
-                    $location = $sitemap['loc'];
-                    if (isset($seen_locations[$location])) {
-                        return false;
-                    }
-                    $seen_locations[$location] = true;
+            array_filter($sitemaps, static function (array $sitemap) use (&$seen_locations): bool {
+                $location = $sitemap['loc'];
+                if (isset($seen_locations[$location])) {
+                    return false;
+                }
+                $seen_locations[$location] = true;
 
-                    return true;
-                },
-            ),
+                return true;
+            }),
         );
 
         if (count($sitemaps) > self::MAX_SITEMAP_INDEX_ENTRIES) {
@@ -789,12 +800,12 @@ class SitemapGenerator
     private function get_published_post_count(string $post_type, string $lang = ''): int
     {
         $args = [
-            'post_type'              => $post_type,
-            'post_status'            => 'publish',
-            'has_password'           => false,
-            'posts_per_page'         => 1,
-            'fields'                 => 'ids',
-            'no_found_rows'          => false,
+            'post_type' => $post_type,
+            'post_status' => 'publish',
+            'has_password' => false,
+            'posts_per_page' => 1,
+            'fields' => 'ids',
+            'no_found_rows' => false,
             'update_post_meta_cache' => false,
             'update_post_term_cache' => false,
         ];
@@ -803,30 +814,27 @@ class SitemapGenerator
             $args = array_merge($args, Multilingual::query_args($lang));
         }
 
-        return Multilingual::with_language(
-            $lang,
-            static function () use ($args): int {
-                $query = new \WP_Query($args);
+        return Multilingual::with_language($lang, static function () use ($args): int {
+            $query = new \WP_Query($args);
 
-                return max(0, (int) $query->found_posts);
-            },
-        );
+            return max(0, (int) $query->found_posts);
+        });
     }
 
     /** Count non-empty public terms for one taxonomy and language. */
     private function get_public_term_count(string $taxonomy, string $lang = ''): int
     {
         $args = [
-            'taxonomy'   => $taxonomy,
+            'taxonomy' => $taxonomy,
             'hide_empty' => true,
-            'fields'     => 'count',
+            'fields' => 'count',
         ];
 
         if ($lang !== '') {
             $args = array_merge($args, Multilingual::query_args($lang));
         }
 
-        $count = Multilingual::with_language($lang, static fn () => get_terms($args));
+        $count = Multilingual::with_language($lang, static fn() => get_terms($args));
 
         return is_wp_error($count) ? 0 : max(0, (int) $count);
     }
@@ -846,7 +854,7 @@ class SitemapGenerator
     {
         $taxonomies = get_taxonomies(
             [
-                'public'             => true,
+                'public' => true,
                 'publicly_queryable' => true,
             ],
             'objects',
@@ -858,7 +866,7 @@ class SitemapGenerator
             $slug = match ($name) {
                 'category' => 'categories',
                 'post_tag' => 'tags',
-                default    => sanitize_key($name),
+                default => sanitize_key($name),
             };
 
             if (!$this->is_enabled($name, $options) || !in_array($slug, $allowed_types, true)) {
@@ -966,7 +974,10 @@ class SitemapGenerator
      */
     private function get_post_urls(string $post_type, int $paged, array $options, string $lang = ''): array
     {
-        return Multilingual::with_language($lang, fn (): array => $this->collect_post_urls($post_type, $paged, $options, $lang));
+        return Multilingual::with_language(
+            $lang,
+            fn(): array => $this->collect_post_urls($post_type, $paged, $options, $lang),
+        );
     }
 
     /**
@@ -980,21 +991,21 @@ class SitemapGenerator
      */
     private function collect_post_urls(string $post_type, int $paged, array $options, string $lang): array
     {
-        $urls           = [];
+        $urls = [];
         $posts_per_page = self::POSTS_PER_SITEMAP;
 
         $args = [
-            'post_type'              => $post_type,
-            'post_status'            => 'publish',
-            'has_password'           => false,
-            'posts_per_page'         => $posts_per_page,
-            'paged'                  => $paged,
-            'orderby'                => ['modified' => 'DESC', 'ID' => 'DESC'],
-            'order'                  => 'DESC',
-            'no_found_rows'          => true,
+            'post_type' => $post_type,
+            'post_status' => 'publish',
+            'has_password' => false,
+            'posts_per_page' => $posts_per_page,
+            'paged' => $paged,
+            'orderby' => ['modified' => 'DESC', 'ID' => 'DESC'],
+            'order' => 'DESC',
+            'no_found_rows' => true,
             'update_post_meta_cache' => true,
             'update_post_term_cache' => false,
-            'post__not_in'           => \SEOPulse\Services\WooCommerceSystemPages::ids(),
+            'post__not_in' => \SEOPulse\Services\WooCommerceSystemPages::ids(),
         ];
 
         if ('' !== $lang) {
@@ -1005,18 +1016,15 @@ class SitemapGenerator
 
         foreach ($posts as $post) {
             $language = LanguageDetector::for_post((int) $post->ID);
-            $permalink = Multilingual::with_language(
-                $language,
-                function () use ($post): ?string {
-                    if (!$this->indexability->isPostIndexable($post)) {
-                        return null;
-                    }
+            $permalink = Multilingual::with_language($language, function () use ($post): ?string {
+                if (!$this->indexability->isPostIndexable($post)) {
+                    return null;
+                }
 
-                    $url = get_permalink($post);
+                $url = get_permalink($post);
 
-                    return is_string($url) && $url !== '' ? $url : null;
-                },
-            );
+                return is_string($url) && $url !== '' ? $url : null;
+            });
 
             // Skip non-indexable, canonicalized or explicitly excluded URLs.
             if ($permalink === null || $this->is_excluded($permalink, $options)) {
@@ -1024,16 +1032,16 @@ class SitemapGenerator
             }
 
             // Get custom values or defaults
-            $custom_priority   = get_post_meta($post->ID, '_seopulse_sitemap_priority', true);
+            $custom_priority = get_post_meta($post->ID, '_seopulse_sitemap_priority', true);
             $custom_changefreq = get_post_meta($post->ID, '_seopulse_sitemap_changefreq', true);
 
-            $priority   = $custom_priority ?: ($options[ "priority_{$post_type}" ] ?? '0.6');
-            $changefreq = $custom_changefreq ?: ($options[ "changefreq_{$post_type}" ] ?? 'weekly');
+            $priority = $custom_priority ?: $options["priority_{$post_type}"] ?? '0.6';
+            $changefreq = $custom_changefreq ?: $options["changefreq_{$post_type}"] ?? 'weekly';
 
             $url_data = [
-                'loc'        => $permalink,
+                'loc' => $permalink,
                 'changefreq' => $changefreq,
-                'priority'   => $priority,
+                'priority' => $priority,
             ];
 
             $lastmod = $this->get_post_lastmod($post);
@@ -1071,7 +1079,10 @@ class SitemapGenerator
      */
     private function get_taxonomy_urls(string $taxonomy, int $paged, array $options, string $lang = ''): array
     {
-        return Multilingual::with_language($lang, fn (): array => $this->collect_taxonomy_urls($taxonomy, $paged, $options, $lang));
+        return Multilingual::with_language(
+            $lang,
+            fn(): array => $this->collect_taxonomy_urls($taxonomy, $paged, $options, $lang),
+        );
     }
 
     /**
@@ -1085,19 +1096,19 @@ class SitemapGenerator
      */
     private function collect_taxonomy_urls(string $taxonomy, int $paged, array $options, string $lang): array
     {
-        $urls   = [];
+        $urls = [];
         $number = self::TERMS_PER_SITEMAP;
         $offset = ($paged - 1) * $number;
 
         $terms = get_terms(
             array_merge(
                 [
-                    'taxonomy'   => $taxonomy,
+                    'taxonomy' => $taxonomy,
                     'hide_empty' => true,
-                    'orderby'    => 'name',
-                    'order'      => 'ASC',
-                    'number'     => $number,
-                    'offset'     => $offset,
+                    'orderby' => 'name',
+                    'order' => 'ASC',
+                    'number' => $number,
+                    'offset' => $offset,
                 ],
                 '' !== $lang ? Multilingual::query_args($lang) : [],
             ),
@@ -1132,9 +1143,9 @@ class SitemapGenerator
             }
 
             $url_data = [
-                'loc'        => $term_link,
+                'loc' => $term_link,
                 'changefreq' => in_array($changefreq, $valid_frequencies, true) ? $changefreq : 'weekly',
-                'priority'   => in_array($priority, $valid_priorities, true) ? $priority : '0.4',
+                'priority' => in_array($priority, $valid_priorities, true) ? $priority : '0.4',
             ];
 
             $alternates = $this->alternates()->for_term($term);
@@ -1157,10 +1168,7 @@ class SitemapGenerator
      */
     private function get_image_urls(int $paged, array $options, string $lang = ''): array
     {
-        return Multilingual::with_language(
-            $lang,
-            fn (): array => $this->collect_image_urls($paged, $options, $lang),
-        );
+        return Multilingual::with_language($lang, fn(): array => $this->collect_image_urls($paged, $options, $lang));
     }
 
     /**
@@ -1179,17 +1187,17 @@ class SitemapGenerator
         }
 
         $args = [
-            'post_type'              => $post_types,
-            'post_status'            => 'publish',
-            'has_password'           => false,
-            'posts_per_page'         => self::IMAGE_POSTS_PER_SITEMAP,
-            'paged'                  => $paged,
-            'orderby'                => ['modified' => 'DESC', 'ID' => 'DESC'],
-            'order'                  => 'DESC',
-            'no_found_rows'          => true,
+            'post_type' => $post_types,
+            'post_status' => 'publish',
+            'has_password' => false,
+            'posts_per_page' => self::IMAGE_POSTS_PER_SITEMAP,
+            'paged' => $paged,
+            'orderby' => ['modified' => 'DESC', 'ID' => 'DESC'],
+            'order' => 'DESC',
+            'no_found_rows' => true,
             'update_post_meta_cache' => true,
             'update_post_term_cache' => false,
-            'post__not_in'           => \SEOPulse\Services\WooCommerceSystemPages::ids(),
+            'post__not_in' => \SEOPulse\Services\WooCommerceSystemPages::ids(),
         ];
 
         if ($lang !== '') {
@@ -1201,41 +1209,38 @@ class SitemapGenerator
 
         foreach ($posts as $post) {
             $language = LanguageDetector::for_post((int) $post->ID);
-            $url_data = Multilingual::with_language(
-                $language,
-                function () use ($post, $options): ?array {
-                    if (!$this->indexability->isPostIndexable($post)) {
-                        return null;
-                    }
+            $url_data = Multilingual::with_language($language, function () use ($post, $options): ?array {
+                if (!$this->indexability->isPostIndexable($post)) {
+                    return null;
+                }
 
-                    $permalink = get_permalink($post);
-                    if (!is_string($permalink) || $permalink === '' || $this->is_excluded($permalink, $options)) {
-                        return null;
-                    }
+                $permalink = get_permalink($post);
+                if (!is_string($permalink) || $permalink === '' || $this->is_excluded($permalink, $options)) {
+                    return null;
+                }
 
-                    $images = $this->get_post_images((int) $post->ID);
-                    if ($images === []) {
-                        return null;
-                    }
+                $images = $this->get_post_images((int) $post->ID);
+                if ($images === []) {
+                    return null;
+                }
 
-                    $data = [
-                        'loc'    => $permalink,
-                        'images' => $images,
-                    ];
+                $data = [
+                    'loc' => $permalink,
+                    'images' => $images,
+                ];
 
-                    $lastmod = $this->get_post_lastmod($post);
-                    if ($lastmod !== null) {
-                        $data['lastmod'] = $lastmod;
-                    }
+                $lastmod = $this->get_post_lastmod($post);
+                if ($lastmod !== null) {
+                    $data['lastmod'] = $lastmod;
+                }
 
-                    $alternates = $this->alternates()->for_post($post);
-                    if ($alternates !== []) {
-                        $data['alternates'] = $alternates;
-                    }
+                $alternates = $this->alternates()->for_post($post);
+                if ($alternates !== []) {
+                    $data['alternates'] = $alternates;
+                }
 
-                    return $data;
-                },
-            );
+                return $data;
+            });
 
             if (is_array($url_data)) {
                 $urls[] = $url_data;
@@ -1258,17 +1263,11 @@ class SitemapGenerator
         unset($types['attachment']);
 
         return array_values(
-            array_filter(
-                $types,
-                function (string $post_type) use ($options, $allowed_types): bool {
-                    $slug = $post_type === 'post'
-                        ? 'posts'
-                        : ($post_type === 'page' ? 'pages' : sanitize_key($post_type));
+            array_filter($types, function (string $post_type) use ($options, $allowed_types): bool {
+                $slug = $post_type === 'post' ? 'posts' : ($post_type === 'page' ? 'pages' : sanitize_key($post_type));
 
-                    return $this->is_enabled($post_type, $options)
-                        && in_array($slug, $allowed_types, true);
-                },
-            ),
+                return $this->is_enabled($post_type, $options) && in_array($slug, $allowed_types, true);
+            }),
         );
     }
 
@@ -1282,41 +1281,36 @@ class SitemapGenerator
     private function get_video_urls(int $paged, array $options): array
     {
         $types = $this->get_sitemap_post_types($options);
-        $ids   = $this->media()->videoPostIds($types, $paged);
+        $ids = $this->media()->videoPostIds($types, $paged);
 
         if ($ids === []) {
             return [];
         }
 
-        $posts = get_posts(
-            [
-                'post__in'       => $ids,
-                'post_type'      => $types,
-                'post_status'            => 'publish',
-                'has_password'           => false,
-                'orderby'                => 'post__in',
-                'posts_per_page'         => count($ids),
-                'no_found_rows'          => true,
-                'update_post_meta_cache' => true,
-            ],
-        );
+        $posts = get_posts([
+            'post__in' => $ids,
+            'post_type' => $types,
+            'post_status' => 'publish',
+            'has_password' => false,
+            'orderby' => 'post__in',
+            'posts_per_page' => count($ids),
+            'no_found_rows' => true,
+            'update_post_meta_cache' => true,
+        ]);
 
         $urls = [];
 
         foreach ($posts as $post) {
             $language = LanguageDetector::for_post((int) $post->ID);
-            $permalink = Multilingual::with_language(
-                $language,
-                function () use ($post): ?string {
-                    if (!$this->indexability->isPostIndexable($post)) {
-                        return null;
-                    }
+            $permalink = Multilingual::with_language($language, function () use ($post): ?string {
+                if (!$this->indexability->isPostIndexable($post)) {
+                    return null;
+                }
 
-                    $url = get_permalink($post);
+                $url = get_permalink($post);
 
-                    return is_string($url) && $url !== '' ? $url : null;
-                },
-            );
+                return is_string($url) && $url !== '' ? $url : null;
+            });
 
             if ($permalink === null || $this->is_excluded($permalink, $options)) {
                 continue;
@@ -1326,7 +1320,7 @@ class SitemapGenerator
 
             if ($videos !== []) {
                 $url_data = [
-                    'loc'    => $permalink,
+                    'loc' => $permalink,
                     'videos' => $videos,
                 ];
 
@@ -1369,7 +1363,11 @@ class SitemapGenerator
         }
 
         if (!empty($video['publication_date'])) {
-            $xml .= '    <video:publication_date>' . esc_xml($video['publication_date']) . '</video:publication_date>' . "\n";
+            $xml .=
+                '    <video:publication_date>' .
+                esc_xml($video['publication_date']) .
+                '</video:publication_date>' .
+                "\n";
         }
 
         return $xml . '  </video:video>' . "\n";
@@ -1394,7 +1392,7 @@ class SitemapGenerator
         return array_values(
             array_filter(
                 $this->media()->images($post),
-                fn (array $image): bool => !$this->is_excluded($image['loc'], $options),
+                fn(array $image): bool => !$this->is_excluded($image['loc'], $options),
             ),
         );
     }
@@ -1464,13 +1462,9 @@ class SitemapGenerator
             return null;
         }
 
-        $date = \DateTimeImmutable::createFromFormat(
-            '!Y-m-d H:i:s',
-            $modified_gmt,
-            new \DateTimeZone('UTC'),
-        );
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $modified_gmt, new \DateTimeZone('UTC'));
 
-        if (!$date instanceof \DateTimeImmutable) {
+        if (!($date instanceof \DateTimeImmutable)) {
             return null;
         }
 
@@ -1517,33 +1511,31 @@ class SitemapGenerator
     public function get_sitemap_stats(): array
     {
         $stats = [
-            'posts'      => 0,
-            'pages'      => 0,
-            'images'     => 0,
+            'posts' => 0,
+            'pages' => 0,
+            'images' => 0,
             'total_urls' => 0,
         ];
 
         // Posts
-        $post_count     = wp_count_posts('post');
+        $post_count = wp_count_posts('post');
         $stats['posts'] = isset($post_count->publish) ? $post_count->publish : 0;
 
         // Pages
-        $page_count     = wp_count_posts('page');
+        $page_count = wp_count_posts('page');
         $stats['pages'] = isset($page_count->publish) ? $page_count->publish : 0;
 
         // Images
-        $image_count     = wp_count_posts('attachment');
+        $image_count = wp_count_posts('attachment');
         $stats['images'] = isset($image_count->inherit) ? $image_count->inherit : 0;
 
         $stats['total_urls'] = $stats['posts'] + $stats['pages'] + 1; // +1 for homepage
 
         // Custom post types
-        $post_types = get_post_types(
-            [
-                'public'   => true,
-                '_builtin' => false,
-            ],
-        );
+        $post_types = get_post_types([
+            'public' => true,
+            '_builtin' => false,
+        ]);
         foreach ($post_types as $pt) {
             $count = wp_count_posts($pt);
             if (isset($count->publish)) {
@@ -1555,22 +1547,18 @@ class SitemapGenerator
         $options = $this->get_options();
 
         if ($this->is_enabled('category', $options)) {
-            $cat_count            = wp_count_terms(
-                [
-                    'taxonomy'   => 'category',
-                    'hide_empty' => true,
-                ],
-            );
+            $cat_count = wp_count_terms([
+                'taxonomy' => 'category',
+                'hide_empty' => true,
+            ]);
             $stats['total_urls'] += is_numeric($cat_count) ? $cat_count : 0;
         }
 
         if ($this->is_enabled('post_tag', $options)) {
-            $tag_count            = wp_count_terms(
-                [
-                    'taxonomy'   => 'post_tag',
-                    'hide_empty' => true,
-                ],
-            );
+            $tag_count = wp_count_terms([
+                'taxonomy' => 'post_tag',
+                'hide_empty' => true,
+            ]);
             $stats['total_urls'] += is_numeric($tag_count) ? $tag_count : 0;
         }
 

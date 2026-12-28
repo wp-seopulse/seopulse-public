@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace SEOPulse\Services\Migration;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -32,14 +32,14 @@ if (!defined('ABSPATH')) {
  */
 final class YoastRedirectRule
 {
-    public const SKIP_NO_SOURCE    = 'no_source';
-    public const SKIP_NO_TARGET    = 'no_target';
-    public const SKIP_OTHER_HOST   = 'other_host';
-    public const SKIP_INVALID      = 'invalid_chars';
-    public const REVIEW_REGEX      = 'regex_review';
+    public const SKIP_NO_SOURCE = 'no_source';
+    public const SKIP_NO_TARGET = 'no_target';
+    public const SKIP_OTHER_HOST = 'other_host';
+    public const SKIP_INVALID = 'invalid_chars';
+    public const REVIEW_REGEX = 'regex_review';
 
     /** Types Yoast offers: 301, 302, 307, and 410 / 451 without a destination. */
-    private const REDIRECT_CODES    = [301, 302, 307];
+    private const REDIRECT_CODES = [301, 302, 307];
     private const MAINTENANCE_CODES = [410, 451];
 
     /**
@@ -50,8 +50,8 @@ final class YoastRedirectRule
     public static function from(array $row, string $home_host = ''): array
     {
         $origin = (string) ($row['origin'] ?? '');
-        $url    = (string) ($row['url'] ?? '');
-        $none   = static fn (string $why): array => ['rules' => [], 'skipped' => $why, 'review' => ''];
+        $url = (string) ($row['url'] ?? '');
+        $none = static fn(string $why): array => ['rules' => [], 'skipped' => $why, 'review' => ''];
 
         // Yoast itself drops such rows when it saves; they would corrupt a rule here too.
         if (preg_match('/[\x00-\x1F\x7F]/', $origin . $url)) {
@@ -59,9 +59,9 @@ final class YoastRedirectRule
         }
 
         $is_regex = 'regex' === ($row['format'] ?? 'plain');
-        $type     = (int) ($row['type'] ?? 301);
-        $gone     = in_array($type, self::MAINTENANCE_CODES, true) ? $type : null;
-        $target   = null === $gone ? SeoPressRedirectRule::target($url) : '';
+        $type = (int) ($row['type'] ?? 301);
+        $gone = in_array($type, self::MAINTENANCE_CODES, true) ? $type : null;
+        $target = null === $gone ? SeoPressRedirectRule::target($url) : '';
 
         if (null === $gone && '' === $target) {
             return $none(self::SKIP_NO_TARGET);
@@ -86,24 +86,23 @@ final class YoastRedirectRule
 
             // Yoast ignores the trailing slash; SEOPulse's exact lookup does not, and stays indexed
             // with two exact rules, which a pattern would not.
-            $sources = ('/' === $path || str_contains($path, '?'))
-                ? [$path]
-                : [rtrim($path, '/'), rtrim($path, '/') . '/'];
+            $sources =
+                '/' === $path || str_contains($path, '?') ? [$path] : [rtrim($path, '/'), rtrim($path, '/') . '/'];
         }
 
         $rules = [];
 
         foreach ($sources as $source) {
             $rules[] = [
-                'source_url'       => $source,
-                'target_url'       => $target,
-                'redirect_type'    => null !== $gone ? 301 : (in_array($type, self::REDIRECT_CODES, true) ? $type : 301),
+                'source_url' => $source,
+                'target_url' => $target,
+                'redirect_type' => null !== $gone ? 301 : (in_array($type, self::REDIRECT_CODES, true) ? $type : 301),
                 'maintenance_code' => $gone,
-                'match_type'       => $is_regex ? 'regex' : 'exact',
-                'regex'            => $is_regex ? 1 : 0,
-                'group_name'       => 'Yoast',
-                'category'         => 'Yoast',
-                'status'           => $is_regex ? 'inactive' : 'active',
+                'match_type' => $is_regex ? 'regex' : 'exact',
+                'regex' => $is_regex ? 1 : 0,
+                'group_name' => 'Yoast',
+                'category' => 'Yoast',
+                'status' => $is_regex ? 'inactive' : 'active',
             ];
         }
 
@@ -125,7 +124,7 @@ final class YoastRedirectRule
 
         if (preg_match('#^[a-z][a-z0-9+.-]*://#i', $origin)) {
             $parts = parse_url($origin);
-            $host  = strtolower((string) ($parts['host'] ?? ''));
+            $host = strtolower((string) ($parts['host'] ?? ''));
 
             if ('' === $home_host || $host !== strtolower($home_host)) {
                 return null;
@@ -159,35 +158,75 @@ final class YoastRedirectRule
             switch ($reason) {
                 case self::REVIEW_REGEX:
                     /* translators: %d: number of redirections */
-                    $text = _n('%d Yoast regular-expression redirection was imported switched off: check it in Redirections, then switch it on.', '%d Yoast regular-expression redirections were imported switched off: check them in Redirections, then switch them on.', $count, 'seopulse');
+                    $text = _n(
+                        '%d Yoast regular-expression redirection was imported switched off: check it in Redirections, then switch it on.',
+                        '%d Yoast regular-expression redirections were imported switched off: check them in Redirections, then switch them on.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 case self::SKIP_OTHER_HOST:
                     /* translators: %d: number of redirections */
-                    $text = _n('%d Yoast redirection starts from an address on another domain and was not imported.', '%d Yoast redirections start from an address on another domain and were not imported.', $count, 'seopulse');
+                    $text = _n(
+                        '%d Yoast redirection starts from an address on another domain and was not imported.',
+                        '%d Yoast redirections start from an address on another domain and were not imported.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 case self::SKIP_INVALID:
                     /* translators: %d: number of redirections */
-                    $text = _n('%d Yoast redirection contains line breaks or control characters and was not imported.', '%d Yoast redirections contain line breaks or control characters and were not imported.', $count, 'seopulse');
+                    $text = _n(
+                        '%d Yoast redirection contains line breaks or control characters and was not imported.',
+                        '%d Yoast redirections contain line breaks or control characters and were not imported.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 case self::SKIP_NO_TARGET:
                     /* translators: %d: number of redirections */
-                    $text = _n('%d Yoast redirection has no valid destination and was not imported.', '%d Yoast redirections have no valid destination and were not imported.', $count, 'seopulse');
+                    $text = _n(
+                        '%d Yoast redirection has no valid destination and was not imported.',
+                        '%d Yoast redirections have no valid destination and were not imported.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 case self::SKIP_NO_SOURCE:
                     /* translators: %d: number of redirections */
-                    $text = _n('%d Yoast redirection has no address to redirect from and was not imported.', '%d Yoast redirections have no address to redirect from and were not imported.', $count, 'seopulse');
+                    $text = _n(
+                        '%d Yoast redirection has no address to redirect from and was not imported.',
+                        '%d Yoast redirections have no address to redirect from and were not imported.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 case 'exists':
                     /* translators: %d: number of redirections */
-                    $text = _n('%d Yoast redirection was not imported: a SEOPulse redirection already uses that address.', '%d Yoast redirections were not imported: a SEOPulse redirection already uses that address.', $count, 'seopulse');
+                    $text = _n(
+                        '%d Yoast redirection was not imported: a SEOPulse redirection already uses that address.',
+                        '%d Yoast redirections were not imported: a SEOPulse redirection already uses that address.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 case 'invalid':
                     /* translators: %d: number of redirections */
-                    $text = _n('%d Yoast redirection was refused by the Redirections module (for example an invalid pattern) and was not imported.', '%d Yoast redirections were refused by the Redirections module (for example an invalid pattern) and were not imported.', $count, 'seopulse');
+                    $text = _n(
+                        '%d Yoast redirection was refused by the Redirections module (for example an invalid pattern) and was not imported.',
+                        '%d Yoast redirections were refused by the Redirections module (for example an invalid pattern) and were not imported.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 case 'unavailable':
                     /* translators: %d: number of redirections */
-                    $text = _n('%d Yoast redirection was not imported: the Redirections table is not available. Activate the Redirections module and import again.', '%d Yoast redirections were not imported: the Redirections table is not available. Activate the Redirections module and import again.', $count, 'seopulse');
+                    $text = _n(
+                        '%d Yoast redirection was not imported: the Redirections table is not available. Activate the Redirections module and import again.',
+                        '%d Yoast redirections were not imported: the Redirections table is not available. Activate the Redirections module and import again.',
+                        $count,
+                        'seopulse',
+                    );
                     break;
                 default:
                     continue 2;

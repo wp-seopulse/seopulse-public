@@ -23,7 +23,7 @@ declare(strict_types=1);
 namespace SEOPulse\Core\Text;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class SentimentLexicon
@@ -32,36 +32,191 @@ final class SentimentLexicon
     private const LISTS = [
         'en' => [
             'positive' => [
-                'best', 'better', 'great', 'good', 'easy', 'amazing', 'awesome', 'perfect', 'love', 'loved',
-                'beautiful', 'happy', 'success', 'successful', 'win', 'wins', 'winning', 'benefit', 'benefits',
-                'safe', 'free', 'fast', 'simple', 'proven', 'powerful', 'effective', 'improve', 'boost',
-                'enjoy', 'wonderful', 'excellent', 'ultimate', 'smart', 'healthy', 'gain', 'save', 'reliable',
-                'brilliant', 'stunning', 'inspiring', 'favorite', 'favourite', 'delicious', 'fun', 'secure',
+                'best',
+                'better',
+                'great',
+                'good',
+                'easy',
+                'amazing',
+                'awesome',
+                'perfect',
+                'love',
+                'loved',
+                'beautiful',
+                'happy',
+                'success',
+                'successful',
+                'win',
+                'wins',
+                'winning',
+                'benefit',
+                'benefits',
+                'safe',
+                'free',
+                'fast',
+                'simple',
+                'proven',
+                'powerful',
+                'effective',
+                'improve',
+                'boost',
+                'enjoy',
+                'wonderful',
+                'excellent',
+                'ultimate',
+                'smart',
+                'healthy',
+                'gain',
+                'save',
+                'reliable',
+                'brilliant',
+                'stunning',
+                'inspiring',
+                'favorite',
+                'favourite',
+                'delicious',
+                'fun',
+                'secure',
             ],
             'negative' => [
-                'worst', 'worse', 'bad', 'terrible', 'awful', 'mistake', 'mistakes', 'fail', 'fails', 'failure',
-                'avoid', 'danger', 'dangerous', 'risk', 'risks', 'risky', 'problem', 'problems', 'pain',
-                'painful', 'hate', 'ugly', 'scam', 'fake', 'wrong', 'broken', 'warning', 'stop', 'ruin',
-                'disaster', 'costly', 'difficult', 'fear', 'toxic', 'deadly', 'harmful', 'useless', 'lose',
-                'loss', 'losing', 'crisis', 'death', 'trap', 'traps', 'nightmare',
+                'worst',
+                'worse',
+                'bad',
+                'terrible',
+                'awful',
+                'mistake',
+                'mistakes',
+                'fail',
+                'fails',
+                'failure',
+                'avoid',
+                'danger',
+                'dangerous',
+                'risk',
+                'risks',
+                'risky',
+                'problem',
+                'problems',
+                'pain',
+                'painful',
+                'hate',
+                'ugly',
+                'scam',
+                'fake',
+                'wrong',
+                'broken',
+                'warning',
+                'stop',
+                'ruin',
+                'disaster',
+                'costly',
+                'difficult',
+                'fear',
+                'toxic',
+                'deadly',
+                'harmful',
+                'useless',
+                'lose',
+                'loss',
+                'losing',
+                'crisis',
+                'death',
+                'trap',
+                'traps',
+                'nightmare',
             ],
             'negators' => ['not', 'no', 'never', 'without', 'cannot', 'don', 'doesn', 'didn', 'isn', 'aren', 'wasn'],
         ],
         'fr' => [
             'positive' => [
-                'meilleur', 'meilleure', 'meilleurs', 'meilleures', 'super', 'genial', 'geniale', 'excellent',
-                'excellente', 'facile', 'parfait', 'parfaite', 'magnifique', 'heureux', 'reussite', 'reussir',
-                'gagner', 'gain', 'gratuit', 'gratuite', 'rapide', 'simple', 'efficace', 'puissant', 'prouve',
-                'bienfait', 'bienfaits', 'sain', 'saine', 'ideal', 'ideale', 'formidable', 'incroyable',
-                'merveilleux', 'superbe', 'agreable', 'utile', 'fiable', 'economiser', 'ameliorer', 'booster',
-                'profiter', 'plaisir', 'inspirant', 'exceptionnel', 'delicieux',
+                'meilleur',
+                'meilleure',
+                'meilleurs',
+                'meilleures',
+                'super',
+                'genial',
+                'geniale',
+                'excellent',
+                'excellente',
+                'facile',
+                'parfait',
+                'parfaite',
+                'magnifique',
+                'heureux',
+                'reussite',
+                'reussir',
+                'gagner',
+                'gain',
+                'gratuit',
+                'gratuite',
+                'rapide',
+                'simple',
+                'efficace',
+                'puissant',
+                'prouve',
+                'bienfait',
+                'bienfaits',
+                'sain',
+                'saine',
+                'ideal',
+                'ideale',
+                'formidable',
+                'incroyable',
+                'merveilleux',
+                'superbe',
+                'agreable',
+                'utile',
+                'fiable',
+                'economiser',
+                'ameliorer',
+                'booster',
+                'profiter',
+                'plaisir',
+                'inspirant',
+                'exceptionnel',
+                'delicieux',
             ],
             'negative' => [
-                'pire', 'mauvais', 'mauvaise', 'mauvaises', 'terrible', 'horrible', 'erreur', 'erreurs', 'echec',
-                'eviter', 'danger', 'dangereux', 'dangereuse', 'risque', 'risques', 'probleme', 'problemes',
-                'douleur', 'arnaque', 'faux', 'fausse', 'casse', 'attention', 'stop', 'ruiner', 'catastrophe',
-                'couteux', 'difficile', 'peur', 'toxique', 'mortel', 'nocif', 'inutile', 'perdre', 'perte',
-                'crise', 'mort', 'piege', 'pieges', 'cauchemar',
+                'pire',
+                'mauvais',
+                'mauvaise',
+                'mauvaises',
+                'terrible',
+                'horrible',
+                'erreur',
+                'erreurs',
+                'echec',
+                'eviter',
+                'danger',
+                'dangereux',
+                'dangereuse',
+                'risque',
+                'risques',
+                'probleme',
+                'problemes',
+                'douleur',
+                'arnaque',
+                'faux',
+                'fausse',
+                'casse',
+                'attention',
+                'stop',
+                'ruiner',
+                'catastrophe',
+                'couteux',
+                'difficile',
+                'peur',
+                'toxique',
+                'mortel',
+                'nocif',
+                'inutile',
+                'perdre',
+                'perte',
+                'crise',
+                'mort',
+                'piege',
+                'pieges',
+                'cauchemar',
             ],
             'negators' => ['pas', 'jamais', 'sans', 'aucun', 'aucune'],
         ],
@@ -78,7 +233,7 @@ final class SentimentLexicon
     public static function analyze(string $title, string $language): array
     {
         $result = ['tone' => 'neutral', 'positive' => [], 'negative' => []];
-        $lists  = self::lists($language);
+        $lists = self::lists($language);
         if ($lists === null) {
             return $result;
         }
@@ -92,8 +247,9 @@ final class SentimentLexicon
                 continue;
             }
 
-            $negated = in_array($tokens[ $i - 1 ] ?? '', $lists['negators'], true)
-                || in_array($tokens[ $i - 2 ] ?? '', $lists['negators'], true);
+            $negated =
+                in_array($tokens[$i - 1] ?? '', $lists['negators'], true) ||
+                in_array($tokens[$i - 2] ?? '', $lists['negators'], true);
 
             if ($isPositive xor $negated) {
                 $result['positive'][] = $token;
@@ -131,8 +287,8 @@ final class SentimentLexicon
 
     private static function lists(string $language): ?array
     {
-        $code  = strtolower(substr($language, 0, 2));
-        $lists = self::LISTS[ $code ] ?? null;
+        $code = strtolower(substr($language, 0, 2));
+        $lists = self::LISTS[$code] ?? null;
         if ($lists === null) {
             return null;
         }
@@ -141,7 +297,8 @@ final class SentimentLexicon
          * Filters the sentiment word lists used by the title tone check.
          *
          * @since 1.9.5
-         * @param array{positive: string[], negative: string[], negators: string[]} $lists Words without accents, lower case.
+         * @param array{positive: string[], negative: string[], negators: string[]} $lists Words without accents,
+         *     lower case.
          * @param string $language Two-letter language code.
          */
         $filtered = apply_filters('seopulse_sentiment_words', $lists, $code);
@@ -149,8 +306,10 @@ final class SentimentLexicon
             return $lists;
         }
 
-        $clean = static fn ($list): array => is_array($list)
-            ? array_values(array_filter(array_map(static fn ($w): string => KeywordMatcher::normalize((string) $w), $list)))
+        $clean = static fn($list): array => is_array($list)
+            ? array_values(
+                array_filter(array_map(static fn($w): string => KeywordMatcher::normalize((string) $w), $list)),
+            )
             : [];
 
         return [

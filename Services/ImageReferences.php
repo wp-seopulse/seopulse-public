@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace SEOPulse\Services;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 /**
@@ -25,7 +25,17 @@ final class ImageReferences
     private const IMAGE_EXTENSIONS = 'jpe?g|png|gif|webp|avif|svg|bmp|tiff?|ico|heic';
 
     /** Keys of block attributes and widget data that hold media IDs. */
-    private const ID_KEYS = ['id', 'ids', 'mediaid', 'imageid', 'attachmentid', 'attachment_id', 'image_id', 'backgroundimageid', 'logoid'];
+    private const ID_KEYS = [
+        'id',
+        'ids',
+        'mediaid',
+        'imageid',
+        'attachmentid',
+        'attachment_id',
+        'image_id',
+        'backgroundimageid',
+        'logoid',
+    ];
 
     /**
      * Media IDs and upload files mentioned in a text (post content, option, custom field).
@@ -48,7 +58,7 @@ final class ImageReferences
         $plain = str_contains($text, '\\/') ? str_replace('\\/', '/', $text) : $text;
 
         return [
-            'ids'   => self::extract_ids($plain),
+            'ids' => self::extract_ids($plain),
             'files' => self::extract_files($plain, $uploadsBaseUrl),
         ];
     }
@@ -63,12 +73,15 @@ final class ImageReferences
         // Classic editor and Gutenberg image classes
         if (preg_match_all('/\bwp-image-(\d+)\b/', $text, $m)) {
             foreach ($m[1] as $id) {
-                $ids[ (int) $id ] = (int) $id;
+                $ids[(int) $id] = (int) $id;
             }
         }
 
         // Block attributes: <!-- wp:image {"id":12} -->
-        if (str_contains($text, '<!-- wp:') && preg_match_all('/<!--\s+wp:[a-z0-9_\/-]+\s+(\{.*?\})\s+\/?-->/s', $text, $blocks)) {
+        if (
+            str_contains($text, '<!-- wp:') &&
+            preg_match_all('/<!--\s+wp:[a-z0-9_\/-]+\s+(\{.*?\})\s+\/?-->/s', $text, $blocks)
+        ) {
             foreach ($blocks[1] as $json) {
                 $data = json_decode($json, true);
 
@@ -82,15 +95,21 @@ final class ImageReferences
         if (preg_match_all('/\bids=["\']?([\d,\s]+)["\']?/i', $text, $m)) {
             foreach ($m[1] as $list) {
                 foreach (self::id_list($list) as $id) {
-                    $ids[ $id ] = $id;
+                    $ids[$id] = $id;
                 }
             }
         }
 
         // data-id="12" (older galleries), attachment_id=12, "attachment_id":12
-        if (preg_match_all('/\b(?:data-id|data-attachment-id|attachment[_-]?id)["\']?\s*[=:]\s*["\']?(\d+)/i', $text, $m)) {
+        if (
+            preg_match_all(
+                '/\b(?:data-id|data-attachment-id|attachment[_-]?id)["\']?\s*[=:]\s*["\']?(\d+)/i',
+                $text,
+                $m,
+            )
+        ) {
             foreach ($m[1] as $id) {
-                $ids[ (int) $id ] = (int) $id;
+                $ids[(int) $id] = (int) $id;
             }
         }
 
@@ -110,7 +129,7 @@ final class ImageReferences
                 if (is_string($key) && in_array(strtolower($key), self::ID_KEYS, true)) {
                     foreach ($value as $item) {
                         if (is_int($item) || (is_string($item) && ctype_digit($item))) {
-                            $ids[ (int) $item ] = (int) $item;
+                            $ids[(int) $item] = (int) $item;
                         }
                     }
                 }
@@ -119,8 +138,12 @@ final class ImageReferences
                 continue;
             }
 
-            if (is_string($key) && in_array(strtolower($key), self::ID_KEYS, true) && (is_int($value) || (is_string($value) && ctype_digit($value)))) {
-                $ids[ (int) $value ] = (int) $value;
+            if (
+                is_string($key) &&
+                in_array(strtolower($key), self::ID_KEYS, true) &&
+                (is_int($value) || (is_string($value) && ctype_digit($value)))
+            ) {
+                $ids[(int) $value] = (int) $value;
             }
         }
     }
@@ -137,7 +160,12 @@ final class ImageReferences
             return [];
         }
 
-        $pattern = '#' . preg_quote($path . '/', '#') . '([A-Za-z0-9_\-./%+]+?\.(?:' . self::IMAGE_EXTENSIONS . '))(?![A-Za-z0-9_])#i';
+        $pattern =
+            '#' .
+            preg_quote($path . '/', '#') .
+            '([A-Za-z0-9_\-./%+]+?\.(?:' .
+            self::IMAGE_EXTENSIONS .
+            '))(?![A-Za-z0-9_])#i';
 
         if (!preg_match_all($pattern, $text, $m)) {
             return [];
@@ -147,7 +175,7 @@ final class ImageReferences
 
         foreach ($m[1] as $relative) {
             foreach (self::file_candidates(rawurldecode($relative)) as $candidate) {
-                $files[ $candidate ] = $candidate;
+                $files[$candidate] = $candidate;
             }
         }
 
@@ -164,14 +192,14 @@ final class ImageReferences
     public static function file_candidates(string $relative): array
     {
         $relative = ltrim($relative, '/');
-        $out      = [$relative];
+        $out = [$relative];
 
         if (!preg_match('/^(.*?)(?:-\d+x\d+)?(\.[A-Za-z0-9]+)$/', $relative, $m)) {
             return $out;
         }
 
         $root = (string) preg_replace('/-scaled$/', '', $m[1]);
-        $ext  = $m[2];
+        $ext = $m[2];
 
         $out[] = $root . $ext;
         $out[] = $root . '-scaled' . $ext;
@@ -190,7 +218,7 @@ final class ImageReferences
 
         foreach (preg_split('/[\s,]+/', trim($value)) ?: [] as $part) {
             if ($part !== '' && ctype_digit($part) && (int) $part > 0) {
-                $ids[ (int) $part ] = (int) $part;
+                $ids[(int) $part] = (int) $part;
             }
         }
 
@@ -221,9 +249,9 @@ final class ImageReferences
                 continue;
             }
 
-            $full[ $old ] = $new;
+            $full[$old] = $new;
             // JSON escapes the slashes of an address
-            $full[ str_replace('/', '\\/', $old) ] = str_replace('/', '\\/', $new);
+            $full[str_replace('/', '\\/', $old)] = str_replace('/', '\\/', $new);
         }
 
         if ($full === []) {
@@ -231,16 +259,18 @@ final class ImageReferences
         }
 
         if (self::looks_serialized($value)) {
-            $data = @unserialize($value, ['allowed_classes' => false]); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- stored value, no classes allowed
+            // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- stored value, no classes allowed
+            $data = @unserialize($value, ['allowed_classes' => false]);
 
             if ($data === false && $value !== 'b:0;') {
                 return [$value, 0];
             }
 
             $count = 0;
-            $data  = self::replace_in($data, $full, $count);
+            $data = self::replace_in($data, $full, $count);
 
-            return $count === 0 ? [$value, 0] : [serialize($data), $count]; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize
+            // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize
+            return $count === 0 ? [$value, 0] : [serialize($data), $count];
         }
 
         $count = self::count_in($value, $full);
@@ -258,7 +288,7 @@ final class ImageReferences
             // A serialized value can hold another serialized value or a JSON document
             if (self::looks_serialized($data)) {
                 [$inner, $n] = self::replace($data, $full);
-                $count      += $n;
+                $count += $n;
 
                 return $inner;
             }
@@ -276,7 +306,7 @@ final class ImageReferences
 
         if (is_array($data)) {
             foreach ($data as $key => $item) {
-                $data[ $key ] = self::replace_in($item, $full, $count);
+                $data[$key] = self::replace_in($item, $full, $count);
             }
 
             return $data;
@@ -307,6 +337,7 @@ final class ImageReferences
 
     private static function looks_serialized(string $value): bool
     {
-        return (bool) preg_match('/^(?:a:\d+:\{|O:\d+:"|s:\d+:"|i:\d+;|b:[01];|d:[\d.eE+-]+;|N;)/', $value) && $value !== 'N;';
+        return (bool) preg_match('/^(?:a:\d+:\{|O:\d+:"|s:\d+:"|i:\d+;|b:[01];|d:[\d.eE+-]+;|N;)/', $value) &&
+            $value !== 'N;';
     }
 }

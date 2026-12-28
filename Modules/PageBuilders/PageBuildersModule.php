@@ -21,7 +21,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\PageBuilders;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Attributes\AsModule;
@@ -36,15 +36,19 @@ use SEOPulse\Modules\PageBuilders\LiveComposer\LiveComposerIntegration;
 /**
  * PageBuildersModule class
  */
-#[AsModule(
-    key: 'page_builders',
-    label: 'Page Builders Integration',
-    description: 'Edit all SEO directly inside Elementor, Bricks, Live Composer, Kubio — without leaving the page builder.',
-    icon: 'dashicons-layout',
-    pro: false,
-    requires: ['meta_seo'],
-    namespace: 'SEOPulse\\Modules\\PageBuilders\\',
-)]
+#[
+    AsModule(
+        key: 'page_builders',
+        label: 'Page Builders Integration',
+        description:
+            'Edit all SEO directly inside Elementor, Bricks, Live Composer, Kubio — without leaving the page '
+            . 'builder.',
+        icon: 'dashicons-layout',
+        pro: false,
+        requires: ['meta_seo'],
+        namespace: 'SEOPulse\\Modules\\PageBuilders\\',
+    ),
+]
 class PageBuildersModule implements ExecuteHooks, ModuleInterface
 {
     /**
@@ -87,12 +91,12 @@ class PageBuildersModule implements ExecuteHooks, ModuleInterface
     {
         $settings = get_option(Options::PAGE_BUILDERS_SETTINGS, []);
 
-        if (!is_array($settings) || !isset($settings[ $builder ])) {
+        if (!is_array($settings) || !isset($settings[$builder])) {
             // Default: enabled as soon as the builder is detected.
             return true;
         }
 
-        return (bool) $settings[ $builder ];
+        return (bool) $settings[$builder];
     }
 
     /**

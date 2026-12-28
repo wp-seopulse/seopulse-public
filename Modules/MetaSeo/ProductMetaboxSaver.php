@@ -1,7 +1,8 @@
 <?php
 
 /**
- * Saves the React SEO box when the post form is submitted (`save_post`): products, and since 2.0.0 every post type of the classic editor.
+ * Saves the React SEO box when the post form is submitted (`save_post`): products, and since 2.0.0 every post type of
+ * the classic editor.
  *
  * The box saves as the person types, through the REST route `POST /seopulse/v1/meta-seo/{id}`. That stays the
  * way it works: it feeds the previews and the analysis. This class is the safety net behind it. Each field the
@@ -24,7 +25,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class ProductMetaboxSaver
@@ -83,8 +84,8 @@ final class ProductMetaboxSaver
         }
 
         if (
-            !isset($_POST[ self::NONCE_FIELD ]) ||
-            !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST[ self::NONCE_FIELD ])), self::NONCE_ACTION)
+            !isset($_POST[self::NONCE_FIELD]) ||
+            !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST[self::NONCE_FIELD])), self::NONCE_ACTION)
         ) {
             return;
         }
@@ -112,12 +113,13 @@ final class ProductMetaboxSaver
      */
     private static function read_payload(): array
     {
-        if (!isset($_POST[ self::PAYLOAD_FIELD ])) {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only routing flag, or the nonce is verified by the caller.
+        if (!isset($_POST[self::PAYLOAD_FIELD])) {
             return [];
         }
 
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON text: decoded here, then every field goes through the sanitising of the REST route.
-        $raw = wp_unslash($_POST[ self::PAYLOAD_FIELD ]);
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- JSON text: decoded here, then every field goes through the sanitising of the REST route. read-only routing flag, or the nonce is verified by the caller.
+        $raw = wp_unslash($_POST[self::PAYLOAD_FIELD]);
 
         if (!is_string($raw) || $raw === '' || strlen($raw) > self::MAX_BYTES) {
             return [];

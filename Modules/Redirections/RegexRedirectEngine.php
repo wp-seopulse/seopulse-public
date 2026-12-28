@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Redirections;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 class RegexRedirectEngine
@@ -47,9 +47,7 @@ class RegexRedirectEngine
             return new \WP_Error('regex_empty', __('Regex pattern cannot be empty.', 'seopulse'));
         }
 
-        $pattern_length = function_exists('mb_strlen')
-            ? mb_strlen($pattern, 'UTF-8')
-            : strlen($pattern);
+        $pattern_length = function_exists('mb_strlen') ? mb_strlen($pattern, 'UTF-8') : strlen($pattern);
 
         if ($pattern_length > self::MAX_PATTERN_LENGTH) {
             return new \WP_Error(
@@ -127,7 +125,7 @@ class RegexRedirectEngine
         }
 
         return [
-            'matched'  => $result === 1,
+            'matched' => $result === 1,
             'captures' => $result === 1 ? $matches : [],
         ];
     }
@@ -152,9 +150,7 @@ class RegexRedirectEngine
                     if (strlen($digits) === 2 && !array_key_exists((int) $digits, $captures)) {
                         $first = (int) $digits[0];
 
-                        return array_key_exists($first, $captures)
-                            ? (string) $captures[ $first ] . $digits[1]
-                            : $m[0];
+                        return array_key_exists($first, $captures) ? (string) $captures[$first] . $digits[1] : $m[0];
                     }
                 } else {
                     $digits = $m[1];
@@ -162,7 +158,7 @@ class RegexRedirectEngine
 
                 $index = (int) $digits;
 
-                return array_key_exists($index, $captures) ? (string) $captures[ $index ] : $m[0];
+                return array_key_exists($index, $captures) ? (string) $captures[$index] : $m[0];
             },
             $target,
         );
@@ -200,14 +196,14 @@ class RegexRedirectEngine
     private static function compile(string $pattern, bool $case_insensitive): string
     {
         $delimiter = '~';
-        $escaped   = '';
-        $slashes   = 0;
-        $length    = strlen($pattern);
+        $escaped = '';
+        $slashes = 0;
+        $length = strlen($pattern);
 
         for ($i = 0; $i < $length; ++$i) {
             $char = $pattern[$i];
 
-            if ($char === $delimiter && ($slashes % 2) === 0) {
+            if ($char === $delimiter && $slashes % 2 === 0) {
                 $escaped .= '\\';
             }
 
@@ -215,12 +211,16 @@ class RegexRedirectEngine
             $slashes = $char === '\\' ? $slashes + 1 : 0;
         }
 
-        return $delimiter
-            . '(*LIMIT_MATCH=' . self::PCRE_MATCH_LIMIT . ')'
-            . '(*LIMIT_DEPTH=' . self::PCRE_DEPTH_LIMIT . ')'
-            . $escaped
-            . $delimiter
-            . ($case_insensitive ? 'i' : '');
+        return $delimiter .
+            '(*LIMIT_MATCH=' .
+            self::PCRE_MATCH_LIMIT .
+            ')' .
+            '(*LIMIT_DEPTH=' .
+            self::PCRE_DEPTH_LIMIT .
+            ')' .
+            $escaped .
+            $delimiter .
+            ($case_insensitive ? 'i' : '');
     }
 
     /**
@@ -258,7 +258,13 @@ class RegexRedirectEngine
             // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
             @preg_match($compiled, $subject);
 
-            if (in_array(preg_last_error(), [PREG_BACKTRACK_LIMIT_ERROR, PREG_RECURSION_LIMIT_ERROR, PREG_JIT_STACKLIMIT_ERROR], true)) {
+            if (
+                in_array(
+                    preg_last_error(),
+                    [PREG_BACKTRACK_LIMIT_ERROR, PREG_RECURSION_LIMIT_ERROR, PREG_JIT_STACKLIMIT_ERROR],
+                    true,
+                )
+            ) {
                 return true;
             }
         }
@@ -281,13 +287,10 @@ class RegexRedirectEngine
             if (function_exists('\SEOPulse\seopulse_get_service')) {
                 $logger = \SEOPulse\seopulse_get_service('Logger');
                 if (is_object($logger) && method_exists($logger, 'warning')) {
-                    $logger->warning(
-                        __('An invalid or unsafe regex redirect rule was skipped.', 'seopulse'),
-                        [
-                            'code'         => $code,
-                            'pattern_hash' => $key,
-                        ],
-                    );
+                    $logger->warning(__('An invalid or unsafe regex redirect rule was skipped.', 'seopulse'), [
+                        'code' => $code,
+                        'pattern_hash' => $key,
+                    ]);
                 }
             }
         } catch (\Throwable $exception) {

@@ -17,7 +17,7 @@ declare(strict_types=1);
 namespace SEOPulse\Admin\Columns;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Constants\Options;
@@ -70,12 +70,12 @@ class ColumnHandler implements ExecuteHooksAdmin
         $new = [];
 
         foreach ($columns as $key => $label) {
-            $new[ $key ] = $label;
+            $new[$key] = $label;
 
             if ($key === 'title') {
-                $new[ self::PREFIX . 'score' ]  = __('SEO Score', 'seopulse');
-                $new[ self::PREFIX . 'meta' ]   = __('Title / Meta', 'seopulse');
-                $new[ self::PREFIX . 'status' ] = __('SEO Status', 'seopulse');
+                $new[self::PREFIX . 'score'] = __('SEO Score', 'seopulse');
+                $new[self::PREFIX . 'meta'] = __('Title / Meta', 'seopulse');
+                $new[self::PREFIX . 'status'] = __('SEO Status', 'seopulse');
             }
         }
 
@@ -117,7 +117,7 @@ class ColumnHandler implements ExecuteHooksAdmin
      */
     public function sortable_columns(array $columns): array
     {
-        $columns[ self::PREFIX . 'score' ] = self::PREFIX . 'score';
+        $columns[self::PREFIX . 'score'] = self::PREFIX . 'score';
 
         return $columns;
     }
@@ -143,20 +143,17 @@ class ColumnHandler implements ExecuteHooksAdmin
         $query->set('orderby', 'meta_value_num');
 
         // Include posts without a score (show them last).
-        $query->set(
-            'meta_query',
+        $query->set('meta_query', [
+            'relation' => 'OR',
             [
-                'relation' => 'OR',
-                [
-                    'key'     => PostMeta::SCORE,
-                    'compare' => 'EXISTS',
-                ],
-                [
-                    'key'     => PostMeta::SCORE,
-                    'compare' => 'NOT EXISTS',
-                ],
+                'key' => PostMeta::SCORE,
+                'compare' => 'EXISTS',
             ],
-        );
+            [
+                'key' => PostMeta::SCORE,
+                'compare' => 'NOT EXISTS',
+            ],
+        ]);
     }
 
     /**
@@ -207,10 +204,7 @@ class ColumnHandler implements ExecuteHooksAdmin
             return apply_filters('seopulse_supported_post_types', ['post', 'page']);
         }
 
-        return array_filter(
-            (array) $settings['post_types'],
-            static fn (string $pt): bool => post_type_exists($pt),
-        );
+        return array_filter((array) $settings['post_types'], static fn(string $pt): bool => post_type_exists($pt));
     }
 
     /**
@@ -241,7 +235,7 @@ class ColumnHandler implements ExecuteHooksAdmin
         $settings = get_option(Options::ADMIN_COLUMNS, []);
 
         $defaults = [
-            'enabled'    => true,
+            'enabled' => true,
             'post_types' => ['post', 'page'],
         ];
 
@@ -250,8 +244,10 @@ class ColumnHandler implements ExecuteHooksAdmin
         }
 
         return [
-            'enabled'    => isset($settings['enabled']) ? (bool) $settings['enabled'] : $defaults['enabled'],
-            'post_types' => !empty($settings['post_types']) ? array_values((array) $settings['post_types']) : $defaults['post_types'],
+            'enabled' => isset($settings['enabled']) ? (bool) $settings['enabled'] : $defaults['enabled'],
+            'post_types' => !empty($settings['post_types'])
+                ? array_values((array) $settings['post_types'])
+                : $defaults['post_types'],
         ];
     }
 
@@ -266,19 +262,11 @@ class ColumnHandler implements ExecuteHooksAdmin
     public static function save_settings(bool $enabled, array $post_types): void
     {
         // Sanitize post types to only allow registered types.
-        $clean_types = array_values(
-            array_filter(
-                $post_types,
-                static fn (string $pt): bool => post_type_exists($pt),
-            ),
-        );
+        $clean_types = array_values(array_filter($post_types, static fn(string $pt): bool => post_type_exists($pt)));
 
-        update_option(
-            Options::ADMIN_COLUMNS,
-            [
-                'enabled'    => $enabled,
-                'post_types' => $clean_types,
-            ],
-        );
+        update_option(Options::ADMIN_COLUMNS, [
+            'enabled' => $enabled,
+            'post_types' => $clean_types,
+        ]);
     }
 }

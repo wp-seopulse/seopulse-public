@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content\Checks;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\Content\AnalysisRules;
@@ -53,10 +53,10 @@ class ImageAltCheck implements ContentCheck
         }
 
         if (
-            $images['alts'] !== []
-            && !empty($context->focusKeywords)
-            && !KeywordScoring::perKeyword()
-            && !AnalysisContext::hasAnyKeywordIn(implode(' ', $images['alts']), $context->focusKeywords)
+            $images['alts'] !== [] &&
+            !empty($context->focusKeywords) &&
+            !KeywordScoring::perKeyword() &&
+            !AnalysisContext::hasAnyKeywordIn(implode(' ', $images['alts']), $context->focusKeywords)
         ) {
             return AnalysisRules::result($this->getName(), 'no_keyword');
         }
@@ -117,12 +117,19 @@ class ImageAltCheck implements ContentCheck
     {
         $attrs = [];
 
-        if (preg_match_all('/([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))/', $tag, $found, PREG_SET_ORDER)) {
+        if (
+            preg_match_all(
+                '/([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))/',
+                $tag,
+                $found,
+                PREG_SET_ORDER,
+            )
+        ) {
             foreach ($found as $match) {
                 $name = strtolower($match[1]);
 
-                if (!isset($attrs[ $name ])) {
-                    $attrs[ $name ] = $match[2] . ($match[3] ?? '') . ($match[4] ?? '');
+                if (!isset($attrs[$name])) {
+                    $attrs[$name] = $match[2] . ($match[3] ?? '') . ($match[4] ?? '');
                 }
             }
         }
@@ -143,10 +150,10 @@ class ImageAltCheck implements ContentCheck
 
         // Media option "decorative image" (server only: the editor cannot know it)
         if (
-            ($attrs['alt'] ?? null) !== null
-            && trim($attrs['alt']) === ''
-            && preg_match('/(?:^|\s)wp-image-(\d+)(?:\s|$)/', $attrs['class'] ?? '', $id)
-            && function_exists('get_post_meta')
+            ($attrs['alt'] ?? null) !== null &&
+            trim($attrs['alt']) === '' &&
+            preg_match('/(?:^|\s)wp-image-(\d+)(?:\s|$)/', $attrs['class'] ?? '', $id) &&
+            function_exists('get_post_meta')
         ) {
             return (string) get_post_meta((int) $id[1], '_seopulse_image_decorative', true) !== '';
         }

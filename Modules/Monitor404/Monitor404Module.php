@@ -21,7 +21,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Monitor404;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Abstracts\Module;
@@ -30,16 +30,18 @@ use SEOPulse\Core\Contracts\ExecuteHooksFrontend;
 use SEOPulse\Core\Contracts\ModuleInterface;
 use WP_Post;
 
-#[AsModule(
-    key: 'monitor_404',
-    label: '404 Monitor',
-    description: 'Track and manage 404 errors with automatic redirect suggestions.',
-    icon: 'dashicons-warning',
-    pro: false,
-    default: true,
-    requires: [],
-    namespace: 'SEOPulse\\Modules\\Monitor404\\',
-)]
+#[
+    AsModule(
+        key: 'monitor_404',
+        label: '404 Monitor',
+        description: 'Track and manage 404 errors with automatic redirect suggestions.',
+        icon: 'dashicons-warning',
+        pro: false,
+        default: true,
+        requires: [],
+        namespace: 'SEOPulse\\Modules\\Monitor404\\',
+    ),
+]
 class Monitor404Module extends Module implements ExecuteHooksFrontend, ModuleInterface
 {
     private Monitor404Logger $logger;
@@ -48,7 +50,7 @@ class Monitor404Module extends Module implements ExecuteHooksFrontend, ModuleInt
 
     public function __construct()
     {
-        $this->name   = 'monitor_404';
+        $this->name = 'monitor_404';
         $this->weight = 0.0; // No weight in the global SEO score
 
         require_once __DIR__ . '/Monitor404Database.php';
@@ -57,9 +59,9 @@ class Monitor404Module extends Module implements ExecuteHooksFrontend, ModuleInt
         require_once __DIR__ . '/Monitor404SuggestionEngine.php';
         require_once __DIR__ . '/Monitor404EmailReporter.php';
 
-        $this->logger        = new Monitor404Logger();
+        $this->logger = new Monitor404Logger();
         $this->emailReporter = new Monitor404EmailReporter();
-        $this->repo          = new Monitor404Repository();
+        $this->repo = new Monitor404Repository();
     }
 
     // =========================================================================
@@ -122,15 +124,14 @@ class Monitor404Module extends Module implements ExecuteHooksFrontend, ModuleInt
 
     public function runCleanup(): void
     {
-        $days = (int) apply_filters(
-            'seopulse_404_retention_days',
-            (int) $this->getOption('retention_days', 90),
-        );
+        $days = (int) apply_filters('seopulse_404_retention_days', (int) $this->getOption('retention_days', 90));
 
         $this->repo->deleteOlderThan($days);
 
         // PERF-03: the table is also bounded by size, not only by age.
-        $this->repo->trimToLimit(Monitor404Logger::maxEntries($this->getOption('max_entries', Monitor404Logger::DEFAULT_MAX_ENTRIES)));
+        $this->repo->trimToLimit(
+            Monitor404Logger::maxEntries($this->getOption('max_entries', Monitor404Logger::DEFAULT_MAX_ENTRIES)),
+        );
     }
 
     private function scheduleCleanupCron(): void
@@ -182,7 +183,7 @@ class Monitor404Module extends Module implements ExecuteHooksFrontend, ModuleInt
         $target = !empty($to) ? esc_url_raw($to) : home_url('/');
 
         wp_safe_redirect($target, 301);
-        exit;
+        exit();
     }
 
     // =========================================================================
@@ -204,26 +205,26 @@ class Monitor404Module extends Module implements ExecuteHooksFrontend, ModuleInt
     {
         $total404s = $this->repo->getSummary()['active'] ?? 0;
 
-        $score           = 100;
-        $issues          = [];
+        $score = 100;
+        $issues = [];
         $recommendations = [];
 
         if ($total404s > 100) {
-            $score             = 70;
-            $issues[]          = [
-                'type'     => 'high_404_rate',
+            $score = 70;
+            $issues[] = [
+                'type' => 'high_404_rate',
                 'severity' => 'medium',
-                'message'  => sprintf(
+                'message' => sprintf(
                     /* translators: %d: number of active 404 errors */
                     __('Your site has %d active 404 errors tracked.', 'seopulse'),
                     $total404s,
                 ),
             ];
             $recommendations[] = [
-                'type'     => 'fix_404s',
+                'type' => 'fix_404s',
                 'priority' => 'medium',
-                'message'  => __('High number of 404 errors detected.', 'seopulse'),
-                'action'   => __('Review and create redirections for broken URLs.', 'seopulse'),
+                'message' => __('High number of 404 errors detected.', 'seopulse'),
+                'action' => __('Review and create redirections for broken URLs.', 'seopulse'),
             ];
         }
 
@@ -245,6 +246,6 @@ class Monitor404Module extends Module implements ExecuteHooksFrontend, ModuleInt
             }
         }
 
-        return $cache[ $key ] ?? $default;
+        return $cache[$key] ?? $default;
     }
 }

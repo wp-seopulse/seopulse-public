@@ -44,7 +44,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\PageBuilders\Divi;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use ET\Builder\VisualBuilder\Assets\PackageBuildManager;
@@ -54,7 +54,7 @@ use SEOPulse\Modules\PageBuilders\PageBuildersModule;
 class DiviIntegration
 {
     public const SCRIPT_HANDLE = 'seopulse-page-builder-divi';
-    public const STYLE_HANDLE  = 'seopulse-page-builder-divi';
+    public const STYLE_HANDLE = 'seopulse-page-builder-divi';
 
     public function hooks(): void
     {
@@ -66,12 +66,14 @@ class DiviIntegration
 
     /**
      * Exclusive loading for Divi 5 (New UI)
-    */
+     */
     public function enqueue_d5_assets(): void
     {
         if (
-            !function_exists('et_core_is_fb_enabled') || !et_core_is_fb_enabled()
-            || !function_exists('et_builder_d5_enabled') || !et_builder_d5_enabled()
+            !function_exists('et_core_is_fb_enabled') ||
+            !et_core_is_fb_enabled() ||
+            !function_exists('et_builder_d5_enabled') ||
+            !et_builder_d5_enabled()
         ) {
             return;
         }
@@ -96,24 +98,28 @@ class DiviIntegration
                 wp_enqueue_style('wp-components');
         */
         PackageBuildManager::register_package_build([
-            'name'    => self::SCRIPT_HANDLE,
+            'name' => self::SCRIPT_HANDLE,
             'version' => $asset['version'],
-            'script'  => [
-                'src'                => SEOPULSE_PLUGIN_URL . 'assets/build/page-builder-divi.js',
-                'deps'               => array_merge($asset['dependencies'], ['divi-module-library', 'divi-vendor-wp-hooks', 'divi-data']),
+            'script' => [
+                'src' => SEOPULSE_PLUGIN_URL . 'assets/build/page-builder-divi.js',
+                'deps' => array_merge($asset['dependencies'], [
+                    'divi-module-library',
+                    'divi-vendor-wp-hooks',
+                    'divi-data',
+                ]),
                 'enqueue_top_window' => false,
                 'enqueue_app_window' => true,
-                'args'               => ['in_footer' => true],
+                'args' => ['in_footer' => true],
             ],
         ]);
 
         if (!wp_style_is('seopulse-admin-global', 'enqueued')) {
             PackageBuildManager::register_package_build([
-                'name'  => 'seopulse-admin-global',
+                'name' => 'seopulse-admin-global',
                 'version' => SEOPULSE_VERSION,
                 'style' => [
-                    'src'                => SEOPULSE_PLUGIN_URL . 'assets/css/seopulse.min.css',
-                    'deps'               => [],
+                    'src' => SEOPULSE_PLUGIN_URL . 'assets/css/seopulse.min.css',
+                    'deps' => [],
                     'enqueue_top_window' => false,
                     'enqueue_app_window' => true,
                 ],
@@ -122,11 +128,11 @@ class DiviIntegration
 
         if (file_exists(SEOPULSE_PLUGIN_DIR . 'assets/build/page-builder-divi.css')) {
             PackageBuildManager::register_package_build([
-                'name'    => self::STYLE_HANDLE,
+                'name' => self::STYLE_HANDLE,
                 'version' => $asset['version'],
-                'style'   => [
-                    'src'                => SEOPULSE_PLUGIN_URL . 'assets/build/page-builder-divi.css',
-                    'deps'               => ['wp-components', 'seopulse-admin-global'],
+                'style' => [
+                    'src' => SEOPULSE_PLUGIN_URL . 'assets/build/page-builder-divi.css',
+                    'deps' => ['wp-components', 'seopulse-admin-global'],
                     'enqueue_top_window' => false,
                     'enqueue_app_window' => true,
                 ],
@@ -199,14 +205,10 @@ class DiviIntegration
             $post_id = (int) sanitize_text_field(wp_unslash($_GET['post']));
         }
 
-        wp_localize_script(
-            $handle,
-            'seopulseAdmin',
-            [
-                'restUrl' => rest_url('seopulse/v1'),
-                'nonce'   => wp_create_nonce('wp_rest'),
-                'postId'  => $post_id,
-            ],
-        );
+        wp_localize_script($handle, 'seopulseAdmin', [
+            'restUrl' => rest_url('seopulse/v1'),
+            'nonce' => wp_create_nonce('wp_rest'),
+            'postId' => $post_id,
+        ]);
     }
 }

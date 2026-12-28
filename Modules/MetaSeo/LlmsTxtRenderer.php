@@ -29,7 +29,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Constants\Options;
@@ -50,7 +50,7 @@ class LlmsTxtRenderer implements ExecuteHooks
     private const POST_META_KEY = '_seopulse_meta_seo';
 
     private const DEFAULT_LIMIT = 50;
-    private const MAX_LIMIT     = 500;
+    private const MAX_LIMIT = 500;
 
     /**
      * Registers WordPress hooks.
@@ -91,8 +91,9 @@ class LlmsTxtRenderer implements ExecuteHooks
         header('X-Robots-Tag: noindex, follow');
         header('Cache-Control: public, max-age=3600');
 
-        echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain text, built from escaped/cleaned parts.
-        exit;
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain text, built from escaped/cleaned parts.
+        echo $body;
+        exit();
     }
 
     /**
@@ -122,8 +123,9 @@ class LlmsTxtRenderer implements ExecuteHooks
      */
     private function is_llms_request(): bool
     {
-        $uri      = isset($_SERVER['REQUEST_URI']) ? (string) wp_unslash($_SERVER['REQUEST_URI']) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- compared, never output.
-        $path     = (string) wp_parse_url($uri, PHP_URL_PATH);
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- compared, never output.
+        $uri = isset($_SERVER['REQUEST_URI']) ? (string) wp_unslash($_SERVER['REQUEST_URI']) : '';
+        $path = (string) wp_parse_url($uri, PHP_URL_PATH);
         $expected = (string) wp_parse_url(home_url('/llms.txt'), PHP_URL_PATH);
 
         return $expected !== '' && $path === $expected;
@@ -218,24 +220,22 @@ class LlmsTxtRenderer implements ExecuteHooks
         $hierarchical = is_post_type_hierarchical($post_type);
 
         $posts = get_posts([
-            'post_type'           => $post_type,
-            'post_status'         => 'publish',
-            'has_password'        => false,
-            'posts_per_page'      => $limit,
-            'orderby'             => $hierarchical
-                ? ['menu_order' => 'ASC', 'title' => 'ASC']
-                : ['date' => 'DESC'],
-            'no_found_rows'       => true,
+            'post_type' => $post_type,
+            'post_status' => 'publish',
+            'has_password' => false,
+            'posts_per_page' => $limit,
+            'orderby' => $hierarchical ? ['menu_order' => 'ASC', 'title' => 'ASC'] : ['date' => 'DESC'],
+            'no_found_rows' => true,
             // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- bounded by posts_per_page, result is cached.
-            'meta_query'          => [
+            'meta_query' => [
                 'relation' => 'OR',
                 [
-                    'key'     => self::POST_META_KEY,
+                    'key' => self::POST_META_KEY,
                     'compare' => 'NOT EXISTS',
                 ],
                 [
-                    'key'     => self::POST_META_KEY,
-                    'value'   => 'noindex',
+                    'key' => self::POST_META_KEY,
+                    'value' => 'noindex',
                     'compare' => 'NOT LIKE',
                 ],
             ],
@@ -244,7 +244,7 @@ class LlmsTxtRenderer implements ExecuteHooks
         $items = [];
 
         foreach ($posts as $post) {
-            if (!$post instanceof \WP_Post) {
+            if (!($post instanceof \WP_Post)) {
                 continue;
             }
 
@@ -269,7 +269,7 @@ class LlmsTxtRenderer implements ExecuteHooks
                 $title = __('Untitled', 'seopulse');
             }
             $title = str_replace(['[', ']'], ['\\[', '\\]'], $title);
-            $url   = str_replace(['(', ')'], ['%28', '%29'], esc_url_raw($url));
+            $url = str_replace(['(', ')'], ['%28', '%29'], esc_url_raw($url));
 
             $line = '- [' . $title . '](' . $url . ')';
 
@@ -299,10 +299,12 @@ class LlmsTxtRenderer implements ExecuteHooks
 
         $types = array_map('sanitize_key', $types);
 
-        return array_values(array_filter(
-            $types,
-            static fn (string $type): bool => post_type_exists($type) && is_post_type_viewable($type),
-        ));
+        return array_values(
+            array_filter(
+                $types,
+                static fn(string $type): bool => post_type_exists($type) && is_post_type_viewable($type),
+            ),
+        );
     }
 
     /**

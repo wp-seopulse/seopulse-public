@@ -21,14 +21,14 @@ declare(strict_types=1);
 namespace SEOPulse\Core\Security;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class EditorAccess
 {
     public const OPTION = 'seopulse_editor_access';
 
-    public const METABOX  = 'metabox';
+    public const METABOX = 'metabox';
     public const ANALYSIS = 'analysis';
 
     public const FEATURES = [self::METABOX, self::ANALYSIS];
@@ -59,7 +59,7 @@ final class EditorAccess
         }
 
         $user = wp_get_current_user();
-        $roles   = is_object($user) ? array_values(array_map('strval', (array) ($user->roles ?? []))) : [];
+        $roles = is_object($user) ? array_values(array_map('strval', (array) ($user->roles ?? []))) : [];
         $allowed = self::allows($roles, current_user_can('manage_options'), self::blocked($feature));
 
         // The analysis lives inside the box: without the box there is no analysis.
@@ -85,7 +85,7 @@ final class EditorAccess
     public static function blocked(string $feature): array
     {
         $stored = get_option(self::OPTION, []);
-        $list   = is_array($stored) && isset($stored[ $feature ]) && is_array($stored[ $feature ]) ? $stored[ $feature ] : [];
+        $list = is_array($stored) && isset($stored[$feature]) && is_array($stored[$feature]) ? $stored[$feature] : [];
 
         return array_values(array_unique(array_filter(array_map('strval', $list))));
     }
@@ -108,14 +108,19 @@ final class EditorAccess
                 continue;
             }
 
-            $locked   = !empty($caps['manage_options']);
+            $locked = !empty($caps['manage_options']);
             $features = [];
 
             foreach (self::FEATURES as $feature) {
-                $features[ $feature ] = $locked || !in_array((string) $slug, self::blocked($feature), true);
+                $features[$feature] = $locked || !in_array((string) $slug, self::blocked($feature), true);
             }
 
-            $roles[] = ['slug' => (string) $slug, 'name' => (string) ($role['name'] ?? $slug), 'locked' => $locked, 'features' => $features];
+            $roles[] = [
+                'slug' => (string) $slug,
+                'name' => (string) ($role['name'] ?? $slug),
+                'locked' => $locked,
+                'features' => $features,
+            ];
         }
 
         return ['features' => self::FEATURES, 'roles' => $roles];
@@ -142,19 +147,23 @@ final class EditorAccess
             $blocked = self::blocked($feature);
 
             foreach ($grants as $slug => $features) {
-                if (!in_array((string) $slug, $known, true) || !is_array($features) || !array_key_exists($feature, $features)) {
+                if (
+                    !in_array((string) $slug, $known, true) ||
+                    !is_array($features) ||
+                    !array_key_exists($feature, $features)
+                ) {
                     continue;
                 }
 
                 $blocked = array_values(array_diff($blocked, [(string) $slug]));
 
-                if (!filter_var($features[ $feature ], FILTER_VALIDATE_BOOLEAN)) {
+                if (!filter_var($features[$feature], FILTER_VALIDATE_BOOLEAN)) {
                     $blocked[] = (string) $slug;
                 }
             }
 
             // A role removed from the site must not stay in the list for ever.
-            $next[ $feature ] = array_values(array_intersect(array_unique($blocked), $known));
+            $next[$feature] = array_values(array_intersect(array_unique($blocked), $known));
         }
 
         update_option(self::OPTION, $next);

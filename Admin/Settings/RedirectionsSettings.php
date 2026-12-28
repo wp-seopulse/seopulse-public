@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Admin\Settings;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Admin\AdminPageContent;
@@ -60,7 +60,7 @@ class RedirectionsSettings implements ExecuteHooksAdmin
      */
     public function __construct()
     {
-        $this->manager    = new RedirectionsManager();
+        $this->manager = new RedirectionsManager();
         $this->repository = new RedirectRepository();
     }
 
@@ -105,7 +105,7 @@ class RedirectionsSettings implements ExecuteHooksAdmin
 
         // React SPA entry point
         $asset_file = SEOPULSE_PLUGIN_DIR . 'assets/build/redirections.asset.php';
-        $asset      = file_exists($asset_file) ? require $asset_file : ['dependencies' => [], 'version' => SEOPULSE_VERSION];
+        $asset = file_exists($asset_file) ? require $asset_file : ['dependencies' => [], 'version' => SEOPULSE_VERSION];
 
         wp_enqueue_style(
             'seopulse-redirections-admin-spa',
@@ -132,17 +132,13 @@ class RedirectionsSettings implements ExecuteHooksAdmin
         wp_set_script_translations('seopulse-redirections-admin', 'seopulse', SEOPULSE_PLUGIN_DIR . 'languages');
 
         // Localization
-        wp_localize_script(
-            'seopulse-redirections-admin',
-            'seopulseRedirections',
-            [
-                'ajaxUrl'    => admin_url('admin-ajax.php'),
-                'nonce'      => wp_create_nonce('seopulse_redirections'),
-                'restUrl'    => rest_url('seopulse/v1/redirections'),
-                'restNonce'  => wp_create_nonce('wp_rest'),
-                'pluginUrl'  => SEOPULSE_PLUGIN_URL,
-            ],
-        );
+        wp_localize_script('seopulse-redirections-admin', 'seopulseRedirections', [
+            'ajaxUrl' => admin_url('admin-ajax.php'),
+            'nonce' => wp_create_nonce('seopulse_redirections'),
+            'restUrl' => rest_url('seopulse/v1/redirections'),
+            'restNonce' => wp_create_nonce('wp_rest'),
+            'pluginUrl' => SEOPULSE_PLUGIN_URL,
+        ]);
     }
 
     /**

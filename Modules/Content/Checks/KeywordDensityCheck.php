@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content\Checks;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Modules\Content\AnalysisRules;
@@ -48,16 +48,22 @@ class KeywordDensityCheck implements ContentCheck
 
         $densities = [];
         foreach ($context->focusKeywords as $kw) {
-            $normKw      = AnalysisContext::normalizeForMatch(trim($kw));
-            $count       = \SEOPulse\Core\Text\KeywordMatcher::countPhrase($normContent, $normKw, true);
+            $normKw = AnalysisContext::normalizeForMatch(trim($kw));
+            $count = \SEOPulse\Core\Text\KeywordMatcher::countPhrase($normContent, $normKw, true);
             $densities[] = ($count / $totalWords) * 100;
         }
 
         $avgDensity = count($densities) > 0 ? array_sum($densities) / count($densities) : 0;
-        $config     = $context->config;
+        $config = $context->config;
 
         if ($avgDensity < $config['keyword_density_min']) {
-            return AnalysisRules::result($this->getName(), 'low', [$avgDensity], [], [$avgDensity, $config['keyword_density_min']]);
+            return AnalysisRules::result(
+                $this->getName(),
+                'low',
+                [$avgDensity],
+                [],
+                [$avgDensity, $config['keyword_density_min']],
+            );
         }
 
         if ($avgDensity > $config['keyword_density_max']) {

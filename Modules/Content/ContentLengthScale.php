@@ -18,16 +18,20 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Content;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class ContentLengthScale
 {
-    public const DEFAULT_TIERS     = [300, 600, 1000, 1500, 2500];
+    public const DEFAULT_TIERS = [300, 600, 1000, 1500, 2500];
     public const DEFAULT_PENALTIES = [20, 8, 3, 1, 0, 0];
 
     /** Legacy config keys of versions before 1.9.5. */
-    private const LEGACY_DEFAULTS = ['min_word_count' => 300, 'optimal_word_count' => 600, 'excellent_word_count' => 1500];
+    private const LEGACY_DEFAULTS = [
+        'min_word_count' => 300,
+        'optimal_word_count' => 600,
+        'excellent_word_count' => 1500,
+    ];
 
     /**
      * Tiers and penalties from the analyzer config, validated.
@@ -45,7 +49,7 @@ final class ContentLengthScale
 
         if ($tiers === null || $tiers === self::DEFAULT_TIERS) {
             $legacy = self::legacyTiers($config);
-            $tiers  = $legacy ?? $tiers ?? self::DEFAULT_TIERS;
+            $tiers = $legacy ?? ($tiers ?? self::DEFAULT_TIERS);
         }
 
         $penalties = self::validPenalties($config['length_penalties'] ?? null, count($tiers));
@@ -82,19 +86,19 @@ final class ContentLengthScale
     public static function penalty(int $words, array $tiers, array $penalties): int
     {
         $words = max(0, $words);
-        $from  = 0;
+        $from = 0;
 
         foreach ($tiers as $i => $to) {
             if ($words < $to) {
                 $span = $to - $from;
-                $gap  = $penalties[ $i + 1 ] - $penalties[ $i ];
+                $gap = $penalties[$i + 1] - $penalties[$i];
 
-                return (int) round($penalties[ $i ] + $gap * (($words - $from) / $span));
+                return (int) round($penalties[$i] + $gap * (($words - $from) / $span));
             }
             $from = $to;
         }
 
-        return $penalties[ count($tiers) ];
+        return $penalties[count($tiers)];
     }
 
     /**
@@ -131,7 +135,7 @@ final class ContentLengthScale
         }
 
         for ($i = 1, $n = count($tiers); $i < $n; $i++) {
-            if ($tiers[ $i ] <= $tiers[ $i - 1 ]) {
+            if ($tiers[$i] <= $tiers[$i - 1]) {
                 return null;
             }
         }
@@ -171,9 +175,9 @@ final class ContentLengthScale
         }
 
         $penalties = [];
-        $last      = count(self::DEFAULT_PENALTIES) - 1;
+        $last = count(self::DEFAULT_PENALTIES) - 1;
         for ($i = 0; $i <= $tierCount; $i++) {
-            $penalties[] = self::DEFAULT_PENALTIES[ (int) round($i / $tierCount * $last) ];
+            $penalties[] = self::DEFAULT_PENALTIES[(int) round(($i / $tierCount) * $last)];
         }
 
         return $penalties;
@@ -187,14 +191,14 @@ final class ContentLengthScale
      */
     private static function legacyTiers(array $config): ?array
     {
-        $min  = (int) ($config['min_word_count'] ?? self::LEGACY_DEFAULTS['min_word_count']);
-        $opt  = (int) ($config['optimal_word_count'] ?? self::LEGACY_DEFAULTS['optimal_word_count']);
+        $min = (int) ($config['min_word_count'] ?? self::LEGACY_DEFAULTS['min_word_count']);
+        $opt = (int) ($config['optimal_word_count'] ?? self::LEGACY_DEFAULTS['optimal_word_count']);
         $best = (int) ($config['excellent_word_count'] ?? self::LEGACY_DEFAULTS['excellent_word_count']);
 
         if ([$min, $opt, $best] === array_values(self::LEGACY_DEFAULTS) || $min <= 0 || $opt <= $min || $best <= $opt) {
             return null;
         }
 
-        return [$min, $opt, (int) round(($opt + $best) / 2), $best, (int) round($best * 5 / 3)];
+        return [$min, $opt, (int) round(($opt + $best) / 2), $best, (int) round(($best * 5) / 3)];
     }
 }

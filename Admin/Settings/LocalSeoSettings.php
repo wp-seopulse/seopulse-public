@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Admin\Settings;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Admin\AdminPageContent;
@@ -94,7 +94,7 @@ class LocalSeoSettings implements ExecuteHooksAdmin
         do_action('seopulse_local_seo_enqueue_map_assets', $hook);
 
         $asset_file = SEOPULSE_PLUGIN_DIR . 'assets/build/local-seo-settings.asset.php';
-        $asset      = file_exists($asset_file) ? require $asset_file : ['dependencies' => [], 'version' => SEOPULSE_VERSION];
+        $asset = file_exists($asset_file) ? require $asset_file : ['dependencies' => [], 'version' => SEOPULSE_VERSION];
 
         // Add leaflet dependency when available (Pro).
         $deps = $asset['dependencies'];
@@ -129,43 +129,48 @@ class LocalSeoSettings implements ExecuteHooksAdmin
         wp_set_script_translations('seopulse-local-seo-settings', 'seopulse', SEOPULSE_PLUGIN_DIR . 'languages');
 
         // Locale / 12h logic
-        $locale       = get_locale();
+        $locale = get_locale();
         $country_code = '';
         if (is_string($locale) && strpos($locale, '_') !== false) {
-            $parts        = explode('_', $locale);
+            $parts = explode('_', $locale);
             $country_code = strtoupper(end($parts));
         }
 
-        $am_pm_countries = apply_filters(
-            'seopulse_local_seo_am_pm_countries',
-            ['US', 'CA', 'AU', 'NZ', 'PH', 'IN', 'PK', 'BD', 'LK', 'MY', 'SG', 'HK', 'EG', 'SA', 'AE'],
-        );
+        $am_pm_countries = apply_filters('seopulse_local_seo_am_pm_countries', [
+            'US',
+            'CA',
+            'AU',
+            'NZ',
+            'PH',
+            'IN',
+            'PK',
+            'BD',
+            'LK',
+            'MY',
+            'SG',
+            'HK',
+            'EG',
+            'SA',
+            'AE',
+        ]);
         $use12_hour = !empty($country_code)
             ? in_array($country_code, $am_pm_countries, true)
             : (bool) preg_match('/a|A/', (string) get_option('time_format'));
 
-        wp_localize_script(
-            'seopulse-local-seo-settings',
-            'seopulseLocalSeo',
-            [
-                'restUrl'      => rest_url('seopulse/v1/local-seo'),
-                'restNonce'    => wp_create_nonce('wp_rest'),
-                'pluginUrl'    => SEOPULSE_PLUGIN_URL,
-                'daysOfWeek'   => LocalSeoDefaults::get_days_of_week(),
-                'use12Hour'    => $use12_hour,
-                'allowedTypes' => LocalSeoDefaults::get_allowed_types(),
-                // Same data as `allowedTypes`, grouped by business category —
-                // used to render the Business Type select as <optgroup>s.
-                'allowedTypesGrouped' => LocalSeoDefaults::get_allowed_types_grouped(),
-            ],
-        );
+        wp_localize_script('seopulse-local-seo-settings', 'seopulseLocalSeo', [
+            'restUrl' => rest_url('seopulse/v1/local-seo'),
+            'restNonce' => wp_create_nonce('wp_rest'),
+            'pluginUrl' => SEOPULSE_PLUGIN_URL,
+            'daysOfWeek' => LocalSeoDefaults::get_days_of_week(),
+            'use12Hour' => $use12_hour,
+            'allowedTypes' => LocalSeoDefaults::get_allowed_types(),
+            // Same data as `allowedTypes`, grouped by business category —
+            // used to render the Business Type select as <optgroup>s.
+            'allowedTypesGrouped' => LocalSeoDefaults::get_allowed_types_grouped(),
+        ]);
 
         $settings = get_option(Options::LOCAL_SEO, LocalSeoDefaults::get_default_settings());
-        wp_localize_script(
-            'seopulse-local-seo-settings',
-            'seopulseLocalSeoData',
-            is_array($settings) ? $settings : [],
-        );
+        wp_localize_script('seopulse-local-seo-settings', 'seopulseLocalSeoData', is_array($settings) ? $settings : []);
     }
 
     /**
@@ -175,13 +180,9 @@ class LocalSeoSettings implements ExecuteHooksAdmin
      */
     public function register_settings(): void
     {
-        register_setting(
-            'seopulse_local_seo_group',
-            Options::LOCAL_SEO,
-            [
-                'sanitize_callback' => [LocalSeoValidator::class, 'sanitize_settings'],
-            ],
-        );
+        register_setting('seopulse_local_seo_group', Options::LOCAL_SEO, [
+            'sanitize_callback' => [LocalSeoValidator::class, 'sanitize_settings'],
+        ]);
     }
 
     /**

@@ -20,14 +20,14 @@ declare(strict_types=1);
 namespace SEOPulse\Admin\SetupWizard;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class HealthCheck
 {
-    public const OK      = 'ok';
+    public const OK = 'ok';
     public const WARNING = 'warning';
-    public const ERROR   = 'error';
+    public const ERROR = 'error';
 
     /** Display order: what blocks indexing first. */
     private const ORDER = [self::ERROR => 0, self::WARNING => 1, self::OK => 2];
@@ -39,7 +39,7 @@ final class HealthCheck
      */
     public static function run(): array
     {
-        $facts  = self::facts();
+        $facts = self::facts();
         $checks = self::evaluate($facts);
 
         /**
@@ -54,7 +54,7 @@ final class HealthCheck
          * @param array<string, mixed>             $facts  What was read from the site.
          */
         $filtered = apply_filters('seopulse_setup_wizard_health_checks', $checks, $facts);
-        $checks   = self::clean(is_array($filtered) ? $filtered : $checks);
+        $checks = self::clean(is_array($filtered) ? $filtered : $checks);
 
         return ['checks' => $checks, 'counts' => self::counts($checks)];
     }
@@ -67,22 +67,22 @@ final class HealthCheck
     public static function facts(): array
     {
         $robots_file = ABSPATH . 'robots.txt';
-        $robots      = is_readable($robots_file) ? (string) file_get_contents($robots_file) : '';
+        $robots = is_readable($robots_file) ? (string) file_get_contents($robots_file) : '';
 
         return [
-            'public'           => (bool) get_option('blog_public', 1),
-            'permalinks'       => (string) get_option('permalink_structure', ''),
-            'https'            => str_starts_with(home_url(), 'https://'),
-            'sitemap'          => \SEOPulse\Core\Module\ModuleManager::instance()->isModuleEnabled('sitemap'),
-            'robots_blocks'    => self::robots_blocks_everything($robots),
-            'conflicts'        => array_values(\SEOPulse\Core\Compat\ConflictGuard::detected()),
-            'tagline'          => trim((string) get_option('blogdescription', '')),
-            'urls'             => [
-                'reading'    => admin_url('options-reading.php'),
+            'public' => (bool) get_option('blog_public', 1),
+            'permalinks' => (string) get_option('permalink_structure', ''),
+            'https' => str_starts_with(home_url(), 'https://'),
+            'sitemap' => \SEOPulse\Core\Module\ModuleManager::instance()->isModuleEnabled('sitemap'),
+            'robots_blocks' => self::robots_blocks_everything($robots),
+            'conflicts' => array_values(\SEOPulse\Core\Compat\ConflictGuard::detected()),
+            'tagline' => trim((string) get_option('blogdescription', '')),
+            'urls' => [
+                'reading' => admin_url('options-reading.php'),
                 'permalinks' => admin_url('options-permalink.php'),
-                'general'    => admin_url('options-general.php'),
-                'sitemap'    => admin_url('admin.php?page=seopulse-sitemap'),
-                'plugins'    => admin_url('plugins.php'),
+                'general' => admin_url('options-general.php'),
+                'sitemap' => admin_url('admin.php?page=seopulse-sitemap'),
+                'plugins' => admin_url('plugins.php'),
             ],
         ];
     }
@@ -96,17 +96,25 @@ final class HealthCheck
     public static function evaluate(array $facts): array
     {
         $urls = (array) ($facts['urls'] ?? []);
-        $url  = static fn (string $key): string => (string) ($urls[ $key ] ?? '');
+        $url = static fn(string $key): string => (string) ($urls[$key] ?? '');
 
         $checks = [];
 
         $checks[] = !empty($facts['public'])
-            ? self::check('visibility', self::OK, __('Search engines are allowed to index the site', 'seopulse'), __('The "Discourage search engines" setting is off.', 'seopulse'))
+            ? self::check(
+                'visibility',
+                self::OK,
+                __('Search engines are allowed to index the site', 'seopulse'),
+                __('The "Discourage search engines" setting is off.', 'seopulse'),
+            )
             : self::check(
                 'visibility',
                 self::ERROR,
                 __('Search engines are told to stay away', 'seopulse'),
-                __('"Discourage search engines from indexing this site" is ticked, so no page can appear in search results.', 'seopulse'),
+                __(
+                    '"Discourage search engines from indexing this site" is ticked, so no page can appear in search results.',
+                    'seopulse',
+                ),
                 $url('reading'),
                 __('Open Reading settings', 'seopulse'),
             );
@@ -116,34 +124,61 @@ final class HealthCheck
                 'robots',
                 self::ERROR,
                 __('A robots.txt file blocks the whole site', 'seopulse'),
-                __('The robots.txt file at the root of the site disallows every page for all robots. Edit or delete the file.', 'seopulse'),
+                __(
+                    'The robots.txt file at the root of the site disallows every page for all robots. Edit or delete the file.',
+                    'seopulse',
+                ),
             )
-            : self::check('robots', self::OK, __('robots.txt does not block the site', 'seopulse'), __('No file blocks all robots.', 'seopulse'));
-
-        $checks[] = ($facts['permalinks'] ?? '') !== ''
-            ? self::check('permalinks', self::OK, __('Permalinks are readable', 'seopulse'), __('Addresses contain the page name.', 'seopulse'))
             : self::check(
-                'permalinks',
-                self::WARNING,
-                __('Permalinks are in "Plain" mode', 'seopulse'),
-                __('Addresses look like ?p=123. Choose "Post name" so that URLs describe the page.', 'seopulse'),
-                $url('permalinks'),
-                __('Open Permalink settings', 'seopulse'),
+                'robots',
+                self::OK,
+                __('robots.txt does not block the site', 'seopulse'),
+                __('No file blocks all robots.', 'seopulse'),
             );
 
+        $checks[] =
+            ($facts['permalinks'] ?? '') !== ''
+                ? self::check(
+                    'permalinks',
+                    self::OK,
+                    __('Permalinks are readable', 'seopulse'),
+                    __('Addresses contain the page name.', 'seopulse'),
+                )
+                : self::check(
+                    'permalinks',
+                    self::WARNING,
+                    __('Permalinks are in "Plain" mode', 'seopulse'),
+                    __('Addresses look like ?p=123. Choose "Post name" so that URLs describe the page.', 'seopulse'),
+                    $url('permalinks'),
+                    __('Open Permalink settings', 'seopulse'),
+                );
+
         $checks[] = !empty($facts['https'])
-            ? self::check('https', self::OK, __('The site uses HTTPS', 'seopulse'), __('The site address starts with https://.', 'seopulse'))
+            ? self::check(
+                'https',
+                self::OK,
+                __('The site uses HTTPS', 'seopulse'),
+                __('The site address starts with https://.', 'seopulse'),
+            )
             : self::check(
                 'https',
                 self::WARNING,
                 __('The site address is not secure', 'seopulse'),
-                __('The address starts with http://. Search engines favour HTTPS and browsers warn visitors.', 'seopulse'),
+                __(
+                    'The address starts with http://. Search engines favour HTTPS and browsers warn visitors.',
+                    'seopulse',
+                ),
                 $url('general'),
                 __('Open General settings', 'seopulse'),
             );
 
         $checks[] = !empty($facts['sitemap'])
-            ? self::check('sitemap', self::OK, __('The XML sitemap is on', 'seopulse'), __('Search engines can discover your pages from the sitemap.', 'seopulse'))
+            ? self::check(
+                'sitemap',
+                self::OK,
+                __('The XML sitemap is on', 'seopulse'),
+                __('Search engines can discover your pages from the sitemap.', 'seopulse'),
+            )
             : self::check(
                 'sitemap',
                 self::WARNING,
@@ -154,31 +189,46 @@ final class HealthCheck
             );
 
         $conflicts = array_values(array_filter((array) ($facts['conflicts'] ?? []), 'is_string'));
-        $checks[]  = $conflicts === []
-            ? self::check('conflicts', self::OK, __('No other SEO plugin is active', 'seopulse'), __('SEOPulse is the only one printing titles and meta tags.', 'seopulse'))
-            : self::check(
-                'conflicts',
-                self::WARNING,
-                __('Another SEO plugin is still active', 'seopulse'),
-                sprintf(
-                    /* translators: %s: names of the active SEO plugins, separated by commas. */
-                    __('%s prints the same tags as SEOPulse. Deactivate it once your data is imported.', 'seopulse'),
-                    implode(', ', $conflicts),
-                ),
-                $url('plugins'),
-                __('Open Plugins', 'seopulse'),
-            );
+        $checks[] =
+            $conflicts === []
+                ? self::check(
+                    'conflicts',
+                    self::OK,
+                    __('No other SEO plugin is active', 'seopulse'),
+                    __('SEOPulse is the only one printing titles and meta tags.', 'seopulse'),
+                )
+                : self::check(
+                    'conflicts',
+                    self::WARNING,
+                    __('Another SEO plugin is still active', 'seopulse'),
+                    sprintf(
+                        /* translators: %s: names of the active SEO plugins, separated by commas. */
+                        __(
+                            '%s prints the same tags as SEOPulse. Deactivate it once your data is imported.',
+                            'seopulse',
+                        ),
+                        implode(', ', $conflicts),
+                    ),
+                    $url('plugins'),
+                    __('Open Plugins', 'seopulse'),
+                );
 
-        $checks[] = ($facts['tagline'] ?? '') !== ''
-            ? self::check('tagline', self::OK, __('The site has a tagline', 'seopulse'), __('It can be used in titles and descriptions.', 'seopulse'))
-            : self::check(
-                'tagline',
-                self::WARNING,
-                __('The site tagline is empty', 'seopulse'),
-                __('A short tagline gives the home page title and the templates something to say.', 'seopulse'),
-                $url('general'),
-                __('Open General settings', 'seopulse'),
-            );
+        $checks[] =
+            ($facts['tagline'] ?? '') !== ''
+                ? self::check(
+                    'tagline',
+                    self::OK,
+                    __('The site has a tagline', 'seopulse'),
+                    __('It can be used in titles and descriptions.', 'seopulse'),
+                )
+                : self::check(
+                    'tagline',
+                    self::WARNING,
+                    __('The site tagline is empty', 'seopulse'),
+                    __('A short tagline gives the home page title and the templates something to say.', 'seopulse'),
+                    $url('general'),
+                    __('Open General settings', 'seopulse'),
+                );
 
         return self::sort($checks);
     }
@@ -191,9 +241,9 @@ final class HealthCheck
      */
     public static function robots_blocks_everything(string $content): bool
     {
-        $agents      = [];
-        $has_rules   = false; // a group is a run of User-agent lines, then its rules.
-        $blocks      = false;
+        $agents = [];
+        $has_rules = false; // a group is a run of User-agent lines, then its rules.
+        $blocks = false;
 
         foreach (preg_split('/\R/', $content) ?: [] as $line) {
             $line = trim((string) preg_replace('/#.*$/', '', $line));
@@ -203,11 +253,11 @@ final class HealthCheck
             }
 
             [$field, $value] = array_map('trim', explode(':', $line, 2));
-            $field           = strtolower($field);
+            $field = strtolower($field);
 
             if ($field === 'user-agent') {
                 if ($has_rules) {
-                    $agents    = [];
+                    $agents = [];
                     $has_rules = false;
                 }
                 $agents[] = $value;
@@ -239,7 +289,7 @@ final class HealthCheck
         $counts = [self::ERROR => 0, self::WARNING => 0, self::OK => 0];
 
         foreach ($checks as $check) {
-            $counts[ (string) $check['status'] ]++;
+            $counts[(string) $check['status']]++;
         }
 
         return $counts;
@@ -260,24 +310,28 @@ final class HealthCheck
                 continue;
             }
 
-            $id     = $check['id'] ?? null;
+            $id = $check['id'] ?? null;
             $status = $check['status'] ?? null;
 
-            if (!is_string($id) || $id === '' || !isset(self::ORDER[ $status ]) || !is_string($check['title'] ?? null)) {
+            if (!is_string($id) || $id === '' || !isset(self::ORDER[$status]) || !is_string($check['title'] ?? null)) {
                 continue;
             }
 
             $fix = $check['fix'] ?? null;
-            $fix = (is_array($fix) && is_string($fix['url'] ?? null) && $fix['url'] !== '' && is_string($fix['label'] ?? null))
-                ? ['url' => esc_url_raw($fix['url']), 'label' => wp_strip_all_tags($fix['label'])]
-                : null;
+            $fix =
+                is_array($fix) &&
+                is_string($fix['url'] ?? null) &&
+                $fix['url'] !== '' &&
+                is_string($fix['label'] ?? null)
+                    ? ['url' => esc_url_raw($fix['url']), 'label' => wp_strip_all_tags($fix['label'])]
+                    : null;
 
-            $clean[ $id ] = [
-                'id'      => sanitize_key($id),
-                'status'  => $status,
-                'title'   => wp_strip_all_tags($check['title']),
+            $clean[$id] = [
+                'id' => sanitize_key($id),
+                'status' => $status,
+                'title' => wp_strip_all_tags($check['title']),
                 'message' => wp_strip_all_tags((string) ($check['message'] ?? '')),
-                'fix'     => $fix,
+                'fix' => $fix,
             ];
         }
 
@@ -292,10 +346,7 @@ final class HealthCheck
     {
         // usort is stable since PHP 8.0, so checks of the same status keep their order.
         $keyed = array_values($checks);
-        usort(
-            $keyed,
-            static fn (array $a, array $b): int => self::ORDER[ $a['status'] ] <=> self::ORDER[ $b['status'] ],
-        );
+        usort($keyed, static fn(array $a, array $b): int => self::ORDER[$a['status']] <=> self::ORDER[$b['status']]);
 
         return $keyed;
     }
@@ -303,14 +354,20 @@ final class HealthCheck
     /**
      * @return array<string, mixed>
      */
-    private static function check(string $id, string $status, string $title, string $message, string $fix_url = '', string $fix_label = ''): array
-    {
+    private static function check(
+        string $id,
+        string $status,
+        string $title,
+        string $message,
+        string $fix_url = '',
+        string $fix_label = '',
+    ): array {
         return [
-            'id'      => $id,
-            'status'  => $status,
-            'title'   => $title,
+            'id' => $id,
+            'status' => $status,
+            'title' => $title,
             'message' => $message,
-            'fix'     => $fix_url !== '' ? ['url' => $fix_url, 'label' => $fix_label] : null,
+            'fix' => $fix_url !== '' ? ['url' => $fix_url, 'label' => $fix_label] : null,
         ];
     }
 }

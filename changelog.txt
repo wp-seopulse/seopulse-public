@@ -1,5 +1,34 @@
 == Full Changelog ==
 
+= 2.2.0 =
+
+* NEW: Add-ons can turn off the outbound link and file download events that they track themselves, so they are not counted twice (filter `seopulse_ga4_event_tracking`).
+* NEW: Toolset Types post fields as variables (%%toolset:field-slug%%), listed only when Types is active.
+* NEW: WooCommerce variables currency_code and availability_url, for structured data.
+* NEW: Setting "When another SEO plugin prints structured data" (Meta SEO > Structured Data): "Step aside" (default, unchanged) or "Take over", where SEOPulse prints its schemas and turns off the JSON-LD of Yoast SEO, Rank Math, All in One SEO or The SEO Framework. SEOPress cannot be turned off in one step, so SEOPulse always steps aside for it. Filter `seopulse_schema_cohabitation_mode`.
+* NEW: The schema editor panel now tells you when structured data is not printed because another SEO plugin (Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework) is active: a persistent notice with the plugin's name and a help link. What you enter stays saved and prints again once that plugin is deactivated. Add-ons read the plugin in `AddonApi::schemaState()['seo_plugin']`.
+* NEW: One structured data graph per page, in the head: WebSite, Organization, WebPage, the page's schemas and breadcrumbs are grouped and linked together. WebSite is now on every page.
+* NEW: Up to 10 schemas per content item in the editor panel (e.g. Article + FAQ + Recipe), with no duplicates from a Schema block or a WooCommerce Product.
+* NEW: Editor panel text fields accept dynamic variables, as plain text, without the author's e-mail or protected custom fields.
+* NEW: WooCommerce product form: Brand, GTIN/EAN/UPC and MPN fields for the Product schema.
+* NEW: Product type for non-WooCommerce content, printed only with an offer or a rating.
+* NEW: Add-ons can register their own schema types and tools, add a schema with one click, read and edit a post's schemas, resolve variables, show notifications, check editor access rights, know what structured data is already printed, set Local SEO settings and use the instant analysis engine.
+* NEW: Add-ons can ask whether the current visitor accepted a consent category (`AddonApi::hasConsent()`).
+* FIX: Setup wizard: an image address can be typed by hand in the image fields.
+* FIX: Roles table: the label of each checkbox is read by screen readers without being repeated on screen.
+* FIX: Tools: the Roles tab is now shown to administrators only. Other roles with access to Tools saw it with a "Failed to load roles" error.
+* FIX: ACF variables no longer print protected keys, password fields or a user's e-mail and login in public output.
+* FIX: %%woo.currency%% printed an HTML entity; %%woo.rating%% and %%woo.review_count%% now give nothing without a review; nested custom field arrays no longer print "Array".
+* FIX: The FAQ block's "QAPage" choice is now respected: QAPage for a single question, FAQPage otherwise, with no duplicates.
+* FIX: WooCommerce product pages no longer carry duplicate Product or breadcrumb nodes.
+* FIX: Meta SEO settings: the labels of the Structured Data and Technical tabs can now be translated.
+* IMPROVE: Featured image printed in Google's three recommended ratios (16x9, 4x3, 1x1) when the sizes exist.
+* IMPROVE: Native WordPress loading indicators, lighter CSS and JS.
+* IMPROVE: The Custom Schema block warns when its JSON-LD is a HowTo (Google no longer shows it since 2023); the markup is still printed as written, on the classic and the headless front ends.
+* REMOVE: HowTo structured data (no longer shown by Google since 2023). The HowTo block stays but prints nothing.
+* CHANGE: The REST route for a post's schema now returns and accepts a list of schemas, with older clients still supported.
+* CHANGE: SEOPulse now requires WordPress 6.6 or higher (its screens use the React runtime shipped since 6.6); the readme and the plugin header say so
+
 = 2.1.2 =
 
 * REMOVED: Google Suggest keyword autocomplete in the focus keyword field (block editor and page builders), together with its REST route

@@ -45,13 +45,9 @@ class MetaSeoController extends RestController
     /** ADM-01: delegable with seopulse_manage_metaseo. */
 
     protected function capabilityArea(): string
-
     {
-
         return 'metaseo';
-
     }
-
 
     /**
      * Registers routes
@@ -61,154 +57,118 @@ class MetaSeoController extends RestController
     public function register_routes(): void
     {
         // GET /seopulse/v1/meta-seo/{post_id}
-        register_rest_route(
-            $this->namespace,
-            '/' . $this->rest_base . '/(?P<post_id>\d+)',
+        register_rest_route($this->namespace, '/' . $this->rest_base . '/(?P<post_id>\d+)', [
             [
-                [
-                    'methods'             => 'GET',
-                    'callback'            => [$this, 'get_meta_seo'],
-                    'permission_callback' => [$this, 'check_edit_post_permission'],
-                    'args'                => [
-                        'post_id' => [
-                            'required' => true,
-                            'type'     => 'integer',
-                        ],
+                'methods' => 'GET',
+                'callback' => [$this, 'get_meta_seo'],
+                'permission_callback' => [$this, 'check_edit_post_permission'],
+                'args' => [
+                    'post_id' => [
+                        'required' => true,
+                        'type' => 'integer',
                     ],
                 ],
             ],
-        );
+        ]);
 
         // POST /seopulse/v1/meta-seo/{post_id}
-        register_rest_route(
-            $this->namespace,
-            '/' . $this->rest_base . '/(?P<post_id>\d+)',
+        register_rest_route($this->namespace, '/' . $this->rest_base . '/(?P<post_id>\d+)', [
             [
-                [
-                    'methods'             => 'POST',
-                    'callback'            => [$this, 'update_meta_seo'],
-                    'permission_callback' => [$this, 'check_edit_post_permission'],
-                    'args'                => [
-                        'post_id' => [
-                            'required' => true,
-                            'type'     => 'integer',
-                        ],
+                'methods' => 'POST',
+                'callback' => [$this, 'update_meta_seo'],
+                'permission_callback' => [$this, 'check_edit_post_permission'],
+                'args' => [
+                    'post_id' => [
+                        'required' => true,
+                        'type' => 'integer',
                     ],
                 ],
             ],
-        );
+        ]);
 
         // GET|POST|DELETE /seopulse/v1/meta-seo/{post_id}/redirect : the redirection of one post.
-        register_rest_route(
-            $this->namespace,
-            '/' . $this->rest_base . '/(?P<post_id>\d+)/redirect',
+        register_rest_route($this->namespace, '/' . $this->rest_base . '/(?P<post_id>\d+)/redirect', [
             [
-                [
-                    'methods'             => 'GET',
-                    'callback'            => [$this, 'get_post_redirect'],
-                    'permission_callback' => [$this, 'check_edit_post_permission'],
-                ],
-                [
-                    'methods'             => 'POST',
-                    'callback'            => [$this, 'save_post_redirect'],
-                    'permission_callback' => [$this, 'check_post_redirect_permission'],
-                ],
-                [
-                    'methods'             => 'DELETE',
-                    'callback'            => [$this, 'delete_post_redirect'],
-                    'permission_callback' => [$this, 'check_post_redirect_permission'],
-                ],
+                'methods' => 'GET',
+                'callback' => [$this, 'get_post_redirect'],
+                'permission_callback' => [$this, 'check_edit_post_permission'],
             ],
-        );
+            [
+                'methods' => 'POST',
+                'callback' => [$this, 'save_post_redirect'],
+                'permission_callback' => [$this, 'check_post_redirect_permission'],
+            ],
+            [
+                'methods' => 'DELETE',
+                'callback' => [$this, 'delete_post_redirect'],
+                'permission_callback' => [$this, 'check_post_redirect_permission'],
+            ],
+        ]);
 
         // GET|POST /seopulse/v1/meta-seo/{post_id}/extras : primary category and sitemap exclusion.
-        register_rest_route(
-            $this->namespace,
-            '/' . $this->rest_base . '/(?P<post_id>\d+)/extras',
+        register_rest_route($this->namespace, '/' . $this->rest_base . '/(?P<post_id>\d+)/extras', [
             [
-                [
-                    'methods'             => 'GET',
-                    'callback'            => [$this, 'get_post_extras'],
-                    'permission_callback' => [$this, 'check_edit_post_permission'],
-                ],
-                [
-                    'methods'             => 'POST',
-                    'callback'            => [$this, 'save_post_extras'],
-                    'permission_callback' => [$this, 'check_edit_post_permission'],
-                ],
+                'methods' => 'GET',
+                'callback' => [$this, 'get_post_extras'],
+                'permission_callback' => [$this, 'check_edit_post_permission'],
             ],
-        );
+            [
+                'methods' => 'POST',
+                'callback' => [$this, 'save_post_extras'],
+                'permission_callback' => [$this, 'check_edit_post_permission'],
+            ],
+        ]);
 
         // POST /seopulse/v1/meta-seo/{post_id}/rendered-check : what the public page really prints.
-        register_rest_route(
-            $this->namespace,
-            '/' . $this->rest_base . '/(?P<post_id>\d+)/rendered-check',
+        register_rest_route($this->namespace, '/' . $this->rest_base . '/(?P<post_id>\d+)/rendered-check', [
             [
-                [
-                    'methods'             => 'POST',
-                    'callback'            => [$this, 'run_rendered_check'],
-                    'permission_callback' => [$this, 'check_edit_post_permission'],
-                ],
+                'methods' => 'POST',
+                'callback' => [$this, 'run_rendered_check'],
+                'permission_callback' => [$this, 'check_edit_post_permission'],
             ],
-        );
+        ]);
 
         // GET /seopulse/v1/meta-seo/preview/{post_id}
-        register_rest_route(
-            $this->namespace,
-            '/' . $this->rest_base . '/preview/(?P<post_id>\d+)',
+        register_rest_route($this->namespace, '/' . $this->rest_base . '/preview/(?P<post_id>\d+)', [
             [
-                [
-                    'methods'             => 'GET',
-                    'callback'            => [$this, 'get_preview_data'],
-                    'permission_callback' => [$this, 'check_edit_post_permission'],
-                    'args'                => [
-                        'post_id' => [
-                            'required' => true,
-                            'type'     => 'integer',
-                        ],
+                'methods' => 'GET',
+                'callback' => [$this, 'get_preview_data'],
+                'permission_callback' => [$this, 'check_edit_post_permission'],
+                'args' => [
+                    'post_id' => [
+                        'required' => true,
+                        'type' => 'integer',
                     ],
                 ],
             ],
-        );
+        ]);
 
         // GET /seopulse/v1/meta-seo/global-settings
-        register_rest_route(
-            $this->namespace,
-            '/' . $this->rest_base . '/global-settings',
+        register_rest_route($this->namespace, '/' . $this->rest_base . '/global-settings', [
             [
-                [
-                    'methods'             => 'GET',
-                    'callback'            => [$this, 'get_global_settings'],
-                    'permission_callback' => [$this, 'check_admin_permissions'],
-                ],
+                'methods' => 'GET',
+                'callback' => [$this, 'get_global_settings'],
+                'permission_callback' => [$this, 'check_admin_permissions'],
             ],
-        );
+        ]);
 
         // POST /seopulse/v1/meta-seo/global-settings
-        register_rest_route(
-            $this->namespace,
-            '/' . $this->rest_base . '/global-settings',
+        register_rest_route($this->namespace, '/' . $this->rest_base . '/global-settings', [
             [
-                [
-                    'methods'             => 'POST',
-                    'callback'            => [$this, 'save_global_settings'],
-                    'permission_callback' => [$this, 'check_admin_permissions'],
-                ],
+                'methods' => 'POST',
+                'callback' => [$this, 'save_global_settings'],
+                'permission_callback' => [$this, 'check_admin_permissions'],
             ],
-        );
+        ]);
 
         // GET /seopulse/v1/meta-seo/schema-preview
-        register_rest_route(
-            $this->namespace,
-            '/' . $this->rest_base . '/schema-preview',
+        register_rest_route($this->namespace, '/' . $this->rest_base . '/schema-preview', [
             [
-                [
-                    'methods'             => 'GET',
-                    'callback'            => [$this, 'get_schema_preview'],
-                    'permission_callback' => [$this, 'check_admin_permissions'],
-                ],
+                'methods' => 'GET',
+                'callback' => [$this, 'get_schema_preview'],
+                'permission_callback' => [$this, 'check_admin_permissions'],
             ],
-        );
+        ]);
     }
 
     /**
@@ -246,62 +206,115 @@ class MetaSeoController extends RestController
 
         // Text fields
         $text_fields = [
-            'title', 'author', 'robots', 'theme_color',
-            'geo_region', 'geo_placename', 'geo_position',
-            'og_title', 'og_type', 'og_site_name', 'og_locale',
-            'twitter_card', 'twitter_title', 'twitter_site', 'twitter_creator',
-            'separator', 'schema_type', 'schema_name',
-            'breadcrumb_separator', 'image_alt_format', 'image_title_format',
-            'image_diagnostic_size_threshold', 'headless_webhook_secret',
+            'title',
+            'author',
+            'robots',
+            'theme_color',
+            'geo_region',
+            'geo_placename',
+            'geo_position',
+            'og_title',
+            'og_type',
+            'og_site_name',
+            'og_locale',
+            'twitter_card',
+            'twitter_title',
+            'twitter_site',
+            'twitter_creator',
+            'separator',
+            'schema_type',
+            'schema_name',
+            'breadcrumb_separator',
+            'image_alt_format',
+            'image_title_format',
+            'image_diagnostic_size_threshold',
+            'headless_webhook_secret',
             'llms_txt_summary',
         ];
 
         foreach ($text_fields as $field) {
-            if (isset($data[ $field ])) {
-                $sanitized[ $field ] = sanitize_text_field((string) $data[ $field ]);
+            if (isset($data[$field])) {
+                $sanitized[$field] = sanitize_text_field((string) $data[$field]);
             }
         }
 
         // Site-ownership verification codes (a pasted <meta> tag is reduced to its code)
         foreach (array_keys(VerificationTags::SERVICES) as $field) {
-            if (isset($data[ $field ])) {
-                $sanitized[ $field ] = VerificationTags::normalize((string) $data[ $field ]);
+            if (isset($data[$field])) {
+                $sanitized[$field] = VerificationTags::normalize((string) $data[$field]);
             }
         }
 
         // Textarea fields
-        $textarea_fields = ['description', 'og_description', 'twitter_description', 'schema_description', 'llms_txt_details'];
+        $textarea_fields = [
+            'description',
+            'og_description',
+            'twitter_description',
+            'schema_description',
+            'llms_txt_details',
+        ];
         foreach ($textarea_fields as $field) {
-            if (isset($data[ $field ])) {
-                $sanitized[ $field ] = sanitize_textarea_field((string) $data[ $field ]);
+            if (isset($data[$field])) {
+                $sanitized[$field] = sanitize_textarea_field((string) $data[$field]);
             }
         }
 
         // URL fields
-        $url_fields = ['canonical', 'og_url', 'og_image', 'twitter_image', 'schema_logo_url', 'headless_frontend_url', 'headless_webhook_url'];
+        $url_fields = [
+            'canonical',
+            'og_url',
+            'og_image',
+            'twitter_image',
+            'schema_logo_url',
+            'headless_frontend_url',
+            'headless_webhook_url',
+        ];
         foreach ($url_fields as $field) {
-            if (isset($data[ $field ])) {
-                $sanitized[ $field ] = esc_url_raw((string) $data[ $field ]);
+            if (isset($data[$field])) {
+                $sanitized[$field] = esc_url_raw((string) $data[$field]);
             }
         }
 
         // Boolean fields
         $bool_fields = [
-            'remove_generator', 'remove_wlw_manifest', 'remove_shortlink',
-            'remove_rsd_link', 'remove_emoji', 'remove_feed_links',
-            'breadcrumbs_enabled', 'breadcrumbs_auto_insert',
-            'enable_breadcrumbs', 'breadcrumb_show_home', 'breadcrumb_show_last',
-            'schema_article_enabled', 'schema_faq_enabled', 'schema_website_enabled',
-            'schema_product_enabled', 'schema_event_enabled',
-            'enable_schema', 'enable_image_seo', 'image_auto_rename', 'image_alt_from_keyword',
-            'enable_image_diagnostic', 'llms_txt_enabled',
-            'headless_endpoint_enabled', 'headless_field_enabled', 'headless_not_found_head', 'headless_abilities_enabled',
+            'remove_generator',
+            'remove_wlw_manifest',
+            'remove_shortlink',
+            'remove_rsd_link',
+            'remove_emoji',
+            'remove_feed_links',
+            'breadcrumbs_enabled',
+            'breadcrumbs_auto_insert',
+            'enable_breadcrumbs',
+            'breadcrumb_show_home',
+            'breadcrumb_show_last',
+            'schema_article_enabled',
+            'schema_faq_enabled',
+            'schema_website_enabled',
+            'schema_product_enabled',
+            'schema_event_enabled',
+            'enable_schema',
+            'enable_image_seo',
+            'image_auto_rename',
+            'image_alt_from_keyword',
+            'enable_image_diagnostic',
+            'llms_txt_enabled',
+            'headless_endpoint_enabled',
+            'headless_field_enabled',
+            'headless_not_found_head',
+            'headless_abilities_enabled',
         ];
 
         foreach ($bool_fields as $field) {
-            if (isset($data[ $field ])) {
-                $sanitized[ $field ] = (bool) $data[ $field ];
+            if (isset($data[$field])) {
+                $sanitized[$field] = (bool) $data[$field];
             }
+        }
+
+        // How SEOPulse lives with another SEO plugin's schemas: only the two known modes.
+        if (isset($data['schema_cohabitation'])) {
+            $sanitized['schema_cohabitation'] =
+                (string) $data['schema_cohabitation'] === 'replace' ? 'replace' : 'step_aside';
         }
 
         // Breadcrumbs post types (array)
@@ -311,9 +324,9 @@ class MetaSeoController extends RestController
 
         // llms.txt post types (array of slugs)
         if (isset($data['llms_txt_post_types']) && is_array($data['llms_txt_post_types'])) {
-            $sanitized['llms_txt_post_types'] = array_values(array_unique(array_filter(
-                array_map('sanitize_key', $data['llms_txt_post_types']),
-            )));
+            $sanitized['llms_txt_post_types'] = array_values(
+                array_unique(array_filter(array_map('sanitize_key', $data['llms_txt_post_types']))),
+            );
         }
 
         // llms.txt max links per post type (1-500, 0/empty = default 50). Stored as string like other numeric settings.
@@ -327,11 +340,11 @@ class MetaSeoController extends RestController
         // Image SEO settings have their own option now; older screens may still send them here.
         $image_keys = ImageSettings::legacy_display_keys();
         $image_data = array_intersect_key($sanitized, array_flip($image_keys));
-        $sanitized  = array_diff_key($sanitized, $image_data);
+        $sanitized = array_diff_key($sanitized, $image_data);
 
         // Merge with existing to avoid losing fields not sent by the SPA
-        $existing  = get_option('seopulse_meta_seo_global', []);
-        $merged    = array_merge(is_array($existing) ? $existing : [], $sanitized);
+        $existing = get_option('seopulse_meta_seo_global', []);
+        $merged = array_merge(is_array($existing) ? $existing : [], $sanitized);
 
         update_option('seopulse_meta_seo_global', $merged, false);
 
@@ -341,7 +354,7 @@ class MetaSeoController extends RestController
         }
 
         return $this->success([
-            'message'  => __('Settings saved.', 'seopulse'),
+            'message' => __('Settings saved.', 'seopulse'),
             'settings' => $merged,
         ]);
     }
@@ -357,11 +370,11 @@ class MetaSeoController extends RestController
         $settings = get_option('seopulse_meta_seo_global', []);
 
         $schema = [
-            '@context'    => 'https://schema.org',
-            '@type'       => $settings['schema_type'] ?? 'Organization',
-            'name'        => $settings['schema_name'] ?? get_bloginfo('name'),
+            '@context' => 'https://schema.org',
+            '@type' => $settings['schema_type'] ?? 'Organization',
+            'name' => $settings['schema_name'] ?? get_bloginfo('name'),
             'description' => $settings['schema_description'] ?? get_bloginfo('description'),
-            'url'         => home_url('/'),
+            'url' => home_url('/'),
         ];
 
         if (!empty($settings['schema_logo_url'])) {
@@ -385,7 +398,9 @@ class MetaSeoController extends RestController
         }
 
         if (!EditorAccess::can(EditorAccess::METABOX)) {
-            return new \WP_Error('rest_forbidden', __('Your role cannot edit the SEO of contents.', 'seopulse'), ['status' => 403]);
+            return new \WP_Error('rest_forbidden', __('Your role cannot edit the SEO of contents.', 'seopulse'), [
+                'status' => 403,
+            ]);
         }
 
         return true;
@@ -407,11 +422,11 @@ class MetaSeoController extends RestController
         }
 
         $post = get_post((int) $request->get_param('post_id'));
-        $cap  = 'publish_posts';
+        $cap = 'publish_posts';
 
         if ($post instanceof \WP_Post) {
             $type = get_post_type_object($post->post_type);
-            $cap  = $type && isset($type->cap->publish_posts) ? (string) $type->cap->publish_posts : 'publish_posts';
+            $cap = $type && isset($type->cap->publish_posts) ? (string) $type->cap->publish_posts : 'publish_posts';
         }
 
         /**
@@ -420,10 +435,18 @@ class MetaSeoController extends RestController
          * @param string $cap Capability (default: publish capability of the post type).
          * @param \WP_Post|null $post The post.
          */
-        $cap = (string) apply_filters('seopulse_post_redirect_capability', $cap, $post instanceof \WP_Post ? $post : null);
+        $cap = (string) apply_filters(
+            'seopulse_post_redirect_capability',
+            $cap,
+            $post instanceof \WP_Post ? $post : null,
+        );
 
         if (!current_user_can($cap)) {
-            return new \WP_Error('rest_forbidden', __('You do not have permission to perform this action.', 'seopulse'), ['status' => 403]);
+            return new \WP_Error(
+                'rest_forbidden',
+                __('You do not have permission to perform this action.', 'seopulse'),
+                ['status' => 403],
+            );
         }
 
         return true;
@@ -443,7 +466,7 @@ class MetaSeoController extends RestController
             return $this->error(__('Post not found.', 'seopulse'), 404);
         }
 
-        $state            = (new PostRedirect())->get($post);
+        $state = (new PostRedirect())->get($post);
         $state['can_edit'] = $this->check_post_redirect_permission($request) === true;
 
         return $this->success($state);
@@ -542,9 +565,10 @@ class MetaSeoController extends RestController
         }
 
         $sitemap = [];
-        foreach (['exclude' => 'exclude_sitemap', 'priority' => 'sitemap_priority', 'changefreq' => 'sitemap_changefreq'] as $field => $key) {
+        $items = ['exclude' => 'exclude_sitemap', 'priority' => 'sitemap_priority', 'changefreq' => 'sitemap_changefreq'];
+        foreach ($items as $field => $key) {
             if (array_key_exists($key, $data)) {
-                $sitemap[ $field ] = $data[ $key ];
+                $sitemap[$field] = $data[$key];
             }
         }
 
@@ -563,13 +587,13 @@ class MetaSeoController extends RestController
         $sitemap = PostSitemapSettings::get((int) $post->ID);
 
         return [
-            'sitemap_priority'          => $sitemap['priority'],
-            'sitemap_changefreq'        => $sitemap['changefreq'],
-            'sitemap_news'              => $sitemap['news_enabled'],
-            'primary_category'          => (int) get_post_meta($post->ID, PrimaryCategory::META, true),
+            'sitemap_priority' => $sitemap['priority'],
+            'sitemap_changefreq' => $sitemap['changefreq'],
+            'sitemap_news' => $sitemap['news_enabled'],
+            'primary_category' => (int) get_post_meta($post->ID, PrimaryCategory::META, true),
             'supports_primary_category' => is_object_in_taxonomy($post->post_type, 'category'),
-            'exclude_sitemap'           => $sitemap['exclude'],
-            'sitemap_available'         => \SEOPulse\Core\Module\ModuleManager::instance()->isModuleEnabled('sitemap'),
+            'exclude_sitemap' => $sitemap['exclude'],
+            'sitemap_available' => \SEOPulse\Core\Module\ModuleManager::instance()->isModuleEnabled('sitemap'),
         ];
     }
 
@@ -614,54 +638,59 @@ class MetaSeoController extends RestController
         $focus_keywords = get_post_meta($post_id, PostMeta::FOCUS_KEYWORDS, true);
         if (!is_array($focus_keywords)) {
             // Fallback: migrate legacy single keyword on read
-            $legacy         = get_post_meta($post_id, PostMeta::FOCUS_KEYWORD, true);
+            $legacy = get_post_meta($post_id, PostMeta::FOCUS_KEYWORD, true);
             $focus_keywords = !empty($legacy) ? [sanitize_text_field($legacy)] : [];
         }
 
         $defaults = MetaSeoDefaults::get_post_defaults($post, $meta);
 
         // Resolve template variables in meta fields for preview
-        $resolved       = [];
-        $templateFields = ['title', 'description', 'og_title', 'og_description', 'twitter_title', 'twitter_description'];
+        $resolved = [];
+        $templateFields = [
+            'title',
+            'description',
+            'og_title',
+            'og_description',
+            'twitter_title',
+            'twitter_description',
+        ];
 
         $hasTemplates = false;
         foreach ($templateFields as $field) {
-            if (isset($meta[ $field ]) && str_contains((string) $meta[ $field ], '%%')) {
+            if (isset($meta[$field]) && str_contains((string) $meta[$field], '%%')) {
                 $hasTemplates = true;
                 break;
             }
         }
 
         if ($hasTemplates) {
-            $engine  = MetaEngine::shared();
-            $context = ContextBag::fromArray(
-                [
-                    'post_id' => $post_id,
-                    'type'    => 'singular',
-                ],
-            );
+            $engine = MetaEngine::shared();
+            $context = ContextBag::fromArray([
+                'post_id' => $post_id,
+                'type' => 'singular',
+            ]);
 
             foreach ($templateFields as $field) {
-                if (isset($meta[ $field ]) && str_contains((string) $meta[ $field ], '%%')) {
+                if (isset($meta[$field]) && str_contains((string) $meta[$field], '%%')) {
                     try {
-                        $resolved[ $field ] = $engine->resolve((string) $meta[ $field ], $context, 'html');
+                        $resolved[$field] = $engine->resolve((string) $meta[$field], $context, 'html');
                     } catch (\Throwable $e) {
-                        $resolved[ $field ] = '';
+                        $resolved[$field] = '';
                     }
                 }
             }
         }
 
         $data = [
-            'post_id'        => $post_id,
-            'meta'           => $meta,
-            'resolved'       => $resolved,
+            'post_id' => $post_id,
+            'meta' => $meta,
+            'resolved' => $resolved,
             'focus_keywords' => array_values($focus_keywords),
-            'defaults'       => $defaults,
-            'options'        => [
-                'robots'       => MetaSeoDefaults::get_robots_options(),
+            'defaults' => $defaults,
+            'options' => [
+                'robots' => MetaSeoDefaults::get_robots_options(),
                 'robots_directives' => MetaSeoDefaults::get_robots_directive_options(),
-                'og_type'      => MetaSeoDefaults::get_og_type_options(),
+                'og_type' => MetaSeoDefaults::get_og_type_options(),
                 'twitter_card' => MetaSeoDefaults::get_twitter_card_options(),
             ],
         ];
@@ -684,7 +713,7 @@ class MetaSeoController extends RestController
     public function update_meta_seo(WP_REST_Request $request)
     {
         $post_id = $request->get_param('post_id');
-        $data    = $request->get_json_params();
+        $data = $request->get_json_params();
 
         // An empty, malformed or non-object JSON body is a client error, not a PHP TypeError.
         if (!is_array($data)) {
@@ -703,7 +732,7 @@ class MetaSeoController extends RestController
         // Handle focus_keywords separately (v3.0+ multi-keyword support).
         // The key being present, not its value, decides: an explicit empty list means "remove them all".
         $has_focus_keywords = array_key_exists('focus_keywords', $data) && is_array($data['focus_keywords']);
-        $focus_keywords     = $has_focus_keywords ? $data['focus_keywords'] : [];
+        $focus_keywords = $has_focus_keywords ? $data['focus_keywords'] : [];
 
         if ($has_focus_keywords) {
             // Sanitize keywords
@@ -713,21 +742,18 @@ class MetaSeoController extends RestController
             foreach ($focus_keywords as $kw) {
                 $len = mb_strlen($kw);
                 if ($len < 2 || $len > 50) {
-                    return $this->error(
-                        __('Each focus keyword must be between 2 and 50 characters.', 'seopulse'),
-                        400,
-                    );
+                    return $this->error(__('Each focus keyword must be between 2 and 50 characters.', 'seopulse'), 400);
                 }
             }
 
             // Remove duplicates (case-insensitive)
-            $seen   = [];
+            $seen = [];
             $unique = [];
             foreach ($focus_keywords as $kw) {
                 $lower = mb_strtolower($kw);
-                if (!isset($seen[ $lower ])) {
-                    $seen[ $lower ] = true;
-                    $unique[]       = $kw;
+                if (!isset($seen[$lower])) {
+                    $seen[$lower] = true;
+                    $unique[] = $kw;
                 }
             }
             $focus_keywords = $unique;
@@ -766,12 +792,10 @@ class MetaSeoController extends RestController
         $cache = \SEOPulse\seopulse()->cache();
         $cache->delete_analysis($post_id);
 
-        return $this->success(
-            [
-                'message' => __('Meta SEO updated successfully.', 'seopulse'),
-                'meta'    => $sanitized,
-            ],
-        );
+        return $this->success([
+            'message' => __('Meta SEO updated successfully.', 'seopulse'),
+            'meta' => $sanitized,
+        ]);
     }
 
     /**
@@ -796,25 +820,23 @@ class MetaSeoController extends RestController
 
         $defaults = MetaSeoDefaults::get_post_defaults($post, $meta);
 
-        return $this->success(
-            [
-                'google'   => [
-                    'title'       => $defaults['title'],
-                    'description' => $defaults['description'],
-                    'url'         => get_permalink($post_id),
-                ],
-                'facebook' => [
-                    'title'       => $defaults['og_title'],
-                    'description' => $defaults['og_description'],
-                    'image'       => $defaults['og_image'],
-                ],
-                'twitter'  => [
-                    'title'       => $defaults['twitter_title'],
-                    'description' => $defaults['twitter_description'],
-                    'image'       => $defaults['twitter_image'],
-                ],
+        return $this->success([
+            'google' => [
+                'title' => $defaults['title'],
+                'description' => $defaults['description'],
+                'url' => get_permalink($post_id),
             ],
-        );
+            'facebook' => [
+                'title' => $defaults['og_title'],
+                'description' => $defaults['og_description'],
+                'image' => $defaults['og_image'],
+            ],
+            'twitter' => [
+                'title' => $defaults['twitter_title'],
+                'description' => $defaults['twitter_description'],
+                'image' => $defaults['twitter_image'],
+            ],
+        ]);
     }
 
     /**

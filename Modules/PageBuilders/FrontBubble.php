@@ -20,7 +20,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\PageBuilders;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\AssetPath;
@@ -38,14 +38,14 @@ final class FrontBubble
      * @var array<string, array{0: string, 1?: string}>
      */
     private const BUILDERS = [
-        'beaver'          => ['fl_builder'],
-        'avada'           => ['fb-edit'],
-        'oxygen'          => ['ct_builder', 'ct_inner'],
-        'divi'            => ['et_fb'],
-        'breakdance'      => ['breakdance'],
-        'brizy'           => ['brizy-edit'],
+        'beaver' => ['fl_builder'],
+        'avada' => ['fb-edit'],
+        'oxygen' => ['ct_builder', 'ct_inner'],
+        'divi' => ['et_fb'],
+        'breakdance' => ['breakdance'],
+        'brizy' => ['brizy-edit'],
         'visual-composer' => ['vcv-action'],
-        'themify'         => ['tb-edit'],
+        'themify' => ['tb-edit'],
     ];
 
     /**
@@ -132,20 +132,20 @@ final class FrontBubble
             return;
         }
 
-        $action  = sanitize_key((string) $_GET['action']);
+        $action = sanitize_key((string) $_GET['action']);
         $post_id = absint($_GET['post']);
         // phpcs:enable
 
         $actions = apply_filters('seopulse_front_bubble_admin_actions', self::ADMIN_ACTIONS);
-        $post    = $post_id > 0 ? get_post($post_id) : null;
-        $debug   = $this->requested('debug');
+        $post = $post_id > 0 ? get_post($post_id) : null;
+        $debug = $this->requested('debug');
         $builder = is_array($actions) && isset($actions[$action]) ? (string) $actions[$action] : null;
 
         $reason = null;
 
         if (null === $builder) {
             $reason = 'this admin action is not a known builder editor: ' . $action;
-        } elseif (!$post instanceof \WP_Post) {
+        } elseif (!($post instanceof \WP_Post)) {
             $reason = 'no such post';
         } elseif (!current_user_can('edit_post', $post->ID)) {
             $reason = 'the user cannot edit this post';
@@ -157,11 +157,15 @@ final class FrontBubble
             $reason = 'script file missing';
         }
 
-        $note = $debug ? "\n<!-- SEOPulse bubble: " . esc_html(null === $reason ? 'shown (' . $builder . ', admin editor)' : 'not shown (' . $reason . ')') . " -->\n" : '';
+        $note = $debug
+            ? "\n<!-- SEOPulse bubble: " .
+                esc_html(null === $reason ? 'shown (' . $builder . ', admin editor)' : 'not shown (' . $reason . ')') .
+                " -->\n"
+            : '';
 
-        if (null !== $reason || !$post instanceof \WP_Post) {
+        if (null !== $reason || !($post instanceof \WP_Post)) {
             if ($debug) {
-                ob_start(static fn (string $html): string => self::inject($html, $note));
+                ob_start(static fn(string $html): string => self::inject($html, $note));
             }
 
             return;
@@ -169,7 +173,7 @@ final class FrontBubble
 
         $snippet = $note . $this->inline_snippet($post, $builder);
 
-        ob_start(static fn (string $html): string => self::inject($html, $snippet));
+        ob_start(static fn(string $html): string => self::inject($html, $snippet));
     }
 
     /**
@@ -202,27 +206,36 @@ final class FrontBubble
         // Printed from the head and from the footer (once): some builders' editing screens call only one of them.
         if ($this->requested('debug') && is_user_logged_in()) {
             $printed = false;
-            $note    = static function () use ($reason, $builder, &$printed): void {
+            $note = static function () use ($reason, $builder, &$printed): void {
                 if ($printed) {
                     return;
                 }
                 $printed = true;
-                echo "\n<!-- SEOPulse bubble: " . esc_html(null === $reason ? 'shown (' . ($builder ?? 'filter') . ')' : 'not shown (' . $reason . ')') . " -->\n";
+                echo "\n<!-- SEOPulse bubble: " .
+                    esc_html(
+                        null === $reason ? 'shown (' . ($builder ?? 'filter') . ')' : 'not shown (' . $reason . ')',
+                    ) .
+                    " -->\n";
             };
             add_action('wp_head', $note, 99);
             add_action('wp_footer', $note, 99);
         }
 
-        if (null !== $reason || !$post instanceof \WP_Post) {
+        if (null !== $reason || !($post instanceof \WP_Post)) {
             return;
         }
 
         $script = self::script();
-        $file   = SEOPULSE_PLUGIN_DIR . $script;
+        $file = SEOPULSE_PLUGIN_DIR . $script;
 
-        // In the head: the editing screen of some builders (Brizy) never calls wp_footer(). The script waits for the body itself.
+        // In the head: the editing screen of some builders (Brizy) never calls wp_footer(). The script waits for the
+        // body itself.
         wp_register_script(self::HANDLE, SEOPULSE_PLUGIN_URL . $script, [], (string) filemtime($file), false);
-        wp_add_inline_script(self::HANDLE, 'window.seopulseFrontBubble = ' . wp_json_encode($this->config($post, $builder)) . ';', 'before');
+        wp_add_inline_script(
+            self::HANDLE,
+            'window.seopulseFrontBubble = ' . wp_json_encode($this->config($post, $builder)) . ';',
+            'before',
+        );
         wp_enqueue_script(self::HANDLE);
     }
 
@@ -232,13 +245,14 @@ final class FrontBubble
     private function requested(string $value): bool
     {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only switch, visible to editors only.
-        return isset($_GET['seopulse_bubble']) && $value === (string) $_GET['seopulse_bubble'];
+        return isset($_GET['seopulse_bubble']) && $value === sanitize_text_field(wp_unslash((string) $_GET['seopulse_bubble']));
     }
 
     /**
      * Decides whether the bubble applies, and if not, why.
      *
-     * @return array{0: ?\WP_Post, 1: ?string, 2: ?string} The post, the builder, and the reason it is not shown (null = shown).
+     * @return array{0: ?\WP_Post, 1: ?string, 2: ?string} The post, the builder, and the reason it is not shown
+     *     (null = shown).
      */
     private function decide(): array
     {
@@ -252,7 +266,7 @@ final class FrontBubble
 
         $post = get_queried_object();
 
-        if (!$post instanceof \WP_Post) {
+        if (!($post instanceof \WP_Post)) {
             return [null, null, 'no post'];
         }
 
@@ -272,13 +286,17 @@ final class FrontBubble
         }
 
         $builders = apply_filters('seopulse_front_bubble_builders', self::BUILDERS);
-        $builder  = self::detect($query, is_array($builders) ? $builders : self::BUILDERS);
+        $builder = self::detect($query, is_array($builders) ? $builders : self::BUILDERS);
 
         // ?seopulse_bubble=1 shows it on any page the person can edit, to check it works on a given site.
         $forced = $this->requested('1');
 
         if (!$forced && !apply_filters('seopulse_front_bubble', null !== $builder, $builder, $post)) {
-            return [$post, $builder, null === $builder ? 'no builder editing this page' : 'turned off by the seopulse_front_bubble filter'];
+            return [
+                $post,
+                $builder,
+                null === $builder ? 'no builder editing this page' : 'turned off by the seopulse_front_bubble filter',
+            ];
         }
 
         if (!is_readable(SEOPULSE_PLUGIN_DIR . self::script())) {
@@ -296,73 +314,79 @@ final class FrontBubble
     private function config(\WP_Post $post, ?string $builder): array
     {
         return [
-            'postId'   => $post->ID,
-            'builder'  => $builder,
-            'restUrl'  => esc_url_raw(rest_url('seopulse/v1/')),
-            'nonce'    => wp_create_nonce('wp_rest'),
-            'editUrl'  => (string) get_edit_post_link($post->ID, 'raw'),
+            'postId' => $post->ID,
+            'builder' => $builder,
+            'restUrl' => esc_url_raw(rest_url('seopulse/v1/')),
+            'nonce' => wp_create_nonce('wp_rest'),
+            'editUrl' => (string) get_edit_post_link($post->ID, 'raw'),
             'permalink' => (string) get_permalink($post),
             'postTitle' => (string) get_the_title($post),
             'analysis' => EditorAccess::can(EditorAccess::ANALYSIS),
             'position' => 'right' === apply_filters('seopulse_front_bubble_position', 'left') ? 'right' : 'left',
-            'i18n'     => [
-                'open'        => __('Open the SEOPulse panel', 'seopulse'),
-                'close'       => __('Close', 'seopulse'),
-                'title'       => __('SEOPulse', 'seopulse'),
-                'tabSummary'  => __('Summary', 'seopulse'),
-                'tabSnippet'  => __('Search appearance', 'seopulse'),
-                'noAnalysis'  => __('No analysis yet for this content.', 'seopulse'),
-                'noIssues'    => __('No issues found.', 'seopulse'),
+            'i18n' => [
+                'open' => __('Open the SEOPulse panel', 'seopulse'),
+                'close' => __('Close', 'seopulse'),
+                'title' => __('SEOPulse', 'seopulse'),
+                'tabSummary' => __('Summary', 'seopulse'),
+                'tabSnippet' => __('Search appearance', 'seopulse'),
+                'noAnalysis' => __('No analysis yet for this content.', 'seopulse'),
+                'noIssues' => __('No issues found.', 'seopulse'),
                 /* translators: %d: number of issues not shown. */
-                'more'        => __('%d more in the WordPress editor.', 'seopulse'),
-                'analyze'     => __('Analyze', 'seopulse'),
-                'analyzing'   => __('Analyzing…', 'seopulse'),
-                'analyzed'    => __('Analysis updated.', 'seopulse'),
-                'openEditor'  => __('Open the WordPress editor', 'seopulse'),
-                'savedNote'   => __('The analysis covers the last saved version of the content: save your page in the builder first.', 'seopulse'),
-                'fieldTitle'  => __('SEO title', 'seopulse'),
+                'more' => __('%d more in the WordPress editor.', 'seopulse'),
+                'analyze' => __('Analyze', 'seopulse'),
+                'analyzing' => __('Analyzing…', 'seopulse'),
+                'analyzed' => __('Analysis updated.', 'seopulse'),
+                'openEditor' => __('Open the WordPress editor', 'seopulse'),
+                'savedNote' => __(
+                    'The analysis covers the last saved version of the content: save your page in the builder first.',
+                    'seopulse',
+                ),
+                'fieldTitle' => __('SEO title', 'seopulse'),
                 'description' => __('Meta description', 'seopulse'),
-                'keywords'    => __('Focus keywords', 'seopulse'),
+                'keywords' => __('Focus keywords', 'seopulse'),
                 'keywordsHelp' => __('Separate them with commas.', 'seopulse'),
-                'save'        => __('Save', 'seopulse'),
-                'saving'      => __('Saving…', 'seopulse'),
-                'saved'       => __('Saved.', 'seopulse'),
-                'error'       => __('The request failed. Reload the page and try again.', 'seopulse'),
-                'tabSocial'   => __('Social', 'seopulse'),
+                'save' => __('Save', 'seopulse'),
+                'saving' => __('Saving…', 'seopulse'),
+                'saved' => __('Saved.', 'seopulse'),
+                'error' => __('The request failed. Reload the page and try again.', 'seopulse'),
+                'tabSocial' => __('Social', 'seopulse'),
                 'tabAdvanced' => __('Advanced', 'seopulse'),
                 'tabSettings' => __('Settings', 'seopulse'),
                 /* translators: 1: passed checks, 2: total checks. */
-                'checks'      => __('%1$d of %2$d checks passed', 'seopulse'),
-                'byCategory'  => __('By category', 'seopulse'),
-                'quickWins'   => __('Quick wins', 'seopulse'),
+                'checks' => __('%1$d of %2$d checks passed', 'seopulse'),
+                'byCategory' => __('By category', 'seopulse'),
+                'quickWins' => __('Quick wins', 'seopulse'),
                 'issuesTitle' => __('Issues', 'seopulse'),
                 /* translators: %d: points the score could gain. */
-                'points'      => __('+%d points', 'seopulse'),
-                'catContent'  => __('Content structure', 'seopulse'),
-                'catMeta'     => __('Meta tags', 'seopulse'),
+                'points' => __('+%d points', 'seopulse'),
+                'catContent' => __('Content structure', 'seopulse'),
+                'catMeta' => __('Meta tags', 'seopulse'),
                 'catReadability' => __('Readability', 'seopulse'),
                 'catTechnical' => __('Technical SEO', 'seopulse'),
                 'catPerformance' => __('Performance', 'seopulse'),
-                'preview'     => __('Search preview', 'seopulse'),
-                'ogTitle'     => __('Social title', 'seopulse'),
+                'preview' => __('Search preview', 'seopulse'),
+                'ogTitle' => __('Social title', 'seopulse'),
                 'ogDescription' => __('Social description', 'seopulse'),
-                'ogImage'     => __('Social image URL', 'seopulse'),
+                'ogImage' => __('Social image URL', 'seopulse'),
                 'twitterCard' => __('X / Twitter card', 'seopulse'),
                 'cardDefault' => __('Default', 'seopulse'),
                 'cardSummary' => __('Summary', 'seopulse'),
-                'cardLarge'   => __('Summary with a large image', 'seopulse'),
-                'socialHelp'  => __('Leave empty to use the SEO title and description.', 'seopulse'),
+                'cardLarge' => __('Summary with a large image', 'seopulse'),
+                'socialHelp' => __('Leave empty to use the SEO title and description.', 'seopulse'),
                 'robotsDefault' => __('Use the default for this content type', 'seopulse'),
-                'noindex'     => __('Hide from search results (noindex)', 'seopulse'),
-                'nofollow'    => __('Do not follow the links (nofollow)', 'seopulse'),
+                'noindex' => __('Hide from search results (noindex)', 'seopulse'),
+                'nofollow' => __('Do not follow the links (nofollow)', 'seopulse'),
                 'noimageindex' => __('Do not index the images (noimageindex)', 'seopulse'),
-                'nosnippet'   => __('Show no snippet (nosnippet)', 'seopulse'),
-                'canonical'   => __('Canonical URL', 'seopulse'),
+                'nosnippet' => __('Show no snippet (nosnippet)', 'seopulse'),
+                'canonical' => __('Canonical URL', 'seopulse'),
                 'canonicalHelp' => __('Leave empty to use the address of the page.', 'seopulse'),
-                'moreInEditor' => __('The redirection, the sitemap and the other options are in the WordPress editor.', 'seopulse'),
+                'moreInEditor' => __(
+                    'The redirection, the sitemap and the other options are in the WordPress editor.',
+                    'seopulse',
+                ),
                 'settingsNote' => __('These settings only apply to you, in this browser.', 'seopulse'),
-                'showScore'   => __('Show the score on the button', 'seopulse'),
-                'widePanel'   => __('Wider panel', 'seopulse'),
+                'showScore' => __('Show the score on the button', 'seopulse'),
+                'widePanel' => __('Wider panel', 'seopulse'),
                 'resetPosition' => __('Reset the position', 'seopulse'),
                 'positionReset' => __('Position reset.', 'seopulse'),
             ],

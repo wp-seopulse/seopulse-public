@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\LocalSeo;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Abstracts\Module;
@@ -28,15 +28,16 @@ use WP_Post;
  * Manages geographic tags and JSON-LD Schema.org
  * for local SEO
  */
-#[AsModule(
-    key: 'local_seo',
-    label: 'Local SEO',
-    description: 'Geographic meta tags and JSON-LD Schema.org for local search.',
-    icon: 'dashicons-location-alt',
-    pro: false,
-    namespace: 'SEOPulse\\Modules\\LocalSeo\\',
-)]
-
+#[
+    AsModule(
+        key: 'local_seo',
+        label: 'Local SEO',
+        description: 'Geographic meta tags and JSON-LD Schema.org for local search.',
+        icon: 'dashicons-location-alt',
+        pro: false,
+        namespace: 'SEOPulse\\Modules\\LocalSeo\\',
+    ),
+]
 class LocalSeoModule extends Module implements ModuleInterface
 {
     /**
@@ -44,7 +45,7 @@ class LocalSeoModule extends Module implements ModuleInterface
      */
     public function __construct()
     {
-        $this->name   = 'local-seo';
+        $this->name = 'local-seo';
         $this->weight = 0.15; // 15% of total score
 
         // Load dependencies
@@ -99,47 +100,50 @@ class LocalSeoModule extends Module implements ModuleInterface
         $settings = get_option(Options::LOCAL_SEO, []);
         $settings = is_array($settings) ? $settings : [];
 
-        $score           = 0;
-        $issues          = [];
+        $score = 0;
+        $issues = [];
         $recommendations = [];
 
         if (empty($settings['name'])) {
-            $issues[]          = [
-                'type'     => 'local_seo_missing',
+            $issues[] = [
+                'type' => 'local_seo_missing',
                 'severity' => 'medium',
-                'message'  => __('No geographic metadata configured.', 'seopulse'),
+                'message' => __('No geographic metadata configured.', 'seopulse'),
             ];
             $recommendations[] = [
-                'type'     => 'local_seo_setup',
+                'type' => 'local_seo_setup',
                 'priority' => 'medium',
-                'message'  => __('Configure your business location and details.', 'seopulse'),
-                'action'   => __('Go to SEOPulse > Local SEO to set up local business information.', 'seopulse'),
+                'message' => __('Configure your business location and details.', 'seopulse'),
+                'action' => __('Go to SEOPulse > Local SEO to set up local business information.', 'seopulse'),
             ];
         } else {
             // Business name: 40 points, then 30 for the address and 10 each for phone, GPS and hours.
-            $score       = 40;
-            $types       = (array) ($settings['@type'] ?? []);
+            $score = 40;
+            $types = (array) ($settings['@type'] ?? []);
             $is_business = !empty(array_intersect($types, LocalSeoValidator::local_business_types()));
 
             if (!empty($settings['address'])) {
                 $score += 30;
             } elseif ($is_business) {
                 $issues[] = [
-                    'type'     => 'local_seo_address_missing',
+                    'type' => 'local_seo_address_missing',
                     'severity' => 'high',
-                    'message'  => __('Local businesses need an address: the Local SEO JSON-LD is not printed without it.', 'seopulse'),
+                    'message' => __(
+                        'Local businesses need an address: the Local SEO JSON-LD is not printed without it.',
+                        'seopulse',
+                    ),
                 ];
             }
 
             $optional = [
-                'telephone'                 => 10,
-                'geo'                       => 10,
+                'telephone' => 10,
+                'geo' => 10,
                 'openingHoursSpecification' => 10,
             ];
 
             $missing_optional = 0;
             foreach ($optional as $field => $points) {
-                if (!empty($settings[ $field ])) {
+                if (!empty($settings[$field])) {
                     $score += $points;
                 } else {
                     ++$missing_optional;
@@ -148,30 +152,33 @@ class LocalSeoModule extends Module implements ModuleInterface
 
             if ($missing_optional > 0 || ($is_business && empty($settings['address']))) {
                 $recommendations[] = [
-                    'type'     => 'local_seo_enhance',
+                    'type' => 'local_seo_enhance',
                     'priority' => 'low',
-                    'message'  => __('Add more details to your local business schema.', 'seopulse'),
-                    'action'   => __('Include address, phone, GPS coordinates and opening hours.', 'seopulse'),
+                    'message' => __('Add more details to your local business schema.', 'seopulse'),
+                    'action' => __('Include address, phone, GPS coordinates and opening hours.', 'seopulse'),
                 ];
             }
 
             if (!LocalSeoRenderer::is_output_active() && SchemaInjector::has_existing_schema()) {
                 $issues[] = [
-                    'type'     => 'local_seo_output_blocked',
+                    'type' => 'local_seo_output_blocked',
                     'severity' => 'low',
-                    'message'  => __('Another SEO plugin prints schema: the SEOPulse Local SEO JSON-LD is not output.', 'seopulse'),
+                    'message' => __(
+                        'Another SEO plugin prints schema: the SEOPulse Local SEO JSON-LD is not output.',
+                        'seopulse',
+                    ),
                 ];
             }
         }
 
         return [
-            'score'           => $score,
-            'issues'          => $issues,
+            'score' => $score,
+            'issues' => $issues,
             'recommendations' => $recommendations,
-            'data'            => [
+            'data' => [
                 'settings_configured' => !empty($settings['name']),
-                'jsonld_valid'        => LocalSeoRenderer::is_output_active(),
-                'business_type'       => $settings['@type'] ?? null,
+                'jsonld_valid' => LocalSeoRenderer::is_output_active(),
+                'business_type' => $settings['@type'] ?? null,
             ],
         ];
     }

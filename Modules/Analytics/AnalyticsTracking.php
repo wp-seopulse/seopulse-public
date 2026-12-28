@@ -165,8 +165,19 @@ class AnalyticsTracking
             return;
         }
 
-        $track_outbound  = !empty($settings['ga4_track_outbound']);
-        $track_downloads = !empty($settings['ga4_track_downloads']);
+        /**
+         * Which click events SEOPulse sends. An add-on that tracks one of them itself turns it off here,
+         * so that it is not counted twice.
+         *
+         * @param array{outbound: bool, downloads: bool} $types
+         */
+        $types = (array) apply_filters('seopulse_ga4_event_tracking', [
+            'outbound'  => !empty($settings['ga4_track_outbound']),
+            'downloads' => !empty($settings['ga4_track_downloads']),
+        ]);
+
+        $track_outbound  = !empty($types['outbound']);
+        $track_downloads = !empty($types['downloads']);
 
         if (!$track_outbound && !$track_downloads) {
             return;

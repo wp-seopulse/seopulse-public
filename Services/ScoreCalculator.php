@@ -15,11 +15,10 @@ declare(strict_types=1);
 namespace SEOPulse\Services;
 
 use SEOPulse\Core\Logger;
-
-use function SEOPulse\seopulse_get_service;
-
 use SEOPulse\Modules\Content\ScoreCap;
 use WP_Post;
+
+use function SEOPulse\seopulse_get_service;
 
 /**
  * ScoreCalculator class
@@ -37,20 +36,20 @@ class ScoreCalculator
      * Weights of the score modules (also sent to the editor, see AnalysisRules::export()).
      */
     public const DEFAULT_WEIGHTS = [
-        'content'     => 0.35, // 35% - Content analysis
-        'meta'        => 0.25, // 25% - Meta tags
-        'readability' => 0.20, // 20% - Readability
-        'technical'   => 0.20, // 20% - Technical aspects (images, links, etc.)
+        'content' => 0.35, // 35% - Content analysis
+        'meta' => 0.25, // 25% - Meta tags
+        'readability' => 0.2, // 20% - Readability
+        'technical' => 0.2, // 20% - Technical aspects (images, links, etc.)
     ];
 
     /**
      * Score levels: minimum score of each (also sent to the editor).
      */
     public const DEFAULT_THRESHOLDS = [
-        'excellent'         => 80, // 80-100
-        'good'              => 60, // 60-79
+        'excellent' => 80, // 80-100
+        'good' => 60, // 60-79
         'needs_improvement' => 40, // 40-59
-        'poor'              => 0,  // 0-39
+        'poor' => 0, // 0-39
     ];
 
     /**
@@ -95,18 +94,15 @@ class ScoreCalculator
         $plugin = \SEOPulse\seopulse();
 
         $candidates = [
-            'content'     => $plugin->get_module('content_analyzer'),
-            'meta'        => $plugin->get_module('meta_analyzer'),
+            'content' => $plugin->get_module('content_analyzer'),
+            'meta' => $plugin->get_module('meta_analyzer'),
             'readability' => $plugin->get_module('readability_analyzer'),
         ];
 
         // Exclude disabled modules (null)
-        $this->modules = array_filter(
-            $candidates,
-            function ($module) {
-                return $module !== null;
-            },
-        );
+        $this->modules = array_filter($candidates, function ($module) {
+            return $module !== null;
+        });
 
         /**
          * Filter to modify modules used for calculation
@@ -151,13 +147,13 @@ class ScoreCalculator
     {
         $start_time = microtime(true);
 
-        $module_results      = [];
-        $all_issues          = [];
+        $module_results = [];
+        $all_issues = [];
         $all_recommendations = [];
-        $weighted_scores     = [];
-        $total_weight        = 0;
-        $detailed_checks     = [];
-        $skipped_modules     = [];
+        $weighted_scores = [];
+        $total_weight = 0;
+        $detailed_checks = [];
+        $skipped_modules = [];
 
         // Execute each module
         foreach ($this->modules as $module_name => $module) {
@@ -174,60 +170,57 @@ class ScoreCalculator
                     $skipped_modules[] = (string) $module_name;
 
                     if (isset($result['checks'])) {
-                        $detailed_checks[ $module_name ] = $result['checks'];
+                        $detailed_checks[$module_name] = $result['checks'];
                     }
 
                     continue;
                 }
 
-                $weight = method_exists($module, 'get_weight') ? $module->get_weight() : ($this->weights[ $module_name ] ?? 1.0);
+                $weight = method_exists($module, 'get_weight')
+                    ? $module->get_weight()
+                    : $this->weights[$module_name] ?? 1.0;
 
-                $module_results[ $module_name ] = [
-                    'score'  => $result['score'],
+                $module_results[$module_name] = [
+                    'score' => $result['score'],
                     'weight' => $weight,
-                    'data'   => $result['data'] ?? [],
-                    'level'  => $this->get_score_level($result['score']),
+                    'data' => $result['data'] ?? [],
+                    'level' => $this->get_score_level($result['score']),
                 ];
 
-                $all_issues          = array_merge($all_issues, $result['issues'] ?? []);
+                $all_issues = array_merge($all_issues, $result['issues'] ?? []);
                 $all_recommendations = array_merge($all_recommendations, $result['recommendations'] ?? []);
 
                 $weighted_scores[] = $result['score'] * $weight;
-                $total_weight     += $weight;
+                $total_weight += $weight;
 
                 // Add detailed checks if available
                 if (isset($result['checks'])) {
-                    $detailed_checks[ $module_name ] = $result['checks'];
+                    $detailed_checks[$module_name] = $result['checks'];
                 }
             } catch (\Throwable $e) {
                 // Log the error but continue with other modules. Throwable, not Exception: a TypeError or
                 // an undefined variable in one module must not take the whole analysis down.
                 $logger = seopulse_get_service('Logger');
                 if ($logger instanceof Logger) {
-                    $logger->error(
-                        'Error in analysis module',
-                        [
-                            'module' => $module_name,
-                            'error'  => $e->getMessage(),
-                            'where'  => basename($e->getFile()) . ':' . $e->getLine(),
-                        ],
-                    );
+                    $logger->error('Error in analysis module', [
+                        'module' => $module_name,
+                        'error' => $e->getMessage(),
+                        'where' => basename($e->getFile()) . ':' . $e->getLine(),
+                    ]);
                 }
 
                 // Module in error = score 0
-                $module_results[ $module_name ] = [
-                    'score'  => 0,
-                    'weight' => $this->weights[ $module_name ] ?? 0,
-                    'data'   => ['error' => $e->getMessage()],
-                    'level'  => 'poor',
+                $module_results[$module_name] = [
+                    'score' => 0,
+                    'weight' => $this->weights[$module_name] ?? 0,
+                    'data' => ['error' => $e->getMessage()],
+                    'level' => 'poor',
                 ];
             }
         }
 
         // Weighted global score calculation
-        $total_score = $total_weight > 0
-            ? array_sum($weighted_scores) / $total_weight
-            : 0;
+        $total_score = $total_weight > 0 ? array_sum($weighted_scores) / $total_weight : 0;
 
         // Score rounding
         $total_score = round($total_score);
@@ -238,7 +231,7 @@ class ScoreCalculator
         $total_score = $score_cap['score'];
 
         // Recommendation prioritization
-        $prioritizer                 = new RecommendationPrioritizer();
+        $prioritizer = new RecommendationPrioritizer();
         $prioritized_recommendations = $prioritizer->prioritize($all_recommendations);
 
         // Global level determination
@@ -252,20 +245,25 @@ class ScoreCalculator
 
         // Building the final result
         $analysis = [
-            'total_score'        => (int) $total_score,
-            'level'              => $level,
-            'scores'             => $module_results,
-            'issues'             => $this->categorize_issues($all_issues),
-            'recommendations'    => $prioritized_recommendations,
-            'summary'            => $this->generate_summary($total_score, $module_results, $prioritized_recommendations, $score_cap),
-            'score_cap'          => $score_cap,
+            'total_score' => (int) $total_score,
+            'level' => $level,
+            'scores' => $module_results,
+            'issues' => $this->categorize_issues($all_issues),
+            'recommendations' => $prioritized_recommendations,
+            'summary' => $this->generate_summary(
+                $total_score,
+                $module_results,
+                $prioritized_recommendations,
+                $score_cap,
+            ),
+            'score_cap' => $score_cap,
             'criteria_breakdown' => $criteria_breakdown,
-            'detailed_checks'    => $detailed_checks,
-            'skipped_modules'    => $skipped_modules,
-            'analyzed_at'        => current_time('mysql'),
-            'post_modified'      => $post->post_modified,
-            'execution_time_ms'  => $execution_time,
-            'version'            => self::VERSION,
+            'detailed_checks' => $detailed_checks,
+            'skipped_modules' => $skipped_modules,
+            'analyzed_at' => current_time('mysql'),
+            'post_modified' => $post->post_modified,
+            'execution_time_ms' => $execution_time,
+            'version' => self::VERSION,
         ];
 
         /**
@@ -288,11 +286,11 @@ class ScoreCalculator
     private function build_criteria_breakdown(array $module_results, array $all_issues): array
     {
         $breakdown = [
-            'total_checks'          => 0,
-            'passed_checks'         => 0,
-            'warnings'              => 0,
-            'errors'                => 0,
-            'critical_errors'       => 0,
+            'total_checks' => 0,
+            'passed_checks' => 0,
+            'warnings' => 0,
+            'errors' => 0,
+            'critical_errors' => 0,
             'completion_percentage' => 0,
         ];
 
@@ -321,9 +319,9 @@ class ScoreCalculator
 
         // Calculate the number of successful checks (estimate)
         // We assume approximately 10-15 checks per module
-        $estimated_total_checks     = count($module_results) * 12;
+        $estimated_total_checks = count($module_results) * 12;
         $breakdown['passed_checks'] = max(0, $estimated_total_checks - $breakdown['total_checks']);
-        $breakdown['total_checks']  = $estimated_total_checks;
+        $breakdown['total_checks'] = $estimated_total_checks;
 
         // Completion percentage
         if ($breakdown['total_checks'] > 0) {
@@ -374,18 +372,19 @@ class ScoreCalculator
      * @param int                 $score          Weighted score, rounded.
      * @param array<string,mixed> $module_results Results by module.
      * @param WP_Post             $post           Analysed post.
-     * @return array{score: int, applied: bool, max_score: int, uncapped_score: int, reasons: list<string>, notes: list<string>, mode: string}
+     * @return array{score: int, applied: bool, max_score: int, uncapped_score: int, reasons: list<string>, notes:
+     *     list<string>, mode: string}
      */
     private function cap_score(int $score, array $module_results, WP_Post $post): array
     {
         $content = $this->modules['content'] ?? null;
-        $config  = ScoreCap::config(
+        $config = ScoreCap::config(
             $post,
             $this->score_thresholds,
             is_object($content) && method_exists($content, 'getConfig') ? (array) $content->getConfig() : [],
         );
 
-        $counts  = ScoreCap::countsFrom($module_results);
+        $counts = ScoreCap::countsFrom($module_results);
         $reasons = $counts === null ? [] : ScoreCap::reasons($counts[0], $counts[1], $config);
 
         return ScoreCap::apply($score, $reasons, $config);
@@ -401,15 +400,15 @@ class ScoreCalculator
     {
         $categorized = [
             'critical' => [],
-            'high'     => [],
-            'medium'   => [],
-            'low'      => [],
+            'high' => [],
+            'medium' => [],
+            'low' => [],
         ];
 
         foreach ($issues as $issue) {
             $severity = $issue['severity'] ?? 'low';
-            if (isset($categorized[ $severity ])) {
-                $categorized[ $severity ][] = $issue;
+            if (isset($categorized[$severity])) {
+                $categorized[$severity][] = $issue;
             }
         }
 
@@ -424,8 +423,12 @@ class ScoreCalculator
      * @param array $recommendations Recommendations
      * @return string Summary
      */
-    private function generate_summary(float $total_score, array $module_results, array $recommendations, array $score_cap = []): string
-    {
+    private function generate_summary(
+        float $total_score,
+        array $module_results,
+        array $recommendations,
+        array $score_cap = [],
+    ): string {
         $level = $this->get_score_level($total_score);
 
         $summary_parts = [];
@@ -436,29 +439,40 @@ class ScoreCalculator
                 $summary_parts[] = '🎉 ' . __('Excellent work! Your content is highly optimized for SEO.', 'seopulse');
                 break;
             case 'good':
-                $summary_parts[] = '👍 ' . __('Good job! Your content is well-optimized, but there are some improvements you can make.', 'seopulse');
+                $summary_parts[] =
+                    '👍 ' .
+                    __(
+                        'Good job! Your content is well-optimized, but there are some improvements you can make.',
+                        'seopulse',
+                    );
                 break;
             case 'needs_improvement':
-                $summary_parts[] = '⚠️ ' . __('Your content needs significant SEO improvements to perform well.', 'seopulse');
+                $summary_parts[] =
+                    '⚠️ ' . __('Your content needs significant SEO improvements to perform well.', 'seopulse');
                 break;
             case 'poor':
-                $summary_parts[] = '❌ ' . __('Your content requires major SEO work. Let\'s start with the priority recommendations.', 'seopulse');
+                $summary_parts[] =
+                    '❌ ' .
+                    __(
+                        'Your content requires major SEO work. Let\'s start with the priority recommendations.',
+                        'seopulse',
+                    );
                 break;
         }
 
         // Identification of the weakest module
-        $weakest_module   = null;
-        $weakest_score    = 100;
+        $weakest_module = null;
+        $weakest_score = 100;
         $strongest_module = null;
-        $strongest_score  = 0;
+        $strongest_score = 0;
 
         foreach ($module_results as $module_name => $result) {
             if ($result['score'] < $weakest_score) {
-                $weakest_score  = $result['score'];
+                $weakest_score = $result['score'];
                 $weakest_module = $module_name;
             }
             if ($result['score'] > $strongest_score) {
-                $strongest_score  = $result['score'];
+                $strongest_score = $result['score'];
                 $strongest_module = $module_name;
             }
         }
@@ -466,36 +480,36 @@ class ScoreCalculator
         // Strength if score > 80
         if ($strongest_module && $strongest_score >= 80) {
             $module_labels = [
-                'content'     => __('content structure', 'seopulse'),
-                'meta'        => __('meta tags', 'seopulse'),
+                'content' => __('content structure', 'seopulse'),
+                'meta' => __('meta tags', 'seopulse'),
                 'readability' => __('readability', 'seopulse'),
             ];
 
             $summary_parts[] = sprintf(
                 /* translators: %s: module name */
                 __('Your %s is excellent.', 'seopulse'),
-                $module_labels[ $strongest_module ] ?? $strongest_module,
+                $module_labels[$strongest_module] ?? $strongest_module,
             );
         }
 
         // Weakness if score < 70
         if ($weakest_module && $weakest_score < 70) {
             $module_labels = [
-                'content'     => __('content structure', 'seopulse'),
-                'meta'        => __('meta tags', 'seopulse'),
+                'content' => __('content structure', 'seopulse'),
+                'meta' => __('meta tags', 'seopulse'),
                 'readability' => __('readability', 'seopulse'),
             ];
 
             $summary_parts[] = sprintf(
                 /* translators: %s: module name */
                 __('Focus on improving your %s first.', 'seopulse'),
-                $module_labels[ $weakest_module ] ?? $weakest_module,
+                $module_labels[$weakest_module] ?? $weakest_module,
             );
         }
 
         // Number of priority recommendations
-        $blockers      = $recommendations['blockers'] ?? [];
-        $quick_wins    = $recommendations['quick_wins'] ?? [];
+        $blockers = $recommendations['blockers'] ?? [];
+        $quick_wins = $recommendations['quick_wins'] ?? [];
         $high_priority = array_merge($blockers, $quick_wins);
 
         if (count($high_priority) > 0) {
@@ -517,7 +531,7 @@ class ScoreCalculator
             $summary_parts[] = implode(' ', $score_cap['notes']);
         } elseif ($level === 'good' && $total_score >= 70) {
             $points_to_excellent = $this->score_thresholds['excellent'] - $total_score;
-            $summary_parts[]     = sprintf(
+            $summary_parts[] = sprintf(
                 /* translators: %d: points needed */
                 __('You\'re just %d points away from an excellent score!', 'seopulse'),
                 (int) $points_to_excellent,
@@ -537,10 +551,7 @@ class ScoreCalculator
     {
         $total_impact = 0;
 
-        $actionable = array_merge(
-            $recommendations['blockers'] ?? [],
-            $recommendations['quick_wins'] ?? [],
-        );
+        $actionable = array_merge($recommendations['blockers'] ?? [], $recommendations['quick_wins'] ?? []);
 
         foreach ($actionable as $rec) {
             $total_impact += $rec['estimated_impact'] ?? 0;
@@ -557,7 +568,7 @@ class ScoreCalculator
      */
     public function get_category_weight(string $category): float
     {
-        return $this->weights[ $category ] ?? 0.0;
+        return $this->weights[$category] ?? 0.0;
     }
 
     /**

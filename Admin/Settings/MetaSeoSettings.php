@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace SEOPulse\Admin\Settings;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Admin\AdminPageContent;
@@ -29,10 +29,10 @@ use SEOPulse\Services\ImageSettings;
 class MetaSeoSettings implements ExecuteHooksAdmin
 {
     /**
-    * Page slug
-    *
+     * Page slug
+     *
      * @var string
-    */
+     */
     private string $page_slug = 'seopulse-meta-seo';
     /**
      * Registers admin hooks
@@ -86,7 +86,7 @@ class MetaSeoSettings implements ExecuteHooksAdmin
 
         // ── React SPA bundle ────────────────────────────────────
         $asset_file = SEOPULSE_PLUGIN_DIR . 'assets/build/meta-seo-settings.asset.php';
-        $asset      = file_exists($asset_file) ? require $asset_file : ['dependencies' => [], 'version' => SEOPULSE_VERSION];
+        $asset = file_exists($asset_file) ? require $asset_file : ['dependencies' => [], 'version' => SEOPULSE_VERSION];
 
         wp_enqueue_style(
             'seopulse-meta-seo-settings',
@@ -116,47 +116,44 @@ class MetaSeoSettings implements ExecuteHooksAdmin
 
         // ── Single localization payload for React SPA ───────────
         // Image SEO settings are saved from the Images page, not from here.
-        $settings       = get_option($this->option_name, []);
-        $settings       = is_array($settings) ? array_diff_key($settings, array_flip(ImageSettings::legacy_display_keys())) : [];
-        $templates      = get_option('seopulse_meta_templates', []);
-        $archive_stg    = get_option('seopulse_archive_settings', []);
-        $taxonomy_stg   = get_option('seopulse_taxonomy_settings', []);
-        $dashboard      = (new DashboardSummary())->get();
-        $tech_summary   = [
-            'sitemap_configured'  => (bool) ($dashboard['sitemap_status']['configured'] ?? false),
-            'archive_optimized'   => (bool) (
-                ($dashboard['indexation_status']['date_noindex'] ?? false) &&
-                ($dashboard['indexation_status']['search_noindex'] ?? false)
-            ),
-            'tracking_enabled'    => (bool) ($dashboard['404_tracking_status']['enabled'] ?? false),
-            'tracking_count'      => (int) ($dashboard['404_tracking_status']['logged_count'] ?? 0),
+        $settings = get_option($this->option_name, []);
+        $settings = is_array($settings)
+            ? array_diff_key($settings, array_flip(ImageSettings::legacy_display_keys()))
+            : [];
+        $templates = get_option('seopulse_meta_templates', []);
+        $archive_stg = get_option('seopulse_archive_settings', []);
+        $taxonomy_stg = get_option('seopulse_taxonomy_settings', []);
+        $dashboard = (new DashboardSummary())->get();
+        $tech_summary = [
+            'sitemap_configured' => (bool) ($dashboard['sitemap_status']['configured'] ?? false),
+            'archive_optimized' =>
+                (bool) (($dashboard['indexation_status']['date_noindex'] ?? false) &&
+                    ($dashboard['indexation_status']['search_noindex'] ?? false)),
+            'tracking_enabled' => (bool) ($dashboard['404_tracking_status']['enabled'] ?? false),
+            'tracking_count' => (int) ($dashboard['404_tracking_status']['logged_count'] ?? 0),
             'redirections_active' => (bool) ($dashboard['modules_status']['redirections'] ?? false),
         ];
         $indexation_data = $this->get_indexation_center_data();
 
-        wp_localize_script(
-            'seopulse-meta-seo-settings',
-            'seopulseMetaSeo',
-            [
-                'restUrl'         => rest_url('seopulse/v1/'),
-                'nonce'           => wp_create_nonce('wp_rest'),
-                'pluginUrl'       => SEOPULSE_PLUGIN_URL,
-                'settings'        => $settings,
-                'defaults'        => [],
-                'templates'       => $templates,
-                'templateDefaults' => [],
-                'archiveSettings' => $archive_stg,
-                'archiveDefaults' => ArchiveSettingsManager::getDefaults(),
-                'taxSettings'     => $taxonomy_stg,
-                'taxDefaults'     => [],
-                'postTypes'       => $this->get_post_types_for_react(),
-                'taxonomies'      => $this->get_taxonomies_for_react(),
-                'techSummary'     => $tech_summary,
-                'indexationData'  => $indexation_data,
-                'ogTypes'         => MetaSeoDefaults::get_og_type_options(),
-                'twitterCards'    => MetaSeoDefaults::get_twitter_card_options(),
-            ],
-        );
+        wp_localize_script('seopulse-meta-seo-settings', 'seopulseMetaSeo', [
+            'restUrl' => rest_url('seopulse/v1/'),
+            'nonce' => wp_create_nonce('wp_rest'),
+            'pluginUrl' => SEOPULSE_PLUGIN_URL,
+            'settings' => $settings,
+            'defaults' => [],
+            'templates' => $templates,
+            'templateDefaults' => [],
+            'archiveSettings' => $archive_stg,
+            'archiveDefaults' => ArchiveSettingsManager::getDefaults(),
+            'taxSettings' => $taxonomy_stg,
+            'taxDefaults' => [],
+            'postTypes' => $this->get_post_types_for_react(),
+            'taxonomies' => $this->get_taxonomies_for_react(),
+            'techSummary' => $tech_summary,
+            'indexationData' => $indexation_data,
+            'ogTypes' => MetaSeoDefaults::get_og_type_options(),
+            'twitterCards' => MetaSeoDefaults::get_twitter_card_options(),
+        ]);
     }
 
     /**
@@ -166,21 +163,23 @@ class MetaSeoSettings implements ExecuteHooksAdmin
      */
     private function get_indexation_center_data(): array
     {
-        $settings      = get_option($this->option_name, []);
-        $global_robots = $settings['robots'] ?? 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1';
+        $settings = get_option($this->option_name, []);
+        $global_robots =
+            $settings['robots'] ?? 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1';
 
-        $sitemap_active = \SEOPulse\Core\Kernel::isModuleEnabled('sitemap')
-                          && !empty(get_option(\SEOPulse\Core\Constants\Options::SITEMAP, []));
-        $sitemap_url    = admin_url('admin.php?page=seopulse-sitemap');
+        $sitemap_active =
+            \SEOPulse\Core\Kernel::isModuleEnabled('sitemap') &&
+            !empty(get_option(\SEOPulse\Core\Constants\Options::SITEMAP, []));
+        $sitemap_url = admin_url('admin.php?page=seopulse-sitemap');
 
-        $logs      = (array) get_option('seopulse_404_logs', []);
+        $logs = (array) get_option('seopulse_404_logs', []);
         $log_count = count($logs);
 
         return [
-            'global_robots'  => $global_robots,
+            'global_robots' => $global_robots,
             'sitemap_active' => $sitemap_active,
-            'sitemap_url'    => $sitemap_url,
-            'log_404_count'  => $log_count,
+            'sitemap_url' => $sitemap_url,
+            'log_404_count' => $log_count,
         ];
     }
 
@@ -191,14 +190,14 @@ class MetaSeoSettings implements ExecuteHooksAdmin
      */
     private function get_public_post_types(): array
     {
-        $types  = get_post_types(['public' => true], 'objects');
+        $types = get_post_types(['public' => true], 'objects');
         $result = [];
 
         foreach ($types as $slug => $type) {
             if ($slug === 'attachment') {
                 continue;
             }
-            $result[ $slug ] = $type->labels->singular_name ?? $type->label;
+            $result[$slug] = $type->labels->singular_name ?? $type->label;
         }
 
         return $result;
@@ -213,27 +212,30 @@ class MetaSeoSettings implements ExecuteHooksAdmin
     {
         $taxonomies = get_taxonomies(
             [
-                'public'  => true,
+                'public' => true,
                 'show_ui' => true,
             ],
             'objects',
         );
-        $exclude    = ['post_format', 'nav_menu', 'link_category', 'wp_theme'];
-        $result     = [];
+        $exclude = ['post_format', 'nav_menu', 'link_category', 'wp_theme'];
+        $result = [];
 
         foreach ($taxonomies as $slug => $tax) {
             if (in_array($slug, $exclude, true)) {
                 continue;
             }
 
-            $result[ $slug ] = [
-                'label'        => $tax->labels->singular_name ?? $tax->label,
+            $result[$slug] = [
+                'label' => $tax->labels->singular_name ?? $tax->label,
                 'plural_label' => $tax->labels->name ?? $tax->label,
                 'hierarchical' => $tax->hierarchical,
-                'builtin'      => $tax->_builtin,
-                'icon'         => $slug === 'category'
-                    ? 'dashicons-category'
-                    : ($slug === 'post_tag' ? 'dashicons-tag' : 'dashicons-taxonomy'),
+                'builtin' => $tax->_builtin,
+                'icon' =>
+                    $slug === 'category'
+                        ? 'dashicons-category'
+                        : ($slug === 'post_tag'
+                            ? 'dashicons-tag'
+                            : 'dashicons-taxonomy'),
             ];
         }
 
@@ -247,11 +249,7 @@ class MetaSeoSettings implements ExecuteHooksAdmin
      */
     public function register_settings(): void
     {
-        register_setting(
-            'seopulse_meta_seo_group',
-            $this->option_name,
-            [$this, 'sanitize_settings'],
-        );
+        register_setting('seopulse_meta_seo_group', $this->option_name, [$this, 'sanitize_settings']);
     }
 
     /**
@@ -279,11 +277,11 @@ class MetaSeoSettings implements ExecuteHooksAdmin
      */
     private function get_post_types_for_react(): array
     {
-        $types  = get_post_types(['public' => true], 'objects');
+        $types = get_post_types(['public' => true], 'objects');
         $result = [];
-        $icons  = [
-            'post'    => 'dashicons-admin-post',
-            'page'    => 'dashicons-admin-page',
+        $icons = [
+            'post' => 'dashicons-admin-post',
+            'page' => 'dashicons-admin-page',
             'product' => 'dashicons-cart',
         ];
 
@@ -292,9 +290,9 @@ class MetaSeoSettings implements ExecuteHooksAdmin
                 continue;
             }
             $result[] = [
-                'slug'  => $slug,
+                'slug' => $slug,
                 'label' => $type->labels->singular_name ?? $type->label,
-                'icon'  => $icons[$slug] ?? 'dashicons-admin-post',
+                'icon' => $icons[$slug] ?? 'dashicons-admin-post',
             ];
         }
 
@@ -308,25 +306,25 @@ class MetaSeoSettings implements ExecuteHooksAdmin
      */
     private function get_taxonomies_for_react(): array
     {
-        $taxonomies = get_taxonomies(
-            ['public' => true, 'show_ui' => true],
-            'objects',
-        );
+        $taxonomies = get_taxonomies(['public' => true, 'show_ui' => true], 'objects');
         $exclude = ['post_format', 'nav_menu', 'link_category', 'wp_theme'];
-        $result  = [];
+        $result = [];
 
         foreach ($taxonomies as $slug => $tax) {
             if (in_array($slug, $exclude, true)) {
                 continue;
             }
             $result[] = [
-                'slug'         => $slug,
-                'label'        => $tax->labels->singular_name ?? $tax->label,
+                'slug' => $slug,
+                'label' => $tax->labels->singular_name ?? $tax->label,
                 'plural_label' => $tax->labels->name ?? $tax->label,
                 'hierarchical' => $tax->hierarchical,
-                'icon'         => $slug === 'category'
-                    ? 'dashicons-category'
-                    : ($slug === 'post_tag' ? 'dashicons-tag' : 'dashicons-taxonomy'),
+                'icon' =>
+                    $slug === 'category'
+                        ? 'dashicons-category'
+                        : ($slug === 'post_tag'
+                            ? 'dashicons-tag'
+                            : 'dashicons-taxonomy'),
             ];
         }
 
@@ -359,43 +357,55 @@ class MetaSeoSettings implements ExecuteHooksAdmin
         ];
 
         foreach ($text_fields as $field) {
-            if (isset($input[ $field ])) {
-                $sanitized[ $field ] = sanitize_text_field($input[ $field ]);
+            if (isset($input[$field])) {
+                $sanitized[$field] = sanitize_text_field($input[$field]);
             }
         }
 
         // Textarea fields
         $textarea_fields = ['description', 'og_description', 'twitter_description'];
         foreach ($textarea_fields as $field) {
-            if (isset($input[ $field ])) {
-                $sanitized[ $field ] = sanitize_textarea_field($input[ $field ]);
+            if (isset($input[$field])) {
+                $sanitized[$field] = sanitize_textarea_field($input[$field]);
             }
         }
 
         // URL fields
         $url_fields = ['canonical', 'og_url', 'og_image', 'twitter_image'];
         foreach ($url_fields as $field) {
-            if (isset($input[ $field ])) {
-                $sanitized[ $field ] = esc_url_raw($input[ $field ]);
+            if (isset($input[$field])) {
+                $sanitized[$field] = esc_url_raw($input[$field]);
             }
         }
 
         // Checkboxes
-        $sanitized['remove_generator']        = isset($input['remove_generator']) && $input['remove_generator'] === '1';
-        $sanitized['remove_wlw_manifest']     = isset($input['remove_wlw_manifest']) && $input['remove_wlw_manifest'] === '1';
-        $sanitized['remove_shortlink']        = isset($input['remove_shortlink']) && $input['remove_shortlink'] === '1';
-        $sanitized['remove_rsd_link']         = isset($input['remove_rsd_link']) && $input['remove_rsd_link'] === '1';
-        $sanitized['remove_emoji']            = isset($input['remove_emoji']) && $input['remove_emoji'] === '1';
-        $sanitized['remove_feed_links']       = isset($input['remove_feed_links']) && $input['remove_feed_links'] === '1';
-        $sanitized['breadcrumbs_enabled']     = isset($input['breadcrumbs_enabled']) && $input['breadcrumbs_enabled'] === '1';
-        $sanitized['breadcrumbs_auto_insert'] = isset($input['breadcrumbs_auto_insert']) && $input['breadcrumbs_auto_insert'] === '1';
+        $sanitized['remove_generator'] = isset($input['remove_generator']) && $input['remove_generator'] === '1';
+        $sanitized['remove_wlw_manifest'] =
+            isset($input['remove_wlw_manifest']) && $input['remove_wlw_manifest'] === '1';
+        $sanitized['remove_shortlink'] = isset($input['remove_shortlink']) && $input['remove_shortlink'] === '1';
+        $sanitized['remove_rsd_link'] = isset($input['remove_rsd_link']) && $input['remove_rsd_link'] === '1';
+        $sanitized['remove_emoji'] = isset($input['remove_emoji']) && $input['remove_emoji'] === '1';
+        $sanitized['remove_feed_links'] = isset($input['remove_feed_links']) && $input['remove_feed_links'] === '1';
+        $sanitized['breadcrumbs_enabled'] =
+            isset($input['breadcrumbs_enabled']) && $input['breadcrumbs_enabled'] === '1';
+        $sanitized['breadcrumbs_auto_insert'] =
+            isset($input['breadcrumbs_auto_insert']) && $input['breadcrumbs_auto_insert'] === '1';
 
         // Schema toggle checkboxes (unchecked = not in $_POST = false)
-        $sanitized['schema_article_enabled'] = isset($input['schema_article_enabled']) && $input['schema_article_enabled'] === '1';
-        $sanitized['schema_faq_enabled']     = isset($input['schema_faq_enabled']) && $input['schema_faq_enabled'] === '1';
-        $sanitized['schema_website_enabled'] = isset($input['schema_website_enabled']) && $input['schema_website_enabled'] === '1';
-        $sanitized['schema_product_enabled'] = isset($input['schema_product_enabled']) && $input['schema_product_enabled'] === '1';
-        $sanitized['schema_event_enabled']   = isset($input['schema_event_enabled']) && $input['schema_event_enabled'] === '1';
+        $sanitized['schema_article_enabled'] =
+            isset($input['schema_article_enabled']) && $input['schema_article_enabled'] === '1';
+        $sanitized['schema_faq_enabled'] = isset($input['schema_faq_enabled']) && $input['schema_faq_enabled'] === '1';
+        $sanitized['schema_website_enabled'] =
+            isset($input['schema_website_enabled']) && $input['schema_website_enabled'] === '1';
+        $sanitized['schema_product_enabled'] =
+            isset($input['schema_product_enabled']) && $input['schema_product_enabled'] === '1';
+        $sanitized['schema_event_enabled'] =
+            isset($input['schema_event_enabled']) && $input['schema_event_enabled'] === '1';
+
+        // Cohabitation with another SEO plugin: the classic form has no field for it, so keep the stored value.
+        $stored = get_option($this->option_name, []);
+        $mode = $input['schema_cohabitation'] ?? (is_array($stored) ? $stored['schema_cohabitation'] ?? '' : '');
+        $sanitized['schema_cohabitation'] = $mode === 'replace' ? 'replace' : 'step_aside';
 
         // Breadcrumbs post types (array of slugs)
         if (isset($input['breadcrumbs_post_types']) && is_array($input['breadcrumbs_post_types'])) {

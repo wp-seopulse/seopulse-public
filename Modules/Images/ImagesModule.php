@@ -19,7 +19,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\Images;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Attributes\AsModule;
@@ -30,16 +30,20 @@ use SEOPulse\Services\ImageAltFiller;
 /**
  * ImagesModule class
  */
-#[AsModule(
-    key: 'images',
-    label: 'Images SEO',
-    description: 'Alt text and titles for images, automatic texts and clean file names on upload, image diagnostic and attachment page redirects.',
-    icon: 'dashicons-format-image',
-    pro: false,
-    default: true,
-    requires: ['meta_seo'],
-    namespace: 'SEOPulse\\Modules\\Images\\',
-)]
+#[
+    AsModule(
+        key: 'images',
+        label: 'Images SEO',
+        description:
+            'Alt text and titles for images, automatic texts and clean file names on upload, image diagnostic and '
+            . 'attachment page redirects.',
+        icon: 'dashicons-format-image',
+        pro: false,
+        default: true,
+        requires: ['meta_seo'],
+        namespace: 'SEOPulse\\Modules\\Images\\',
+    ),
+]
 class ImagesModule implements ModuleInterface
 {
     /**

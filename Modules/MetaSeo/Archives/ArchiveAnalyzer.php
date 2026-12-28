@@ -16,7 +16,7 @@ declare(strict_types=1);
 namespace SEOPulse\Modules\MetaSeo\Archives;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 final class ArchiveAnalyzer
@@ -46,13 +46,13 @@ final class ArchiveAnalyzer
     public function analyze(): array
     {
         $results = [
-            'author'    => $this->analyzeAuthorArchives(),
-            'date'      => $this->analyzeDateArchives(),
-            'search'    => $this->analyzeSearchArchives(),
+            'author' => $this->analyzeAuthorArchives(),
+            'date' => $this->analyzeDateArchives(),
+            'search' => $this->analyzeSearchArchives(),
             'error_404' => $this->analyze404(),
         ];
 
-        $issues   = 0;
+        $issues = 0;
         $warnings = 0;
 
         foreach ($results as $type => $recommendations) {
@@ -69,11 +69,11 @@ final class ArchiveAnalyzer
             }
         }
 
-        $score = max(0, 100 - ($issues * 15) - ($warnings * 5));
+        $score = max(0, 100 - $issues * 15 - $warnings * 5);
 
         $results['summary'] = [
-            'score'    => $score,
-            'issues'   => $issues,
+            'score' => $score,
+            'issues' => $issues,
             'warnings' => $warnings,
         ];
 
@@ -91,7 +91,7 @@ final class ArchiveAnalyzer
      */
     public function analyzeAuthorArchives(): array
     {
-        $settings        = $this->settings->get('author');
+        $settings = $this->settings->get('author');
         $recommendations = [];
 
         // Detect single-author site
@@ -99,10 +99,13 @@ final class ArchiveAnalyzer
 
         if ($authorCount <= 1 && ($settings['robots'] ?? '') !== 'noindex,follow') {
             $recommendations[] = [
-                'type'     => 'single_author',
+                'type' => 'single_author',
                 'severity' => 'warning',
-                'message'  => __('Single-author site detected. Author archives duplicate your blog page content.', 'seopulse'),
-                'action'   => __('Set author archives to noindex or disable them entirely.', 'seopulse'),
+                'message' => __(
+                    'Single-author site detected. Author archives duplicate your blog page content.',
+                    'seopulse',
+                ),
+                'action' => __('Set author archives to noindex or disable them entirely.', 'seopulse'),
             ];
         }
 
@@ -111,14 +114,14 @@ final class ArchiveAnalyzer
 
         if (!empty($emptyAuthors) && ($settings['noindex_empty_authors'] ?? true) === false) {
             $recommendations[] = [
-                'type'     => 'empty_authors',
+                'type' => 'empty_authors',
                 'severity' => 'warning',
-                'message'  => sprintf(
+                'message' => sprintf(
                     /* translators: %d: number of authors without content */
                     __('%d author(s) have no published content. Their archive pages are empty.', 'seopulse'),
                     count($emptyAuthors),
                 ),
-                'action'   => __('Enable "noindex empty authors" or disable author archives.', 'seopulse'),
+                'action' => __('Enable "noindex empty authors" or disable author archives.', 'seopulse'),
             ];
         }
 
@@ -128,10 +131,13 @@ final class ArchiveAnalyzer
 
             if (empty($blogPage) && $authorCount <= 1) {
                 $recommendations[] = [
-                    'type'     => 'duplicate_blog',
+                    'type' => 'duplicate_blog',
                     'severity' => 'critical',
-                    'message'  => __('Author archive is identical to the main blog listing (single author, no static blog page).', 'seopulse'),
-                    'action'   => __('Disable author archives and redirect to homepage.', 'seopulse'),
+                    'message' => __(
+                        'Author archive is identical to the main blog listing (single author, no static blog page).',
+                        'seopulse',
+                    ),
+                    'action' => __('Disable author archives and redirect to homepage.', 'seopulse'),
                 ];
             }
         }
@@ -139,10 +145,13 @@ final class ArchiveAnalyzer
         // Title template analysis
         if (empty($settings['title'])) {
             $recommendations[] = [
-                'type'     => 'missing_title',
+                'type' => 'missing_title',
                 'severity' => 'warning',
-                'message'  => __('No custom title template for author archives.', 'seopulse'),
-                'action'   => __('Set a title template like "{{author.name}} — Articles {{sep}} {{site.name}}"', 'seopulse'),
+                'message' => __('No custom title template for author archives.', 'seopulse'),
+                'action' => __(
+                    'Set a title template like "{{author.name}} — Articles {{sep}} {{site.name}}"',
+                    'seopulse',
+                ),
             ];
         }
 
@@ -160,7 +169,7 @@ final class ArchiveAnalyzer
      */
     public function analyzeDateArchives(): array
     {
-        $settings        = $this->settings->get('date');
+        $settings = $this->settings->get('date');
         $recommendations = [];
 
         // If date archives are disabled via toggle, no recommendations needed
@@ -171,10 +180,13 @@ final class ArchiveAnalyzer
         // Date archives indexed = almost always bad
         if (($settings['robots'] ?? '') !== 'noindex,follow') {
             $recommendations[] = [
-                'type'     => 'date_indexed',
+                'type' => 'date_indexed',
                 'severity' => 'critical',
-                'message'  => __('Date archives are indexed. This creates thin content pages and wastes crawl budget.', 'seopulse'),
-                'action'   => __('Set date archives to noindex,follow — this is the recommended practice.', 'seopulse'),
+                'message' => __(
+                    'Date archives are indexed. This creates thin content pages and wastes crawl budget.',
+                    'seopulse',
+                ),
+                'action' => __('Set date archives to noindex,follow — this is the recommended practice.', 'seopulse'),
             ];
         }
 
@@ -183,10 +195,16 @@ final class ArchiveAnalyzer
 
         if (!$uniqueContent) {
             $recommendations[] = [
-                'type'     => 'no_unique_content',
+                'type' => 'no_unique_content',
                 'severity' => 'warning',
-                'message'  => __('Date archives do not contain content distinct from other archive types or the blog page.', 'seopulse'),
-                'action'   => __('Consider disabling date archives entirely and redirecting to the blog page.', 'seopulse'),
+                'message' => __(
+                    'Date archives do not contain content distinct from other archive types or the blog page.',
+                    'seopulse',
+                ),
+                'action' => __(
+                    'Consider disabling date archives entirely and redirecting to the blog page.',
+                    'seopulse',
+                ),
             ];
         }
 
@@ -195,14 +213,17 @@ final class ArchiveAnalyzer
 
         if ($postsPerMonth < 4) {
             $recommendations[] = [
-                'type'     => 'low_frequency',
+                'type' => 'low_frequency',
                 'severity' => 'info',
-                'message'  => sprintf(
+                'message' => sprintf(
                     /* translators: %s: average posts per month */
-                    __('Average publishing frequency is %s posts/month. Daily date archives are likely very thin.', 'seopulse'),
+                    __(
+                        'Average publishing frequency is %s posts/month. Daily date archives are likely very thin.',
+                        'seopulse',
+                    ),
                     number_format($postsPerMonth, 1),
                 ),
-                'action'   => __('Disable date archives or at minimum noindex them.', 'seopulse'),
+                'action' => __('Disable date archives or at minimum noindex them.', 'seopulse'),
             ];
         }
 
@@ -220,26 +241,32 @@ final class ArchiveAnalyzer
      */
     public function analyzeSearchArchives(): array
     {
-        $settings        = $this->settings->get('search');
+        $settings = $this->settings->get('search');
         $recommendations = [];
 
         // Search pages should ALWAYS be noindex
         if (($settings['robots'] ?? '') !== 'noindex,follow' && ($settings['robots'] ?? '') !== 'noindex,nofollow') {
             $recommendations[] = [
-                'type'     => 'search_indexed',
+                'type' => 'search_indexed',
                 'severity' => 'critical',
-                'message'  => __('Search result pages are indexed. This creates infinite low-quality pages and is exploitable by spammers.', 'seopulse'),
-                'action'   => __('Set search pages to noindex — this is mandatory for proper SEO.', 'seopulse'),
+                'message' => __(
+                    'Search result pages are indexed. This creates infinite low-quality pages and is exploitable by spammers.',
+                    'seopulse',
+                ),
+                'action' => __('Set search pages to noindex — this is mandatory for proper SEO.', 'seopulse'),
             ];
         }
 
         // Robots.txt blocking recommendation
         if (!($settings['block_robots_txt'] ?? false)) {
             $recommendations[] = [
-                'type'     => 'no_robots_block',
+                'type' => 'no_robots_block',
                 'severity' => 'info',
-                'message'  => __('Search URLs are not blocked in robots.txt. While noindex is sufficient, blocking saves crawl budget.', 'seopulse'),
-                'action'   => __('Consider blocking /?s= in robots.txt for optimal crawl budget.', 'seopulse'),
+                'message' => __(
+                    'Search URLs are not blocked in robots.txt. While noindex is sufficient, blocking saves crawl budget.',
+                    'seopulse',
+                ),
+                'action' => __('Consider blocking /?s= in robots.txt for optimal crawl budget.', 'seopulse'),
             ];
         }
 
@@ -257,26 +284,32 @@ final class ArchiveAnalyzer
      */
     public function analyze404(): array
     {
-        $settings        = $this->settings->get('error_404');
+        $settings = $this->settings->get('error_404');
         $recommendations = [];
 
         // Check 404 tracking
         if (!($settings['track_404'] ?? true)) {
             $recommendations[] = [
-                'type'     => 'no_tracking',
+                'type' => 'no_tracking',
                 'severity' => 'warning',
-                'message'  => __('404 error tracking is disabled. You cannot identify broken links or migration issues.', 'seopulse'),
-                'action'   => __('Enable 404 tracking to discover redirect opportunities.', 'seopulse'),
+                'message' => __(
+                    '404 error tracking is disabled. You cannot identify broken links or migration issues.',
+                    'seopulse',
+                ),
+                'action' => __('Enable 404 tracking to discover redirect opportunities.', 'seopulse'),
             ];
         }
 
         // Check if recovery features are enabled
         if (!($settings['show_popular'] ?? true) && !($settings['show_search'] ?? true)) {
             $recommendations[] = [
-                'type'     => 'no_recovery',
+                'type' => 'no_recovery',
                 'severity' => 'warning',
-                'message'  => __('No user recovery features on the 404 page. Visitors will leave immediately.', 'seopulse'),
-                'action'   => __('Enable latest posts and/or search suggestions on your 404 page.', 'seopulse'),
+                'message' => __(
+                    'No user recovery features on the 404 page. Visitors will leave immediately.',
+                    'seopulse',
+                ),
+                'action' => __('Enable latest posts and/or search suggestions on your 404 page.', 'seopulse'),
             ];
         }
 
@@ -285,15 +318,15 @@ final class ArchiveAnalyzer
 
         if (!empty($frequent404s)) {
             $recommendations[] = [
-                'type'     => 'frequent_404s',
+                'type' => 'frequent_404s',
                 'severity' => 'warning',
-                'message'  => sprintf(
+                'message' => sprintf(
                     /* translators: %d: number of frequent 404 URLs */
                     __('%d URLs are generating frequent 404 errors.', 'seopulse'),
                     count($frequent404s),
                 ),
-                'action'   => __('Review these URLs and create redirections to preserve link equity.', 'seopulse'),
-                'data'     => $frequent404s,
+                'action' => __('Review these URLs and create redirections to preserve link equity.', 'seopulse'),
+                'data' => $frequent404s,
             ];
         }
 
@@ -332,12 +365,10 @@ final class ArchiveAnalyzer
      */
     public function getAuthorsWithoutContent(): array
     {
-        $allAuthors = get_users(
-            [
-                'role__in' => ['author', 'editor', 'administrator', 'contributor'],
-                'fields'   => ['ID', 'display_name'],
-            ],
-        );
+        $allAuthors = get_users([
+            'role__in' => ['author', 'editor', 'administrator', 'contributor'],
+            'fields' => ['ID', 'display_name'],
+        ]);
 
         $empty = [];
 
@@ -346,7 +377,7 @@ final class ArchiveAnalyzer
 
             if ($postCount === 0) {
                 $empty[] = [
-                    'id'   => (int) $author->ID,
+                    'id' => (int) $author->ID,
                     'name' => $author->display_name,
                 ];
             }
@@ -390,7 +421,7 @@ final class ArchiveAnalyzer
         );
 
         // If avg > 5 posts per month with many months, content is somewhat unique
-        return $monthCount > 6 && ($postCount / max($monthCount, 1)) > 5;
+        return $monthCount > 6 && $postCount / max($monthCount, 1) > 5;
     }
 
     /**
@@ -431,15 +462,15 @@ final class ArchiveAnalyzer
         }
 
         // Sort by hit count (descending)
-        usort($logs, static fn ($a, $b) => ($b['count'] ?? 0) <=> ($a['count'] ?? 0));
+        usort($logs, static fn($a, $b) => ($b['count'] ?? 0) <=> ($a['count'] ?? 0));
 
         $result = [];
 
         foreach (array_slice($logs, 0, $limit) as $log) {
             if (($log['count'] ?? 0) >= 3) {
                 $result[] = [
-                    'url'      => $log['url'] ?? '',
-                    'hits'     => (int) ($log['count'] ?? 0),
+                    'url' => $log['url'] ?? '',
+                    'hits' => (int) ($log['count'] ?? 0),
                     'last_hit' => $log['last_access'] ?? '',
                 ];
             }

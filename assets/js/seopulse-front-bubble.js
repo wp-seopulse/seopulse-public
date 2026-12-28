@@ -186,7 +186,7 @@
 			settings,
 			JSON.parse( root.localStorage.getItem( SETTINGS_KEY ) || '{}' )
 		);
-	} catch ( e ) {}
+	} catch {}
 
 	function saveSettings() {
 		try {
@@ -194,7 +194,7 @@
 				SETTINGS_KEY,
 				JSON.stringify( settings )
 			);
-		} catch ( e ) {}
+		} catch {}
 	}
 	const state = {
 		open: false,
@@ -279,7 +279,7 @@
 					let data = null;
 					try {
 						data = text ? JSON.parse( text ) : null;
-					} catch ( e ) {
+					} catch {
 						throw new Error( t.error );
 					}
 					if ( ! response.ok || ! data ) {
@@ -922,7 +922,7 @@
 		} );
 		try {
 			root.localStorage.removeItem( STORE_KEY );
-		} catch ( e ) {}
+		} catch {}
 		message( t.positionReset, 'ok' );
 	}
 
@@ -979,7 +979,9 @@
 							event.target === host &&
 							shadow.activeElement === button
 						) {
-							moveWithKeyboard( event ) && event.preventDefault();
+							if ( moveWithKeyboard( event ) ) {
+								event.preventDefault();
+							}
 						}
 					}
 					event.stopImmediatePropagation();
@@ -991,7 +993,7 @@
 	shieldKeys();
 
 	let justDragged = false;
-	var STORE_KEY = 'seopulseBubblePosition';
+	const STORE_KEY = 'seopulseBubblePosition';
 	const SIZE = 48;
 	const MARGIN = 8;
 
@@ -1030,7 +1032,7 @@
 					y: pos.y / ( vh - SIZE ),
 				} )
 			);
-		} catch ( e ) {}
+		} catch {}
 	}
 
 	function savedPosition() {
@@ -1048,7 +1050,7 @@
 					y: saved.y * ( root.innerHeight - SIZE ),
 				};
 			}
-		} catch ( e ) {}
+		} catch {}
 		return null;
 	}
 
@@ -1078,7 +1080,7 @@
 			};
 			try {
 				button.setPointerCapture( event.pointerId );
-			} catch ( e ) {}
+			} catch {}
 		} );
 
 		button.addEventListener( 'pointermove', function ( event ) {
@@ -1104,7 +1106,7 @@
 			bubbleEl.classList.remove( 'moving' );
 			try {
 				button.releasePointerCapture( event.pointerId );
-			} catch ( e ) {}
+			} catch {}
 			if ( moved ) {
 				// The click that follows the release is not a request to open the panel.
 				justDragged = true;

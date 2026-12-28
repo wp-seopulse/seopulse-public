@@ -3,7 +3,6 @@
  *
  * @param $
  * @package
- * @package
  */
 
 ( function ( $ ) {
@@ -646,14 +645,10 @@
 		} );
 
 		// Actions du panneau (ex: bouton "Activer le module" ou tout lien du panneau)
-		$( document ).on(
-			'click',
-			'.seopulse-panel-item__action',
-			function ( e ) {
-				// Toujours rafraîchir après un clic sur une action du panneau
-				setTimeout( refreshNotificationsPanel, 1200 );
-			}
-		);
+		$( document ).on( 'click', '.seopulse-panel-item__action', function () {
+			// Toujours rafraîchir après un clic sur une action du panneau
+			setTimeout( refreshNotificationsPanel, 1200 );
+		} );
 
 		// In-page "Enable module" toggle on settings pages
 		$( document ).on(
@@ -662,7 +657,6 @@
 			function () {
 				const $checkbox = $( this );
 				const moduleKey = $checkbox.data( 'module' );
-				const nonce = $checkbox.data( 'nonce' );
 
 				// Prevent interaction during request
 				$checkbox.prop( 'disabled', true );
@@ -723,7 +717,6 @@
 	 * ---------------------------------------------------------------- */
 	const SnackbarRenderer = ( function () {
 		const CONTAINER_ID = 'seopulse-snackbar-root';
-		let counter = 0;
 
 		const ICONS = {
 			success:
@@ -770,7 +763,6 @@
 		function show( type, message, options ) {
 			options = options || {};
 			const container = getContainer();
-			counter++;
 
 			const duration = options.duration || DURATIONS[ type ] || 4000;
 			const icon = ICONS[ type ] || ICONS.info;
@@ -1101,7 +1093,7 @@
 			}
 
 			if ( 'IntersectionObserver' in window ) {
-				var obs = new IntersectionObserver(
+				const obs = new IntersectionObserver(
 					function ( entries ) {
 						entries.forEach( function ( e ) {
 							if ( e.isIntersecting ) {
@@ -1128,10 +1120,11 @@
 		$( document ).ready( function () {
 			const $cluster = $( '#seopulse-kpi-cluster' );
 			const $btn = $( '#seopulse-kpi-refresh-btn' );
-			const $last = $( '#seopulse-kpi-last-updated' );
 			if ( ! $cluster.length || ! $btn.length ) {
 				return;
 			}
+
+			const $last = $( '#seopulse-kpi-last-updated' );
 
 			function animateVal( $el, newVal ) {
 				const target = parseInt( newVal, 10 );
@@ -1248,7 +1241,7 @@
 					let s;
 					try {
 						s = JSON.parse( raw );
-					} catch ( x ) {
+					} catch {
 						return;
 					}
 					$tooltip

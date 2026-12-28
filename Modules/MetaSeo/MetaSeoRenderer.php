@@ -52,12 +52,12 @@ class MetaSeoRenderer
     {
         // COMP-01: another SEO plugin owns these families, SEOPulse stays out of them.
         $description = !ConflictGuard::defers('description');
-        $opengraph   = !ConflictGuard::defers('opengraph');
-        $twitter     = !ConflictGuard::defers('twitter');
-        $canonical   = !ConflictGuard::defers('canonical');
+        $opengraph = !ConflictGuard::defers('opengraph');
+        $twitter = !ConflictGuard::defers('twitter');
+        $canonical = !ConflictGuard::defers('canonical');
 
         // The head model is only built when at least one model-driven family is printed.
-        $model = ($description || $opengraph || $twitter || $canonical) ? $this->getHeadModel() : null;
+        $model = $description || $opengraph || $twitter || $canonical ? $this->getHeadModel() : null;
 
         $this->render_basic_meta_tags($model, $description);
 
@@ -137,20 +137,20 @@ class MetaSeoRenderer
      */
     private function render_open_graph_tags(array $model): void
     {
-        $og    = $model['og'];
+        $og = $model['og'];
         $image = is_array($og['image'] ?? null) ? $og['image'] : [];
 
         $og_tags = [
-            'og:url'          => $og['url'] ?? '',
-            'og:site_name'    => $og['site_name'] ?? '',
-            'og:title'        => $og['title'] ?? '',
-            'og:description'  => $og['description'] ?? '',
-            'og:image'        => $image['url'] ?? '',
-            'og:image:width'  => $image['width'] ?? '',
+            'og:url' => $og['url'] ?? '',
+            'og:site_name' => $og['site_name'] ?? '',
+            'og:title' => $og['title'] ?? '',
+            'og:description' => $og['description'] ?? '',
+            'og:image' => $image['url'] ?? '',
+            'og:image:width' => $image['width'] ?? '',
             'og:image:height' => $image['height'] ?? '',
-            'og:image:alt'    => $image['alt'] ?? '',
-            'og:type'         => $og['type'] ?? '',
-            'og:locale'       => $og['locale'] ?? '',
+            'og:image:alt' => $image['alt'] ?? '',
+            'og:type' => $og['type'] ?? '',
+            'og:locale' => $og['locale'] ?? '',
         ];
 
         $this->print_meta('property', $og_tags);
@@ -170,8 +170,8 @@ class MetaSeoRenderer
 
         $this->print_meta('property', [
             'article:published_time' => $model['article']['published_time'] ?? '',
-            'article:modified_time'  => $model['article']['modified_time'] ?? '',
-            'article:author'         => $model['article']['author'] ?? '',
+            'article:modified_time' => $model['article']['modified_time'] ?? '',
+            'article:author' => $model['article']['author'] ?? '',
         ]);
     }
 
@@ -188,9 +188,9 @@ class MetaSeoRenderer
         }
 
         $this->print_meta('property', [
-            'product:price:amount'   => $model['product']['price_amount'] ?? '',
+            'product:price:amount' => $model['product']['price_amount'] ?? '',
             'product:price:currency' => $model['product']['price_currency'] ?? '',
-            'product:availability'   => $model['product']['availability'] ?? '',
+            'product:availability' => $model['product']['availability'] ?? '',
         ]);
     }
 
@@ -205,12 +205,12 @@ class MetaSeoRenderer
         $tw = $model['twitter'];
 
         $this->print_meta('name', [
-            'twitter:card'        => $tw['card'] ?? '',
-            'twitter:site'        => $tw['site'] ?? '',
-            'twitter:creator'     => $tw['creator'] ?? '',
-            'twitter:title'       => $tw['title'] ?? '',
+            'twitter:card' => $tw['card'] ?? '',
+            'twitter:site' => $tw['site'] ?? '',
+            'twitter:creator' => $tw['creator'] ?? '',
+            'twitter:title' => $tw['title'] ?? '',
             'twitter:description' => $tw['description'] ?? '',
-            'twitter:image'       => $tw['image'] ?? '',
+            'twitter:image' => $tw['image'] ?? '',
         ]);
     }
 
@@ -251,7 +251,14 @@ class MetaSeoRenderer
                 continue;
             }
 
-            echo '<meta ' . esc_attr($attribute) . '="' . esc_attr((string) $key) . '" content="' . esc_attr((string) $content) . '">' . "\n";
+            echo '<meta ' .
+                esc_attr($attribute) .
+                '="' .
+                esc_attr((string) $key) .
+                '" content="' .
+                esc_attr((string) $content) .
+                '">' .
+                "\n";
         }
     }
 
@@ -265,7 +272,7 @@ class MetaSeoRenderer
         global $post;
 
         $global = get_option('seopulse_meta_seo_global', []);
-        $meta   = $global;
+        $meta = $global;
 
         if (is_singular() && $post) {
             $post_meta = get_post_meta($post->ID, '_seopulse_meta_seo', true);
@@ -356,8 +363,8 @@ class MetaSeoRenderer
     {
         $templates = get_option('seopulse_meta_templates', []);
 
-        if (is_array($templates) && !empty($templates['global'][ $field ])) {
-            return (string) $templates['global'][ $field ];
+        if (is_array($templates) && !empty($templates['global'][$field])) {
+            return (string) $templates['global'][$field];
         }
 
         return $fallback;

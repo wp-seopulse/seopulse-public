@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace SEOPulse\Admin\Images;
 
 if (!defined('ABSPATH')) {
-    exit;
+    exit();
 }
 
 use SEOPulse\Core\Contracts\ExecuteHooksAdmin;
@@ -70,14 +70,14 @@ class MediaOptions implements ExecuteHooksAdmin
     {
         $form_fields = is_array($form_fields) ? $form_fields : [];
 
-        if (!$post instanceof WP_Post || !$this->is_image((int) $post->ID)) {
+        if (!($post instanceof WP_Post) || !$this->is_image((int) $post->ID)) {
             return $form_fields;
         }
 
         $form_fields['seopulse_image_options'] = [
             'label' => __('SEOPulse', 'seopulse'),
             'input' => 'html',
-            'html'  => $this->fields_html((int) $post->ID, 'attachments[' . (int) $post->ID . ']'),
+            'html' => $this->fields_html((int) $post->ID, 'attachments[' . (int) $post->ID . ']'),
         ];
 
         return $form_fields;
@@ -93,12 +93,12 @@ class MediaOptions implements ExecuteHooksAdmin
      */
     public function save_fields($post, $attachment): array
     {
-        $post       = is_array($post) ? $post : [];
+        $post = is_array($post) ? $post : [];
         $attachment = is_array($attachment) ? $attachment : [];
-        $id         = (int) ($post['ID'] ?? 0);
+        $id = (int) ($post['ID'] ?? 0);
 
         // Only when the form of the options was part of the submission
-        if ($id > 0 && !empty($attachment[ self::MARKER ]) && current_user_can('edit_post', $id)) {
+        if ($id > 0 && !empty($attachment[self::MARKER]) && current_user_can('edit_post', $id)) {
             ImageMediaOptions::save($id, $this->read($attachment));
         }
 
@@ -123,13 +123,14 @@ class MediaOptions implements ExecuteHooksAdmin
 
     public function render_meta_box($post): void
     {
-        if (!$post instanceof WP_Post) {
+        if (!($post instanceof WP_Post)) {
             return;
         }
 
         wp_nonce_field(self::NONCE_ACTION, self::NONCE_NAME);
 
-        echo $this->fields_html((int) $post->ID, 'seopulse_media'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped where built
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped where built
+        echo $this->fields_html((int) $post->ID, 'seopulse_media');
     }
 
     public function save_meta_box($attachment_id): void
@@ -137,22 +138,29 @@ class MediaOptions implements ExecuteHooksAdmin
         $attachment_id = (int) $attachment_id;
 
         // phpcs:disable WordPress.Security.NonceVerification.Missing -- the nonce is checked on the next line
-        $nonce = isset($_POST[ self::NONCE_NAME ]) ? sanitize_text_field(wp_unslash((string) $_POST[ self::NONCE_NAME ])) : '';
+        $nonce = isset($_POST[self::NONCE_NAME])
+            ? sanitize_text_field(wp_unslash((string) $_POST[self::NONCE_NAME]))
+            : '';
 
         if (
-            $attachment_id <= 0
-            || $nonce === ''
-            || !wp_verify_nonce($nonce, self::NONCE_ACTION)
-            || !current_user_can('edit_post', $attachment_id)
-            || !$this->is_image($attachment_id)
+            $attachment_id <= 0 ||
+            $nonce === '' ||
+            !wp_verify_nonce($nonce, self::NONCE_ACTION) ||
+            !current_user_can('edit_post', $attachment_id) ||
+            !$this->is_image($attachment_id)
         ) {
             return;
         }
 
-        $submitted = isset($_POST['seopulse_media']) && is_array($_POST['seopulse_media']) ? wp_unslash($_POST['seopulse_media']) : [];
+        // phpcs:disable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated by the callee.
+        $submitted =
+            isset($_POST['seopulse_media']) && is_array($_POST['seopulse_media'])
+                ? wp_unslash($_POST['seopulse_media'])
+                : [];
+        // phpcs:enable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
         // phpcs:enable
 
-        if (!empty($submitted[ self::MARKER ])) {
+        if (!empty($submitted[self::MARKER])) {
             ImageMediaOptions::save($attachment_id, $this->read($submitted));
         }
     }
@@ -165,9 +173,9 @@ class MediaOptions implements ExecuteHooksAdmin
     private function read(array $submitted): array
     {
         return [
-            'decorative'   => !empty($submitted['decorative']),
-            'no_sitemap'   => !empty($submitted['no_sitemap']),
-            'no_rename'    => !empty($submitted['no_rename']),
+            'decorative' => !empty($submitted['decorative']),
+            'no_sitemap' => !empty($submitted['no_sitemap']),
+            'no_rename' => !empty($submitted['no_rename']),
             'alt_override' => isset($submitted['alt_override']) ? (string) $submitted['alt_override'] : '',
         ];
     }
@@ -180,18 +188,46 @@ class MediaOptions implements ExecuteHooksAdmin
         $name = static fn(string $field): string => esc_attr($prefix . '[' . $field . ']');
 
         $checkbox = static function (string $field, string $label, bool $checked) use ($name): string {
-            return '<label style="display:block;margin:2px 0">'
-                . '<input type="checkbox" name="' . $name($field) . '" value="1"' . ($checked ? ' checked' : '') . '> '
-                . esc_html($label) . '</label>';
+            return '<label style="display:block;margin:2px 0">' .
+                '<input type="checkbox" name="' .
+                $name($field) .
+                '" value="1"' .
+                ($checked ? ' checked' : '') .
+                '> ' .
+                esc_html($label) .
+                '</label>';
         };
 
-        $html  = '<input type="hidden" name="' . $name(self::MARKER) . '" value="1">';
-        $html .= $checkbox('decorative', __('Decorative image (empty alt text on purpose)', 'seopulse'), ImageMediaOptions::is_decorative($attachment_id));
-        $html .= '<label style="display:block;margin:6px 0 2px">' . esc_html__('Replacement alt text', 'seopulse') . '</label>';
-        $html .= '<input type="text" class="widefat" name="' . $name('alt_override') . '" value="' . esc_attr((string) get_post_meta($attachment_id, self::META_ALT_OVERRIDE, true)) . '">';
-        $html .= '<p class="description" style="margin:2px 0 6px">' . esc_html__('Shown on the site instead of the alt text of the library.', 'seopulse') . '</p>';
-        $html .= $checkbox('no_sitemap', __('Leave out of the sitemap', 'seopulse'), ImageMediaOptions::no_sitemap($attachment_id));
-        $html .= $checkbox('no_rename', __('Keep this file name', 'seopulse'), ImageMediaOptions::no_rename($attachment_id));
+        $html = '<input type="hidden" name="' . $name(self::MARKER) . '" value="1">';
+        $html .= $checkbox(
+            'decorative',
+            __('Decorative image (empty alt text on purpose)', 'seopulse'),
+            ImageMediaOptions::is_decorative($attachment_id),
+        );
+        $html .=
+            '<label style="display:block;margin:6px 0 2px">' .
+            esc_html__('Replacement alt text', 'seopulse') .
+            '</label>';
+        $html .=
+            '<input type="text" class="widefat" name="' .
+            $name('alt_override') .
+            '" value="' .
+            esc_attr((string) get_post_meta($attachment_id, self::META_ALT_OVERRIDE, true)) .
+            '">';
+        $html .=
+            '<p class="description" style="margin:2px 0 6px">' .
+            esc_html__('Shown on the site instead of the alt text of the library.', 'seopulse') .
+            '</p>';
+        $html .= $checkbox(
+            'no_sitemap',
+            __('Leave out of the sitemap', 'seopulse'),
+            ImageMediaOptions::no_sitemap($attachment_id),
+        );
+        $html .= $checkbox(
+            'no_rename',
+            __('Keep this file name', 'seopulse'),
+            ImageMediaOptions::no_rename($attachment_id),
+        );
 
         return $html;
     }
